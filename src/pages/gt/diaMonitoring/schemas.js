@@ -331,9 +331,10 @@ export const DIA_MONITORING_FORMS = [
   {
     slug: 'capacity-building',
     title: 'Capacity Building Program',
-    subtitle: 'Log training, workshops, awareness and webinars run under DIA.',
+    subtitle: 'Consolidated view of training, workshops, awareness and webinars run under DIA.',
     schema: capacityBuildingProgramSchema,
     sourceSheet: 'Capacity Building',
+    readOnly: true,
   },
   {
     slug: 'cb-participant',

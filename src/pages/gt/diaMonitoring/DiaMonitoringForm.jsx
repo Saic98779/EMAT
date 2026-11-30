@@ -15,9 +15,15 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined'
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
+import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
+import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined'
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined'
+import InputAdornment from '@mui/material/InputAdornment'
 import FormRenderer, { defaultsFor, fieldError } from '../../../components/FormRenderer'
 import { formBySlug } from './schemas'
-import { useQueryClient } from '@tanstack/react-query'
 import {
   useDiaMonitoringList, useDiaMonitoringCreate, useDiaMonitoringUpdate,
   useDiaMonitoringDelete, useIndustryAssociationsDropdown,
@@ -52,7 +58,38 @@ export default function DiaMonitoringForm() {
     )
   }
 
+  // Capacity Building Program is a *read-only* view backed by the
+  // consolidated `GET /capacity-building` report. No single-record form,
+  // no edit / delete — rows are owned by their source table and edited
+  // in their own section (e.g. a WEBINAR row is managed elsewhere).
+  if (def.readOnly) return <ReadOnlyReportView def={def} navigate={navigate} />
   return <FormHost def={def} navigate={navigate} />
+}
+
+function ReadOnlyReportView({ def, navigate }) {
+  const { title, subtitle, sourceSheet } = def
+  const [viewingRow, setViewingRow] = useState(null)
+  return (
+    <Box sx={{ maxWidth: 1100, mx: 'auto', pb: 10 }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/gt/dia-monitoring')}>
+          DIA Monitoring
+        </Button>
+      </Stack>
+      <Box textAlign="center" mb={3}>
+        <Chip
+          label={`Annexure XVI · ${sourceSheet}`}
+          sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }}
+        />
+        <Typography variant="h4">{title}</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 620, mx: 'auto' }}>
+          {subtitle}
+        </Typography>
+      </Box>
+      <CapacityBuildingReportSection onView={setViewingRow} />
+      <ViewRowDialog row={viewingRow} onClose={() => setViewingRow(null)} />
+    </Box>
+  )
 }
 
 function FormHost({ def, navigate }) {
@@ -80,7 +117,6 @@ function FormHost({ def, navigate }) {
 
   // Own-slug CRUD.
   const list = useDiaMonitoringList(slug)
-  const qc = useQueryClient()
   const createM = useDiaMonitoringCreate(slug)
   const updateM = useDiaMonitoringUpdate(slug)
   const deleteM = useDiaMonitoringDelete(slug)
@@ -208,12 +244,6 @@ function FormHost({ def, navigate }) {
       }
 
       setToast({ severity: 'success', msg: editingId != null ? 'Entry updated.' : 'Entry saved.' })
-      // Invalidate the consolidated report when we're on the CB Program
-      // tab — the saved-rows table under that form reads from
-      // /capacity-building, not /dia-capacity-building-program.
-      if (slug === 'capacity-building') {
-        qc.invalidateQueries({ queryKey: ['capacity-building-report'] })
-      }
       setEditingId(null)
       resetToDefaults()
     } catch (err) {
@@ -228,9 +258,6 @@ function FormHost({ def, navigate }) {
     try {
       await deleteM.mutateAsync(id)
       setToast({ severity: 'info', msg: 'Entry removed.' })
-      if (slug === 'capacity-building') {
-        qc.invalidateQueries({ queryKey: ['capacity-building-report'] })
-      }
     } catch (err) {
       setToast({ severity: 'error', msg: err?.message || 'Could not delete.' })
     }
@@ -352,29 +379,18 @@ function FormHost({ def, navigate }) {
         </Stack>
       </Paper>
 
-      {slug === 'capacity-building' ? (
-        <CapacityBuildingReportSection
-          mod={mod}
-          onView={setViewingRow}
-          onEdit={startEdit}
-          onRemove={remove}
-          isDeleting={deleteM.isPending}
-          editingId={editingId}
-        />
-      ) : (
-        <SavedRows
-          rows={rows}
-          isLoading={list.isLoading}
-          isError={list.isError}
-          error={list.error}
-          mod={mod}
-          onView={setViewingRow}
-          onEdit={startEdit}
-          onRemove={remove}
-          isDeleting={deleteM.isPending}
-          editingId={editingId}
-        />
-      )}
+      <SavedRows
+        rows={rows}
+        isLoading={list.isLoading}
+        isError={list.isError}
+        error={list.error}
+        mod={mod}
+        onView={setViewingRow}
+        onEdit={startEdit}
+        onRemove={remove}
+        isDeleting={deleteM.isPending}
+        editingId={editingId}
+      />
 
       <ViewRowDialog
         row={viewingRow}
@@ -787,16 +803,18 @@ function DetailList({ title, rows, color }) {
 }
 
 // ── CapacityBuildingReportSection ──────────────────────────────────────────
-// Reads from the consolidated `GET /capacity-building` report instead of
-// the single-controller CRUD list. Richer columns (RO, IA, nature, type,
-// theme) but Edit / Delete still route through the source controller via
-// `sourceId`. Rows whose `source` isn't recognised get a View-only action
-// set, so the table stays safe when the backend adds new sources later.
-function CapacityBuildingReportSection({ mod, onView, onEdit, onRemove, isDeleting, editingId }) {
+// Dashboard-style read-only view backed by the consolidated
+// `GET /capacity-building` report. KPIs on top, filter bar with quick
+// presets, source badges with color coding, and a polished table. Source
+// edit/delete isn't offered here — records are owned by their origin
+// section (EVENT → CB Program entry, WEBINAR → DIA Content, etc.).
+function CapacityBuildingReportSection({ onView }) {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [source, setSource] = useState('')
-  const [loadingEditId, setLoadingEditId] = useState(null)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const ROWS_PER_PAGE = 10
 
   const filters = useMemo(() => {
     const f = {}
@@ -807,196 +825,379 @@ function CapacityBuildingReportSection({ mod, onView, onEdit, onRemove, isDeleti
   }, [fromDate, toDate, source])
 
   const report = useCapacityBuildingReport(filters)
-  const rows = report.data || []
+  const serverRows = report.data || []
+
+  // Client-side free-text filter — backend has no search param. Matches
+  // against event name, IA name, RO name and theme.
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return serverRows
+    return serverRows.filter((r) =>
+      [r.eventName, r.industryAssociationName, r.nameOfRo, r.theme, r.description]
+        .some((f) => (f || '').toLowerCase().includes(q)),
+    )
+  }, [serverRows, search])
+
+  useEffect(() => { setPage(0) }, [search, fromDate, toDate, source])
+
   const sources = useMemo(() => {
     const s = new Set()
-    for (const r of rows) if (r.source) s.add(r.source)
+    for (const r of serverRows) if (r.source) s.add(r.source)
     return Array.from(s).sort()
+  }, [serverRows])
+
+  const stats = useMemo(() => {
+    const total = rows.length
+    const totalAttendees = rows.reduce((n, r) => n + (Number(r.attendees) || 0), 0)
+    const uniqueIas = new Set(rows.map((r) => r.industryAssociationName).filter(Boolean)).size
+    const diaCount = rows.filter((r) => r.partOfDia === 'Yes').length
+    const diaPct = total ? Math.round((diaCount / total) * 100) : 0
+    return { total, totalAttendees, uniqueIas, diaPct }
   }, [rows])
 
-  const clearFilters = () => { setFromDate(''); setToDate(''); setSource('') }
-  const hasFilters = !!(fromDate || toDate || source)
+  const clearFilters = () => { setFromDate(''); setToDate(''); setSource(''); setSearch('') }
+  const hasFilters = !!(fromDate || toDate || source || search)
 
-  const editReportRow = async (row) => {
-    // The report row's shape doesn't match the CRUD DTO, so we re-fetch
-    // the canonical record via /dia-capacity-building-program/{sourceId}
-    // and hand that to startEdit — keeping a single edit code path.
-    const sourceId = row.sourceId
-    if (!sourceId) return
-    setLoadingEditId(sourceId)
-    try {
-      const dto = await mod.get(sourceId)
-      // apiFetch decrypts the walker response; dto is the row with `.id`.
-      onEdit({ _raw: dto })
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.warn('Edit fetch failed:', err)
-    } finally {
-      setLoadingEditId(null)
+  // Date presets — quick-click chips. Dates are computed in local time so
+  // picking "Last 30 days" and later refreshing doesn't shift the range.
+  const applyPreset = (label) => {
+    const today = new Date()
+    const iso = (d) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}`
+    }
+    if (label === '30d') {
+      const back = new Date(); back.setDate(back.getDate() - 30)
+      setFromDate(iso(back)); setToDate(iso(today))
+    } else if (label === '90d') {
+      const back = new Date(); back.setDate(back.getDate() - 90)
+      setFromDate(iso(back)); setToDate(iso(today))
+    } else if (label === 'ytd') {
+      setFromDate(iso(new Date(today.getFullYear(), 0, 1))); setToDate(iso(today))
+    } else if (label === 'all') {
+      setFromDate(''); setToDate('')
     }
   }
+  const currentPreset = (() => {
+    if (!fromDate && !toDate) return 'all'
+    return ''
+  })()
+
+  const paged = rows.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE)
+  const totalPages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE))
 
   return (
-    <Card sx={{ mt: 4, borderRadius: 2.5 }}>
-      <Box sx={{ p: 2.5, pb: 1.5 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-          <Box>
-            <Typography fontWeight={700} fontSize="1rem">
-              Recently saved · {report.isLoading ? '…' : rows.length}
-            </Typography>
+    <Stack spacing={2.5}>
+      {/* ── KPI tiles ───────────────────────────────────────────────────── */}
+      <Grid container spacing={2}>
+        <KpiTile icon={EventOutlinedIcon} label="Events"       value={stats.total}         color="primary" loading={report.isLoading} />
+        <KpiTile icon={PeopleAltOutlinedIcon} label="Attendees" value={stats.totalAttendees} color="info"    loading={report.isLoading} />
+        <KpiTile icon={BusinessOutlinedIcon} label="Unique IAs" value={stats.uniqueIas}      color="warning" loading={report.isLoading} />
+        <KpiTile icon={VerifiedOutlinedIcon} label="Part of DIA" value={`${stats.diaPct}%`}  color="success" loading={report.isLoading} />
+      </Grid>
+
+      {/* ── Filter bar ──────────────────────────────────────────────────── */}
+      <Card sx={{ borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+        <Box sx={{ px: 2.5, py: 2 }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }}>
+            <TextField
+              placeholder="Search by event, IA, RO, theme…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              size="small"
+              sx={{ flex: 1, minWidth: 220 }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlinedIcon fontSize="small" color="disabled" />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <TextField
+              label="From" type="date" size="small"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              sx={{ minWidth: 150 }}
+            />
+            <TextField
+              label="To" type="date" size="small"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              sx={{ minWidth: 150 }}
+            />
+            <TextField
+              label="Source" select size="small"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              sx={{ minWidth: 160 }}
+            >
+              <MenuItem value=""><em>All sources</em></MenuItem>
+              {sources.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+            </TextField>
+          </Stack>
+          <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap">
+            <TuneOutlinedIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+            <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>Quick range:</Typography>
+            <PresetChip label="Last 30 days"  active={fromDate && isWithinPreset(fromDate, 30)}   onClick={() => applyPreset('30d')} />
+            <PresetChip label="Last 90 days"  active={fromDate && isWithinPreset(fromDate, 90)}   onClick={() => applyPreset('90d')} />
+            <PresetChip label="Year to date"  active={fromDate && isYtd(fromDate)}                 onClick={() => applyPreset('ytd')} />
+            <PresetChip label="All time"      active={currentPreset === 'all'}                     onClick={() => applyPreset('all')} />
+            <Box sx={{ flex: 1 }} />
+            {hasFilters && (
+              <Button size="small" onClick={clearFilters}>Clear all</Button>
+            )}
+          </Stack>
+        </Box>
+      </Card>
+
+      {/* ── Table ───────────────────────────────────────────────────────── */}
+      <Card sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
+        <Box sx={{
+          px: 2.5, py: 1.5,
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          bgcolor: 'action.hover',
+        }}>
+          <Typography variant="overline" sx={{ letterSpacing: '0.12em', fontWeight: 700 }}>
+            Records
+            <Chip
+              size="small"
+              label={report.isLoading ? '…' : rows.length}
+              sx={{ ml: 1, height: 20, fontSize: 11, fontWeight: 700 }}
+            />
+          </Typography>
+          {rows.length > ROWS_PER_PAGE && (
             <Typography variant="caption" color="text.secondary">
-              Consolidated from the backend Capacity Building report.
+              Page {page + 1} of {totalPages}
             </Typography>
-          </Box>
-          {hasFilters && (
-            <Button size="small" onClick={clearFilters}>Clear filters</Button>
           )}
-        </Stack>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
-          <TextField
-            label="From date" type="date" size="small"
-            InputLabelProps={{ shrink: true }}
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            sx={{ minWidth: 160 }}
-          />
-          <TextField
-            label="To date" type="date" size="small"
-            InputLabelProps={{ shrink: true }}
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            sx={{ minWidth: 160 }}
-          />
-          <TextField
-            label="Source" select size="small"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            sx={{ minWidth: 180 }}
-          >
-            <MenuItem value=""><em>All sources</em></MenuItem>
-            {sources.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-          </TextField>
-        </Stack>
-      </Box>
-      <Divider />
-      {report.isLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress size={28} />
         </Box>
-      ) : report.isError ? (
-        <Alert severity="warning" sx={{ m: 2 }}>
-          Couldn’t load the Capacity Building report:{' '}
-          {report.error?.message || 'Backend unreachable.'}
-        </Alert>
-      ) : rows.length === 0 ? (
-        <Box sx={{ p: 4, textAlign: 'center' }}>
-          <Typography variant="body2" color="text.secondary">
-            {hasFilters ? 'No records match the current filters.' : 'No records yet.'}
-          </Typography>
-        </Box>
-      ) : (
-        <Table size="small" sx={{ '& tbody tr:last-of-type td': { border: 0 } }}>
-          <TableHead>
-            <TableRow>
-              <TableCell>When</TableCell>
-              <TableCell>Event</TableCell>
-              <TableCell>IA / RO</TableCell>
-              <TableCell>Type · Nature</TableCell>
-              <TableCell align="right">Attendees</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.slice(0, 50).map((r) => {
-              const key = `${r.source}-${r.sourceId}`
-              const isCurrent = editingId != null && String(editingId) === String(r.sourceId) && r.source === 'EVENT'
-              const canEditDelete = r.source === 'EVENT'
-              return (
-                <TableRow key={key} hover selected={isCurrent}>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    <Typography variant="body2">{formatDateOnly(r.eventDate)}</Typography>
-                    {r.source && (
-                      <Chip size="small" variant="outlined" label={r.source} sx={{ mt: 0.5, height: 18, fontSize: 10 }} />
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" fontWeight={600} sx={{
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320,
-                    }}>
-                      {r.eventName || '—'}
-                    </Typography>
-                    {r.theme && (
-                      <Typography variant="caption" color="text.secondary">{r.theme}</Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{r.industryAssociationName || '—'}</Typography>
-                    <Typography variant="caption" color="text.secondary">{r.nameOfRo || '—'}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{r.eventType || '—'}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {[r.nature, r.duration].filter(Boolean).join(' · ') || '—'}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="body2">{r.attendees ?? '—'}</Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                      <Tooltip title="View details">
-                        <IconButton size="small" onClick={() => onView(r)}>
-                          <VisibilityOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      {canEditDelete ? (
-                        <>
-                          <Tooltip title="Edit">
-                            <IconButton
-                              size="small"
-                              color="primary"
-                              onClick={() => editReportRow(r)}
-                              disabled={loadingEditId === r.sourceId}
-                            >
-                              {loadingEditId === r.sourceId
-                                ? <CircularProgress size={14} />
-                                : <EditOutlinedIcon fontSize="small" />}
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Delete">
-                            <IconButton
-                              size="small" color="error"
-                              onClick={() => onRemove(r.sourceId)}
-                              disabled={isDeleting}
-                            >
-                              <DeleteOutlineIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </>
-                      ) : (
-                        <Tooltip title={`Source "${r.source}" — view only here, edit in its own section.`}>
-                          <span>
-                            <IconButton size="small" disabled><EditOutlinedIcon fontSize="small" /></IconButton>
-                          </span>
-                        </Tooltip>
-                      )}
-                    </Stack>
-                  </TableCell>
+
+        {report.isLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : report.isError ? (
+          <Alert severity="warning" sx={{ m: 2 }}>
+            Couldn’t load the Capacity Building report: {report.error?.message || 'Backend unreachable.'}
+          </Alert>
+        ) : rows.length === 0 ? (
+          <Box sx={{ py: 8, textAlign: 'center' }}>
+            <EventOutlinedIcon sx={{ fontSize: 40, color: 'text.disabled', mb: 1 }} />
+            <Typography variant="body2" color="text.secondary">
+              {hasFilters ? 'No records match the current filters.' : 'No records yet.'}
+            </Typography>
+            {hasFilters && (
+              <Button size="small" onClick={clearFilters} sx={{ mt: 1 }}>Reset filters</Button>
+            )}
+          </Box>
+        ) : (
+          <>
+            <Table
+              size="small"
+              sx={{
+                '& thead th': {
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'text.secondary',
+                  borderBottom: '1px solid',
+                  borderColor: 'divider',
+                  py: 1.25,
+                },
+                '& tbody tr': {
+                  transition: 'background-color 150ms',
+                },
+                '& tbody tr:hover': { bgcolor: 'action.hover' },
+                '& tbody td': { py: 1.5, borderBottomStyle: 'dashed' },
+                '& tbody tr:last-of-type td': { border: 0 },
+              }}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ width: 140 }}>Event</TableCell>
+                  <TableCell>Title · Theme</TableCell>
+                  <TableCell>Association</TableCell>
+                  <TableCell sx={{ width: 160 }}>Format</TableCell>
+                  <TableCell align="right" sx={{ width: 90 }}>Attendees</TableCell>
+                  <TableCell align="right" sx={{ width: 70 }}>&nbsp;</TableCell>
                 </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      )}
-      {rows.length > 50 && (
-        <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Typography variant="caption" color="text.secondary">
-            Showing the first 50 of {rows.length}. Narrow the date range or source to see the rest.
+              </TableHead>
+              <TableBody>
+                {paged.map((r) => {
+                  const key = `${r.source}-${r.sourceId}`
+                  return (
+                    <TableRow key={key}>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        <Stack spacing={0.5}>
+                          <Typography variant="body2" fontWeight={600}>
+                            {formatDateOnly(r.eventDate)}
+                          </Typography>
+                          <SourceBadge source={r.source} />
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight={600} sx={{
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 360,
+                        }}>
+                          {r.eventName || '—'}
+                        </Typography>
+                        {r.theme && (
+                          <Chip size="small" label={r.theme} variant="outlined"
+                            sx={{ mt: 0.5, height: 20, fontSize: 11, borderColor: 'divider' }} />
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight={500}>
+                          {r.industryAssociationName || '—'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {r.nameOfRo || '—'}
+                          {(r.state || r.district) && ` · ${[r.district, r.state].filter(Boolean).join(', ')}`}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2">{r.eventType || '—'}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {[r.nature, r.duration].filter(Boolean).join(' · ') || '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="body2" fontWeight={700}>
+                          {r.attendees ?? '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Tooltip title="View full record">
+                          <IconButton size="small" onClick={() => onView(r)}>
+                            <VisibilityOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+
+            {totalPages > 1 && (
+              <Box sx={{
+                px: 2.5, py: 1.5,
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                borderTop: '1px solid', borderColor: 'divider',
+              }}>
+                <Typography variant="caption" color="text.secondary">
+                  {page * ROWS_PER_PAGE + 1}–{Math.min((page + 1) * ROWS_PER_PAGE, rows.length)} of {rows.length}
+                </Typography>
+                <Stack direction="row" spacing={0.5}>
+                  <Button size="small" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Previous</Button>
+                  <Button size="small" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>Next</Button>
+                </Stack>
+              </Box>
+            )}
+          </>
+        )}
+      </Card>
+    </Stack>
+  )
+}
+
+function KpiTile({ icon: Icon, label, value, color, loading }) {
+  return (
+    <Grid size={{ xs: 6, md: 3 }}>
+      <Card sx={{
+        p: 2.25,
+        borderRadius: 2.5,
+        border: '1px solid',
+        borderColor: 'divider',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.75,
+      }}>
+        <Box sx={{
+          width: 44, height: 44, borderRadius: 2,
+          bgcolor: `${color}.light`, color: `${color}.dark`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0,
+        }}>
+          <Icon fontSize="small" />
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="caption" color="text.secondary"
+            sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: 10 }}>
+            {label}
+          </Typography>
+          <Typography fontWeight={800} fontSize="1.5rem" lineHeight={1.1}>
+            {loading ? <CircularProgress size={18} /> : value}
           </Typography>
         </Box>
-      )}
-    </Card>
+      </Card>
+    </Grid>
   )
+}
+
+function PresetChip({ label, active, onClick }) {
+  return (
+    <Chip
+      label={label}
+      size="small"
+      onClick={onClick}
+      color={active ? 'primary' : 'default'}
+      variant={active ? 'filled' : 'outlined'}
+      sx={{ fontWeight: 500 }}
+    />
+  )
+}
+
+// Visual tag for the row's `source`. Known sources get distinct accents so
+// the user can scan the table; unknown sources fall back to a neutral chip.
+const SOURCE_STYLES = {
+  EVENT:   { color: 'success.main',  bg: 'success.light' },
+  WEBINAR: { color: 'secondary.main', bg: 'secondary.light' },
+}
+function SourceBadge({ source }) {
+  if (!source) return null
+  const style = SOURCE_STYLES[source]
+  return (
+    <Chip
+      size="small"
+      label={source}
+      variant={style ? 'filled' : 'outlined'}
+      sx={{
+        height: 18,
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: '0.04em',
+        bgcolor: style?.bg,
+        color: style?.color,
+        borderColor: style ? 'transparent' : 'divider',
+        alignSelf: 'flex-start',
+      }}
+    />
+  )
+}
+
+// A fromDate that's exactly `days` ago (± 1-day slack for the local-time
+// rounding) counts as "the user picked this preset". Lets us highlight
+// the active chip without storing the preset separately.
+function isWithinPreset(fromDate, days) {
+  if (!fromDate) return false
+  const d = new Date(fromDate)
+  if (isNaN(d.getTime())) return false
+  const diffDays = Math.round((Date.now() - d.getTime()) / 86400000)
+  return Math.abs(diffDays - days) <= 1
+}
+function isYtd(fromDate) {
+  if (!fromDate) return false
+  return fromDate === `${new Date().getFullYear()}-01-01`
 }
 
 function formatDateOnly(iso) {
