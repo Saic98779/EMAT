@@ -115,6 +115,7 @@ import {
 import { updateContent, resubmitContent } from './apis/diaContent'
 import { BY_SLUG as DIA_BY_SLUG, unwrapList as unwrapDiaList } from './apis/diaMonitoring'
 import { listRegionalOffices, unwrapList as unwrapROs, toRoOption } from './apis/regionalOffice'
+import { getCapacityBuildingReport, unwrapList as unwrapCbReport } from './apis/capacityBuildingReport'
 
 // ── Key catalogue ─────────────────────────────────────────────────────────
 export const keys = {
@@ -164,6 +165,9 @@ export const keys = {
   },
   regionalOffices: {
     all: ['regional-offices'],
+  },
+  capacityBuildingReport: {
+    all: (params) => ['capacity-building-report', params || {}],
   },
   branches: {
     byState: (state) => ['branches', 'byState', state],
@@ -1681,6 +1685,20 @@ export function useDiaMonitoringUpdate(slug) {
       return mod.update(id, mod.toRequest(values))
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: keys.dia.monitoring(slug) }) },
+  })
+}
+
+// ── Capacity Building consolidated report ──────────────────────────────────
+// Backend `/capacity-building` (2026-11-28) — richer aggregate view than
+// the single-controller `/dia-capacity-building-program` list. Displayed
+// under the CB Program form as the "Recently saved" table. Date / source
+// filters are passed straight through to the backend.
+export function useCapacityBuildingReport(filters = {}) {
+  return useQuery({
+    queryKey: keys.capacityBuildingReport.all(filters),
+    queryFn: ({ signal }) => getCapacityBuildingReport({ ...filters, signal }).then(unwrapCbReport),
+    retry: false,
+    staleTime: 60 * 1000,
   })
 }
 

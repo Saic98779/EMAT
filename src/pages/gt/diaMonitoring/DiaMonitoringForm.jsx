@@ -4,7 +4,7 @@ import {
   Box, Button, Stack, Typography, Paper, Snackbar, Alert, Chip,
   Card, Table, TableHead, TableBody, TableRow, TableCell, IconButton,
   Tooltip, Divider, CircularProgress, Dialog, DialogTitle, DialogContent,
-  DialogActions, Grid, Autocomplete, TextField,
+  DialogActions, Grid, Autocomplete, TextField, MenuItem,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SaveIcon from '@mui/icons-material/Save'
@@ -17,10 +17,12 @@ import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
 import FormRenderer, { defaultsFor, fieldError } from '../../../components/FormRenderer'
 import { formBySlug } from './schemas'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   useDiaMonitoringList, useDiaMonitoringCreate, useDiaMonitoringUpdate,
   useDiaMonitoringDelete, useIndustryAssociationsDropdown,
   useRegionalOfficeOptions, useUsersByRole,
+  useCapacityBuildingReport,
 } from '../../../queries'
 import {
   BY_SLUG,
@@ -78,6 +80,7 @@ function FormHost({ def, navigate }) {
 
   // Own-slug CRUD.
   const list = useDiaMonitoringList(slug)
+  const qc = useQueryClient()
   const createM = useDiaMonitoringCreate(slug)
   const updateM = useDiaMonitoringUpdate(slug)
   const deleteM = useDiaMonitoringDelete(slug)
@@ -205,6 +208,12 @@ function FormHost({ def, navigate }) {
       }
 
       setToast({ severity: 'success', msg: editingId != null ? 'Entry updated.' : 'Entry saved.' })
+      // Invalidate the consolidated report when we're on the CB Program
+      // tab — the saved-rows table under that form reads from
+      // /capacity-building, not /dia-capacity-building-program.
+      if (slug === 'capacity-building') {
+        qc.invalidateQueries({ queryKey: ['capacity-building-report'] })
+      }
       setEditingId(null)
       resetToDefaults()
     } catch (err) {
@@ -219,6 +228,9 @@ function FormHost({ def, navigate }) {
     try {
       await deleteM.mutateAsync(id)
       setToast({ severity: 'info', msg: 'Entry removed.' })
+      if (slug === 'capacity-building') {
+        qc.invalidateQueries({ queryKey: ['capacity-building-report'] })
+      }
     } catch (err) {
       setToast({ severity: 'error', msg: err?.message || 'Could not delete.' })
     }
@@ -340,18 +352,29 @@ function FormHost({ def, navigate }) {
         </Stack>
       </Paper>
 
-      <SavedRows
-        rows={rows}
-        isLoading={list.isLoading}
-        isError={list.isError}
-        error={list.error}
-        mod={mod}
-        onView={setViewingRow}
-        onEdit={startEdit}
-        onRemove={remove}
-        isDeleting={deleteM.isPending}
-        editingId={editingId}
-      />
+      {slug === 'capacity-building' ? (
+        <CapacityBuildingReportSection
+          mod={mod}
+          onView={setViewingRow}
+          onEdit={startEdit}
+          onRemove={remove}
+          isDeleting={deleteM.isPending}
+          editingId={editingId}
+        />
+      ) : (
+        <SavedRows
+          rows={rows}
+          isLoading={list.isLoading}
+          isError={list.isError}
+          error={list.error}
+          mod={mod}
+          onView={setViewingRow}
+          onEdit={startEdit}
+          onRemove={remove}
+          isDeleting={deleteM.isPending}
+          editingId={editingId}
+        />
+      )}
 
       <ViewRowDialog
         row={viewingRow}
@@ -761,4 +784,224 @@ function DetailList({ title, rows, color }) {
       </Box>
     </Box>
   )
+}
+
+// ── CapacityBuildingReportSection ──────────────────────────────────────────
+// Reads from the consolidated `GET /capacity-building` report instead of
+// the single-controller CRUD list. Richer columns (RO, IA, nature, type,
+// theme) but Edit / Delete still route through the source controller via
+// `sourceId`. Rows whose `source` isn't recognised get a View-only action
+// set, so the table stays safe when the backend adds new sources later.
+function CapacityBuildingReportSection({ mod, onView, onEdit, onRemove, isDeleting, editingId }) {
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [source, setSource] = useState('')
+  const [loadingEditId, setLoadingEditId] = useState(null)
+
+  const filters = useMemo(() => {
+    const f = {}
+    if (fromDate) f.fromDate = fromDate
+    if (toDate)   f.toDate   = toDate
+    if (source)   f.source   = source
+    return f
+  }, [fromDate, toDate, source])
+
+  const report = useCapacityBuildingReport(filters)
+  const rows = report.data || []
+  const sources = useMemo(() => {
+    const s = new Set()
+    for (const r of rows) if (r.source) s.add(r.source)
+    return Array.from(s).sort()
+  }, [rows])
+
+  const clearFilters = () => { setFromDate(''); setToDate(''); setSource('') }
+  const hasFilters = !!(fromDate || toDate || source)
+
+  const editReportRow = async (row) => {
+    // The report row's shape doesn't match the CRUD DTO, so we re-fetch
+    // the canonical record via /dia-capacity-building-program/{sourceId}
+    // and hand that to startEdit — keeping a single edit code path.
+    const sourceId = row.sourceId
+    if (!sourceId) return
+    setLoadingEditId(sourceId)
+    try {
+      const dto = await mod.get(sourceId)
+      // apiFetch decrypts the walker response; dto is the row with `.id`.
+      onEdit({ _raw: dto })
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn('Edit fetch failed:', err)
+    } finally {
+      setLoadingEditId(null)
+    }
+  }
+
+  return (
+    <Card sx={{ mt: 4, borderRadius: 2.5 }}>
+      <Box sx={{ p: 2.5, pb: 1.5 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+          <Box>
+            <Typography fontWeight={700} fontSize="1rem">
+              Recently saved · {report.isLoading ? '…' : rows.length}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Consolidated from the backend Capacity Building report.
+            </Typography>
+          </Box>
+          {hasFilters && (
+            <Button size="small" onClick={clearFilters}>Clear filters</Button>
+          )}
+        </Stack>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
+          <TextField
+            label="From date" type="date" size="small"
+            InputLabelProps={{ shrink: true }}
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            sx={{ minWidth: 160 }}
+          />
+          <TextField
+            label="To date" type="date" size="small"
+            InputLabelProps={{ shrink: true }}
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            sx={{ minWidth: 160 }}
+          />
+          <TextField
+            label="Source" select size="small"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            sx={{ minWidth: 180 }}
+          >
+            <MenuItem value=""><em>All sources</em></MenuItem>
+            {sources.map((s) => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+          </TextField>
+        </Stack>
+      </Box>
+      <Divider />
+      {report.isLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : report.isError ? (
+        <Alert severity="warning" sx={{ m: 2 }}>
+          Couldn’t load the Capacity Building report:{' '}
+          {report.error?.message || 'Backend unreachable.'}
+        </Alert>
+      ) : rows.length === 0 ? (
+        <Box sx={{ p: 4, textAlign: 'center' }}>
+          <Typography variant="body2" color="text.secondary">
+            {hasFilters ? 'No records match the current filters.' : 'No records yet.'}
+          </Typography>
+        </Box>
+      ) : (
+        <Table size="small" sx={{ '& tbody tr:last-of-type td': { border: 0 } }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>When</TableCell>
+              <TableCell>Event</TableCell>
+              <TableCell>IA / RO</TableCell>
+              <TableCell>Type · Nature</TableCell>
+              <TableCell align="right">Attendees</TableCell>
+              <TableCell align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.slice(0, 50).map((r) => {
+              const key = `${r.source}-${r.sourceId}`
+              const isCurrent = editingId != null && String(editingId) === String(r.sourceId) && r.source === 'EVENT'
+              const canEditDelete = r.source === 'EVENT'
+              return (
+                <TableRow key={key} hover selected={isCurrent}>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    <Typography variant="body2">{formatDateOnly(r.eventDate)}</Typography>
+                    {r.source && (
+                      <Chip size="small" variant="outlined" label={r.source} sx={{ mt: 0.5, height: 18, fontSize: 10 }} />
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2" fontWeight={600} sx={{
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320,
+                    }}>
+                      {r.eventName || '—'}
+                    </Typography>
+                    {r.theme && (
+                      <Typography variant="caption" color="text.secondary">{r.theme}</Typography>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2">{r.industryAssociationName || '—'}</Typography>
+                    <Typography variant="caption" color="text.secondary">{r.nameOfRo || '—'}</Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2">{r.eventType || '—'}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {[r.nature, r.duration].filter(Boolean).join(' · ') || '—'}
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="right">
+                    <Typography variant="body2">{r.attendees ?? '—'}</Typography>
+                  </TableCell>
+                  <TableCell align="right">
+                    <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                      <Tooltip title="View details">
+                        <IconButton size="small" onClick={() => onView(r)}>
+                          <VisibilityOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      {canEditDelete ? (
+                        <>
+                          <Tooltip title="Edit">
+                            <IconButton
+                              size="small"
+                              color="primary"
+                              onClick={() => editReportRow(r)}
+                              disabled={loadingEditId === r.sourceId}
+                            >
+                              {loadingEditId === r.sourceId
+                                ? <CircularProgress size={14} />
+                                : <EditOutlinedIcon fontSize="small" />}
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Delete">
+                            <IconButton
+                              size="small" color="error"
+                              onClick={() => onRemove(r.sourceId)}
+                              disabled={isDeleting}
+                            >
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      ) : (
+                        <Tooltip title={`Source "${r.source}" — view only here, edit in its own section.`}>
+                          <span>
+                            <IconButton size="small" disabled><EditOutlinedIcon fontSize="small" /></IconButton>
+                          </span>
+                        </Tooltip>
+                      )}
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      )}
+      {rows.length > 50 && (
+        <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="caption" color="text.secondary">
+            Showing the first 50 of {rows.length}. Narrow the date range or source to see the rest.
+          </Typography>
+        </Box>
+      )}
+    </Card>
+  )
+}
+
+function formatDateOnly(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso
+  return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
 }
