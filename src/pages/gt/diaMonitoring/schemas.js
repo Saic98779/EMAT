@@ -173,10 +173,14 @@ export const cbParticipantSchema = {
   key: 'cb-participant',
   sections: [
     { n: 1, title: 'Capacity Building Event', fields: [
-      { name: 'event_id', label: 'Select Capacity Building Event', type: 'select', span: 12, required: true,
+      // Backend swap 2026-11-30: /dia-msme-participant now takes
+      // `eventName: string` instead of `eventId: int`. Dropdown source is
+      // GET /capacity-building/event-names.
+      { name: 'event_name', label: 'Select Capacity Building Event', type: 'autocomplete', span: 12, required: true,
         dependsOn: ['_cb_events'],
         optionsFrom: (v) => (Array.isArray(v._cb_events) ? v._cb_events : []),
-        help: 'Pick the CB program this participant attended' },
+        placeholder: 'Pick or search a Capacity Building event',
+        help: 'Pick the CB event this participant attended' },
     ] },
     { n: 2, title: 'Participant MSME', fields: [
       { name: 'msme_name', label: 'Name of the Participating MSME', type: 'text', span: 6, required: true },

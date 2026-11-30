@@ -304,11 +304,12 @@ const ENDPOINT_PII_MAP = [
     fields: ['exposureVisitId', 'email', 'contactNo', 'panNo', 'udyamAadharNo'] },
 
   // 25. DIA Monitoring — MSME Participant (CB participants)
-  //     Mirrors the exposure-visit-participant contract; FK column is
-  //     `eventId` back to `/dia-capacity-building-program`.
+  //     Backend swap 2026-11-30 — Create/Update DTOs now take an
+  //     `eventName: string` instead of an `eventId: int` FK. The name
+  //     column isn't PII, so only participant-profile PII stays here.
   { matchPath: (p) => p === '/dia-msme-participant'
                       || /^\/dia-msme-participant\/.+$/.test(p),
-    fields: ['eventId', 'email', 'contactNo', 'panNo', 'udyamAadharNo'] },
+    fields: ['email', 'contactNo', 'panNo', 'udyamAadharNo'] },
 
   // 26. DIA Monitoring — Capacity Building Program + Exposure Visit
   //     Backend update 2026-11-09 added FK ids (`roId`, `industryAssociationId`)

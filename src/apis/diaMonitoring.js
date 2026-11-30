@@ -325,21 +325,30 @@ export const diaMsmeParticipant = {
   ...crud('/dia-msme-participant'),
   listByEvent: (eventId, { signal } = {}) =>
     apiFetch(`/dia-msme-participant/event/${eventId}`, { signal }),
-  toRequest: (v = {}) => ({
-    eventId:              intOrNull(v.event_id),
-    msmeName:             trimOrNull(v.msme_name),
-    firstTimeParticipant: v.first_time_participant === 'Unique (first-time)',
-    designation:          trimOrNull(v.designation),
-    gender:               trimOrNull(v.gender),
-    fatherHusbandName:    trimOrNull(v.father_husband_name),
-    dateOfBirth:          dateOrNull(v.date_of_birth),
-    email:                trimOrNull(v.email),
-    contactNo:            trimOrNull(v.contact_no),
-    panNo:                trimOrNull(v.pan_no),
-    udyamAadharNo:        trimOrNull(v.udyam_aadhar_no),
-  }),
+  // Backend swap 2026-11-30: `eventName: string` replaced `eventId: int`
+  // on the Create/Update DTOs. The autocomplete may hand us either the
+  // bare name string (freeSolo) or an option object — `unpackAuto` gives
+  // us the `.name` either way.
+  toRequest: (v = {}) => {
+    const evt = unpackAuto(v.event_name)
+    return {
+      eventName:            evt.name,
+      msmeName:             trimOrNull(v.msme_name),
+      firstTimeParticipant: v.first_time_participant === 'Unique (first-time)',
+      designation:          trimOrNull(v.designation),
+      gender:               trimOrNull(v.gender),
+      fatherHusbandName:    trimOrNull(v.father_husband_name),
+      dateOfBirth:          dateOrNull(v.date_of_birth),
+      email:                trimOrNull(v.email),
+      contactNo:            trimOrNull(v.contact_no),
+      panNo:                trimOrNull(v.pan_no),
+      udyamAadharNo:        trimOrNull(v.udyam_aadhar_no),
+    }
+  },
   fromResponse: (r = {}) => ({
-    event_id:                r.eventId ?? '',
+    // Response still has both eventId + eventName. We hydrate the form
+    // with the name (that's what the dropdown stores + the DTO wants).
+    event_name:              r.eventName || '',
     msme_name:               r.msmeName || '',
     first_time_participant:  r.firstTimeParticipant === true ? 'Unique (first-time)'
                                 : r.firstTimeParticipant === false ? 'Repeated' : '',

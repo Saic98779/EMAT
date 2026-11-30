@@ -115,7 +115,10 @@ import {
 import { updateContent, resubmitContent } from './apis/diaContent'
 import { BY_SLUG as DIA_BY_SLUG, unwrapList as unwrapDiaList } from './apis/diaMonitoring'
 import { listRegionalOffices, unwrapList as unwrapROs, toRoOption } from './apis/regionalOffice'
-import { getCapacityBuildingReport, unwrapList as unwrapCbReport } from './apis/capacityBuildingReport'
+import {
+  getCapacityBuildingReport, unwrapList as unwrapCbReport,
+  getCapacityBuildingEventNames,
+} from './apis/capacityBuildingReport'
 
 // ── Key catalogue ─────────────────────────────────────────────────────────
 export const keys = {
@@ -1697,6 +1700,19 @@ export function useCapacityBuildingReport(filters = {}) {
   return useQuery({
     queryKey: keys.capacityBuildingReport.all(filters),
     queryFn: ({ signal }) => getCapacityBuildingReport({ ...filters, signal }).then(unwrapCbReport),
+    retry: false,
+    staleTime: 60 * 1000,
+  })
+}
+
+// Deduped event-name list used by the CB Participant dropdown. Backend
+// returns `data: [string, ...]`; collapse to a flat array here. Cached
+// for a minute — these change rarely and the picker opens often.
+export function useCapacityBuildingEventNames() {
+  return useQuery({
+    queryKey: ['capacity-building', 'event-names'],
+    queryFn: ({ signal }) => getCapacityBuildingEventNames({ signal })
+      .then((d) => Array.isArray(d) ? d : (d?.items || [])),
     retry: false,
     staleTime: 60 * 1000,
   })

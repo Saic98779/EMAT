@@ -28,7 +28,7 @@ import {
   useDiaMonitoringList, useDiaMonitoringCreate, useDiaMonitoringUpdate,
   useDiaMonitoringDelete, useIndustryAssociationsDropdown,
   useRegionalOfficeOptions, useUsersByRole,
-  useCapacityBuildingReport,
+  useCapacityBuildingReport, useCapacityBuildingEventNames,
 } from '../../../queries'
 import {
   BY_SLUG,
@@ -114,6 +114,10 @@ function FormHost({ def, navigate }) {
   const needsRoOptions = FORMS_NEED_RO.has(slug)
   const sidbiUsers = useUsersByRole(slug === 'dia-enhancement' ? 'SIDBI_SDE' : null)
   const gtUsers = useUsersByRole(slug === 'dia-enhancement' ? 'GT_FIELD_TEAM' : null)
+  // CB Participant form: /capacity-building/event-names feeds the dropdown.
+  // Unlike the other parent lists this one ships plain name strings —
+  // backend accepts them as-is on POST (`eventName: string`).
+  const cbEventNames = useCapacityBuildingEventNames()
 
   // Own-slug CRUD.
   const list = useDiaMonitoringList(slug)
@@ -127,7 +131,13 @@ function FormHost({ def, navigate }) {
   useEffect(() => {
     setValues((prev) => {
       const next = { ...prev }
-      if (parentSlug) {
+      // CB Participant: new backend ask 2026-11-30 — dropdown populated
+      // from /capacity-building/event-names (plain strings, no FK). Other
+      // participant forms still use their parent CRUD list.
+      if (slug === 'cb-participant') {
+        const names = cbEventNames.data || []
+        next._cb_events = names.map((name) => ({ value: name, label: name }))
+      } else if (parentSlug) {
         const mod = BY_SLUG[parentSlug]
         const rows = parentList.data || []
         next[PARENT_FIELD_NAME[slug]] = mod?.toOption
@@ -156,7 +166,7 @@ function FormHost({ def, navigate }) {
       return next
     })
   }, [slug, parentSlug, parentList.data, iaDropdown.data, roOptions.data,
-      sidbiUsers.data, gtUsers.data, needsRoOptions])
+      sidbiUsers.data, gtUsers.data, cbEventNames.data, needsRoOptions])
 
   const setValue = useCallback(
     (name, v) => setValues((prev) => ({ ...prev, [name]: v })),
