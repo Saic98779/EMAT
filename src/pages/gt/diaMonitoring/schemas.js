@@ -32,8 +32,10 @@ const CREDIT_STATUS_OPTIONS = [
 const ENHANCEMENT_PLATFORM_OPTIONS = [
   'DIA Portal', 'eMAT', 'Referral Module', 'Others',
 ]
+// UAT 2026-11-30: "Requested" captures the state between the GT raising
+// the ask and work starting on it — before anyone actively picks it up.
 const ENHANCEMENT_STATUS_OPTIONS = [
-  'In Progress', 'Completed', 'On Hold', 'Cancelled',
+  'Requested', 'In Progress', 'Completed', 'On Hold', 'Cancelled',
 ]
 const PARTICIPANT_TYPE_OPTIONS = [
   'IA Member', 'Business Support Executive (BSE)',
@@ -64,7 +66,13 @@ export const diaEnhancementSchema = {
       { name: 'date_of_initiation', label: 'Date of Initiation', type: 'date', span: 4, required: true,
         maxDate: 'today' },
       { name: 'date_of_completion', label: 'Date of Completion', type: 'date', span: 4,
-        help: 'Leave blank if still in progress' },
+        help: 'Required when Status is Completed',
+        validate: (v, values) => {
+          if (values?.status === 'Completed' && (v == null || v === '')) {
+            return 'Required when Status is Completed.'
+          }
+          return ''
+        } },
       { name: 'status', label: 'Status', type: 'select', span: 4, required: true,
         options: ENHANCEMENT_STATUS_OPTIONS },
     ] },

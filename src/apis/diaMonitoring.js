@@ -1,4 +1,4 @@
-import { apiFetch } from '../api'
+import { apiFetch, API_BASE } from '../api'
 
 // Backend `dia-*-controller` endpoints (added 2026-11-05) backing the GT
 // Field Team's Annexure XVI monitoring forms. One module per form:
@@ -363,4 +363,110 @@ export const BY_SLUG = {
   'exposure-visit':             diaExposureVisit,
   'exposure-visit-participant': diaExposureVisitParticipant,
   'credit-application':         diaCreditApplication,
+}
+
+// ── Excel bulk import (2026-11-28 backend) ──────────────────────────────────
+// Two matching endpoints per participant form:
+//   • GET  /dia-*-participant/import/template → returns the blank .xlsx
+//   • POST /dia-*-participant/import?parentFkId={id} → multipart upload
+//     the filled sheet, response is a per-row breakdown.
+//
+// Template download uses a bare `fetch` because the file endpoint returns
+// a binary blob and apiFetch's response decryption / envelope-unwrap
+// would choke on the spreadsheet bytes. Upload bypasses apiFetch for the
+// same multipart reason (see uploadFile in apis/files.js).
+
+const SESSION_STORAGE_KEY = 'emat.session'
+function getBearer() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw)?.token || null
+  } catch { return null }
+}
+
+// Trigger a browser download for a backend-returned .xlsx template.
+async function downloadTemplate(path, filename) {
+  const bearer = getBearer()
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+  })
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '')
+    throw new Error(`Template download failed (${res.status})${txt ? ': ' + txt.slice(0, 160) : ''}`)
+  }
+  const blob = await res.blob()
+  const href = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = href
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(href)
+}
+
+// POST the filled sheet. `parentIdParam` is the query-string key the
+// backend expects (`diaExposureVisitId` or `diaCapacityBuildingProgramId`).
+// `parentId` must be the already-encrypted FK string — the caller ships
+// the value through the same path-encryption pipeline so the backend's
+// EncryptedIdConverter can decode it.
+async function uploadImport(path, parentIdParam, parentId, file) {
+  const bearer = getBearer()
+  const qs = new URLSearchParams()
+  qs.set(parentIdParam, parentId)
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${API_BASE}${path}?${qs.toString()}`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
+    body: form,
+  })
+  const text = await res.text()
+  let payload = null
+  try { payload = text ? JSON.parse(text) : null } catch { /* leave as text */ }
+  if (!res.ok) {
+    const msg = payload?.message || payload?.detail || `Import failed (${res.status})`
+    const err = new Error(msg)
+    err.status = res.status
+    err.data = payload
+    throw err
+  }
+  // Envelope unwrap — same shape apiFetch expects.
+  return payload?.data ?? payload
+}
+
+// Exposure Visit Participant import pair.
+export function downloadExposureVisitParticipantTemplate() {
+  return downloadTemplate(
+    '/dia-exposure-visit-participant/import/template',
+    'exposure-visit-participants-template.xlsx',
+  )
+}
+export function importExposureVisitParticipants(exposureVisitId, file) {
+  return uploadImport(
+    '/dia-exposure-visit-participant/import',
+    'diaExposureVisitId',
+    exposureVisitId,
+    file,
+  )
+}
+
+// MSME / CB Participant import pair.
+export function downloadCbParticipantTemplate() {
+  return downloadTemplate(
+    '/dia-msme-participant/import/template',
+    'cb-participants-template.xlsx',
+  )
+}
+export function importCbParticipants(capacityBuildingProgramId, file) {
+  return uploadImport(
+    '/dia-msme-participant/import',
+    'diaCapacityBuildingProgramId',
+    capacityBuildingProgramId,
+    file,
+  )
 }

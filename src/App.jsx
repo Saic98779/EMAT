@@ -2,6 +2,8 @@ import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { useAuth } from './auth'
 import AppLayout from './components/AppLayout'
 import Login from './pages/Login'
+import ForgotPassword from './pages/auth/ForgotPassword'
+import ChangePassword from './pages/auth/ChangePassword'
 
 import GtDashboard from './pages/gt/GtDashboard'
 import IndustryAssociations from './pages/gt/IndustryAssociations'
@@ -153,6 +155,15 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={role ? <Navigate to={`/${role}`} replace /> : <Login />} />
+      {/* Public reset-password flow — email → OTP → new password. Stays
+          accessible even when the user is logged in so an admin can hand
+          the URL to a stuck colleague. */}
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      {/* Authenticated change-password screen — wrapped in Protected
+          because it uses the session email as the account identifier. */}
+      <Route element={<Protected><AppLayout /></Protected>}>
+        <Route path="/account/change-password" element={<ChangePassword />} />
+      </Route>
 
       {/* GT — field team + PMU share this workspace. GT_PMU only reaches the
           PMU screens; GT_FIELD_TEAM never sees the PMU queue. Guards default

@@ -17,6 +17,7 @@ import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import SearchIcon from '@mui/icons-material/Search'
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone'
 import LogoutIcon from '@mui/icons-material/Logout'
+import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
@@ -279,6 +280,9 @@ export default function AppLayout() {
           <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
             <MenuItem disabled>{roleInfo?.user.email}</MenuItem>
             <Divider />
+            <MenuItem onClick={() => { setAnchor(null); navigate('/account/change-password') }}>
+              <LockResetOutlinedIcon fontSize="small" sx={{ mr: 1 }} />Change password
+            </MenuItem>
             <MenuItem onClick={() => { logout(); navigate('/') }}><LogoutIcon fontSize="small" sx={{ mr: 1 }} />Sign out</MenuItem>
           </Menu>
         </Toolbar>

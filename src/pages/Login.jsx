@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom'
 import {
   Box, Grid, Stack, Typography, TextField, Button, Alert, CircularProgress,
-  IconButton, Tooltip,
+  IconButton, Tooltip, Link,
 } from '@mui/material'
 import LoginIcon from '@mui/icons-material/Login'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
@@ -26,7 +26,17 @@ import { fetchCaptcha } from '../apis/captcha'
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const theme = useTheme()
+  // Success banners triggered by the reset / change-password flows.
+  // Both navigate back here with a ?reset=1 or ?passwordChanged=1 query
+  // so we can surface the confirmation without a floating toast.
+  const resetBanner = (() => {
+    const q = new URLSearchParams(location.search)
+    if (q.get('reset') === '1') return 'Password reset successfully. Please sign in with your new password.'
+    if (q.get('passwordChanged') === '1') return 'Password changed. Please sign in with your new password.'
+    return ''
+  })()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -210,6 +220,7 @@ export default function Login() {
             </Stack>
 
             {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+            {resetBanner && <Alert severity="success" onClose={() => {}}>{resetBanner}</Alert>}
             <Button
               type="submit"
               size="large"
@@ -220,6 +231,11 @@ export default function Login() {
             >
               {busy ? 'Signing in…' : 'Sign in to eMAT'}
             </Button>
+            <Stack direction="row" justifyContent="center" sx={{ mt: 0.5 }}>
+              <Link component={RouterLink} to="/forgot-password" underline="hover" variant="body2">
+                Forgot password?
+              </Link>
+            </Stack>
           </Stack>
 
 

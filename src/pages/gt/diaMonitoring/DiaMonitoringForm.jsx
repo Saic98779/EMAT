@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Box, Button, Stack, Typography, Paper, Snackbar, Alert, Chip,
   Card, Table, TableHead, TableBody, TableRow, TableCell, IconButton,
   Tooltip, Divider, CircularProgress, Dialog, DialogTitle, DialogContent,
-  DialogActions, Grid,
+  DialogActions, Grid, Autocomplete, TextField,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SaveIcon from '@mui/icons-material/Save'
@@ -13,6 +13,8 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import CloseIcon from '@mui/icons-material/Close'
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
+import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
 import FormRenderer, { defaultsFor, fieldError } from '../../../components/FormRenderer'
 import { formBySlug } from './schemas'
 import {
@@ -20,7 +22,11 @@ import {
   useDiaMonitoringDelete, useIndustryAssociationsDropdown,
   useRegionalOfficeOptions, useUsersByRole,
 } from '../../../queries'
-import { BY_SLUG } from '../../../apis/diaMonitoring'
+import {
+  BY_SLUG,
+  downloadCbParticipantTemplate, downloadExposureVisitParticipantTemplate,
+  importCbParticipants, importExposureVisitParticipants,
+} from '../../../apis/diaMonitoring'
 import { uploadContentAttachments } from '../../../apis/diaContent'
 
 // Generic form host — resolves the schema from `formBySlug(:form)` and
@@ -280,6 +286,17 @@ function FormHost({ def, navigate }) {
         </Alert>
       )}
 
+      {/* Bulk import — only on the two participant forms. Sits above the
+          single-record form so power users can import without scrolling
+          past the one-off entry controls. */}
+      {IMPORT_CONFIG[slug] && (
+        <BulkImportCard
+          config={IMPORT_CONFIG[slug]}
+          parentOptions={values[PARENT_FIELD_NAME[slug]] || []}
+          onImported={() => list.refetch()}
+        />
+      )}
+
       <FormRenderer
         schema={schema}
         accent="primary"
@@ -367,6 +384,23 @@ const PARENT_FIELD_NAME = {
 const PARENT_LABEL = {
   'cb-participant':             'Capacity Building Event',
   'exposure-visit-participant': 'Exposure Visit',
+}
+
+// Config for the per-slug bulk-import card. Each entry wires the two
+// backend endpoints to the parent selector the form already surfaces.
+const IMPORT_CONFIG = {
+  'cb-participant': {
+    parentLabel: 'Capacity Building Event',
+    downloadTemplate: downloadCbParticipantTemplate,
+    upload: importCbParticipants,
+    templateHint: 'Download the Excel template, fill one row per participant, then upload.',
+  },
+  'exposure-visit-participant': {
+    parentLabel: 'Exposure Visit',
+    downloadTemplate: downloadExposureVisitParticipantTemplate,
+    upload: importExposureVisitParticipants,
+    templateHint: 'Download the Excel template, fill one row per participant, then upload.',
+  },
 }
 
 // Which forms need which dropdown source hydrated into `values._*`.
@@ -555,4 +589,176 @@ function formatWhen(iso) {
     day: '2-digit', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   })
+}
+
+// Bulk Excel import card — picks a parent record (CB event or Exposure
+// Visit), downloads a template, uploads a filled .xlsx. Renders the
+// per-row breakdown (imported / skipped / invalid) with the detail
+// arrays tucked behind a disclosure so a clean import stays compact.
+function BulkImportCard({ config, parentOptions, onImported }) {
+  const [parent, setParent] = useState(null)
+  const [downloading, setDownloading] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [showDetail, setShowDetail] = useState(false)
+  const fileInputRef = useRef(null)
+
+  const parents = Array.isArray(parentOptions) ? parentOptions : []
+
+  const download = async () => {
+    setError('')
+    setDownloading(true)
+    try { await config.downloadTemplate() }
+    catch (e) { setError(e?.message || 'Could not download template.') }
+    finally { setDownloading(false) }
+  }
+
+  const pick = () => fileInputRef.current?.click()
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!parent?.value) {
+      setError(`Pick a ${config.parentLabel} first.`)
+      return
+    }
+    setError('')
+    setResult(null)
+    setUploading(true)
+    try {
+      const res = await config.upload(parent.value, file)
+      setResult(res || {})
+      if ((res?.importedCount || 0) > 0) onImported?.()
+    } catch (e2) {
+      setError(e2?.message || 'Import failed.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <Card sx={{ mb: 3, borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+      <Box sx={{ p: 2.5 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+          <Box>
+            <Typography fontWeight={700} fontSize="1rem">Bulk import from Excel</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {config.templateHint}
+            </Typography>
+          </Box>
+          <Chip size="small" variant="outlined" label=".xlsx" />
+        </Stack>
+
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
+          <Autocomplete
+            size="small"
+            options={parents}
+            getOptionLabel={(o) => (typeof o === 'string' ? o : (o?.label ?? ''))}
+            isOptionEqualToValue={(o, v) => String(o?.value) === String(v?.value)}
+            value={parent}
+            onChange={(_e, v) => setParent(v)}
+            sx={{ flex: 1, minWidth: 260 }}
+            renderInput={(params) => (
+              // No asterisk — this is a prerequisite for the Upload
+              // button, not a required form field. The inline
+              // "Needed before you can upload" hint lives OUTSIDE the
+              // row (see the Typography below the Stack) so an injected
+              // helperText doesn't stretch the input's box and push the
+              // Template / Upload buttons visually below the baseline.
+              <TextField
+                {...params}
+                label={config.parentLabel}
+                placeholder="Pick one to enable upload"
+              />
+            )}
+            renderOption={(props, o) => (<li {...props} key={String(o.value)}>{o.label}</li>)}
+          />
+          <Button
+            variant="outlined"
+            startIcon={downloading ? <CircularProgress size={14} /> : <DownloadOutlinedIcon />}
+            onClick={download}
+            disabled={downloading}
+          >
+            {downloading ? 'Downloading…' : 'Template'}
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={uploading ? <CircularProgress size={14} color="inherit" /> : <UploadFileOutlinedIcon />}
+            onClick={pick}
+            disabled={uploading || !parent?.value}
+          >
+            {uploading ? 'Importing…' : 'Upload Excel'}
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            hidden
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            onChange={onFile}
+          />
+        </Stack>
+        {!parent?.value && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, pl: 0.25 }}>
+            Pick a {config.parentLabel.toLowerCase()} first to enable the upload.
+          </Typography>
+        )}
+
+        {error && (
+          <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+
+        {result && (
+          <Box sx={{ mt: 2 }}>
+            <Stack direction="row" spacing={1} flexWrap="wrap">
+              <Chip size="small" color="primary" label={`Total ${result.totalRecords ?? 0}`} />
+              <Chip size="small" color="success" label={`Imported ${result.importedCount ?? 0}`} />
+              <Chip size="small" color="warning" label={`Skipped ${result.skippedCount ?? 0}`} variant="outlined" />
+              <Chip size="small" color="error"   label={`Invalid ${result.invalidCount ?? 0}`} variant="outlined" />
+              {(result.skippedCount > 0 || result.invalidCount > 0) && (
+                <Button size="small" onClick={() => setShowDetail((s) => !s)}>
+                  {showDetail ? 'Hide details' : 'Show details'}
+                </Button>
+              )}
+            </Stack>
+            {showDetail && (
+              <Box sx={{ mt: 1.5 }}>
+                {result.skipped?.length > 0 && (
+                  <DetailList title="Skipped" rows={result.skipped} color="warning.dark" />
+                )}
+                {result.invalid?.length > 0 && (
+                  <DetailList title="Invalid" rows={result.invalid} color="error.dark" />
+                )}
+              </Box>
+            )}
+          </Box>
+        )}
+      </Box>
+    </Card>
+  )
+}
+
+function DetailList({ title, rows, color }) {
+  return (
+    <Box sx={{ mt: 1 }}>
+      <Typography variant="caption" fontWeight={700} sx={{ color, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        {title} ({rows.length})
+      </Typography>
+      <Box component="ul" sx={{ m: 0, pl: 2.5, mt: 0.5 }}>
+        {rows.slice(0, 25).map((r, i) => (
+          <Typography key={i} component="li" variant="body2" sx={{ color: 'text.secondary' }}>
+            {typeof r === 'string' ? r : JSON.stringify(r)}
+          </Typography>
+        ))}
+        {rows.length > 25 && (
+          <Typography variant="caption" color="text.secondary">
+            …and {rows.length - 25} more
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  )
 }

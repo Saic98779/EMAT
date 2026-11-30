@@ -107,6 +107,12 @@ const CRYPTO_SKIP_PATHS = new Set([
   '/auth/public-key',
   '/pii-encryption-key',
   '/captcha',
+  // Password-reset trio (2026-11-30). User is not logged in yet, so the
+  // AES PII key isn't cached — nothing to encrypt body fields with.
+  // Values ride plaintext over HTTPS, same model as /users/login.
+  '/auth/forgot-password',
+  '/auth/verify-otp',
+  '/auth/reset-password',
 ])
 
 function shouldSkipCrypto(path) {
@@ -145,6 +151,16 @@ const ENDPOINT_PII_MAP = [
   // 1. CreateUserRequest
   { method: 'POST', matchPath: (p) => p === '/users',
     fields: ['password', 'email', 'contactNo'] },
+
+  // 1a. ChangePasswordRequest — authenticated. `email` is AES-encrypted
+  //     the usual way; the three password fields are RSA-encrypted by
+  //     `apis/auth.js` before apiFetch runs, so they're intentionally
+  //     NOT in this list (double-encrypt would break the backend decode).
+  //     Live-probed 2026-11-30: the reset-password endpoint rejected plain
+  //     passwords with "value must be RSA-OAEP/SHA-256 encrypted" — the
+  //     change-password endpoint shares the contract.
+  { method: 'POST', matchPath: (p) => p === '/users/change-password',
+    fields: ['email'] },
 
   // 3. CreateBseRecommendationRequest
   { method: 'POST', matchPath: (p) => p === '/bse-recommendations',
