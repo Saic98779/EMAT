@@ -471,11 +471,17 @@ export function downloadCbParticipantTemplate() {
     'cb-participants-template.xlsx',
   )
 }
-export function importCbParticipants(capacityBuildingProgramId, file) {
+// Backend swap 2026-11-30 — same day the Create DTO flipped from
+// `eventId: int` to `eventName: string`, this endpoint's query param
+// flipped from `diaCapacityBuildingProgramId: int` → `eventName: string`.
+// The BulkImportCard already passes the picked event name (that's the
+// option's `value` since `_cb_events` is `{value: name, label: name}`),
+// so only the query-param key needs to change.
+export function importCbParticipants(eventName, file) {
   return uploadImport(
     '/dia-msme-participant/import',
-    'diaCapacityBuildingProgramId',
-    capacityBuildingProgramId,
+    'eventName',
+    eventName,
     file,
   )
 }
