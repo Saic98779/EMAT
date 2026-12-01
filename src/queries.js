@@ -86,6 +86,7 @@ import {
   listDisbursementCapacityBuildingByRegistration,
   createDisbursementCapacityBuilding, updateDisbursementCapacityBuilding,
   deleteDisbursementCapacityBuilding,
+  flattenInvoiceForList,
 } from './apis/disbursementCapacityBuilding'
 import {
   listCapacityBuildingOfficials, getCapacityBuildingOfficials,
@@ -990,7 +991,13 @@ export function useDeleteDisbursementCapex() {
 export function useDisbursementCapacityBuilding() {
   return useQuery({
     queryKey: keys.capacityBuilding.lists(),
-    queryFn: ({ signal }) => listDisbursementCapacityBuilding({ signal }).then(unwrapList),
+    // Backend swap 2026-12-01 collapsed flat invoice fields into an
+    // `invoices[]` array. Legacy GT / SDE / HO reviewer screens still
+    // read the flat fields on list rows — flatten the first invoice
+    // back up so they keep working untouched.
+    queryFn: ({ signal }) => listDisbursementCapacityBuilding({ signal })
+      .then(unwrapList)
+      .then((rows) => rows.map(flattenInvoiceForList)),
   })
 }
 
@@ -1004,11 +1011,15 @@ export function useDisbursementCapacityBuildingOne(id) {
 
 // Same single-object-vs-list caveat as the CAPEX equivalent above — no
 // `unwrapList` here; the component coerces whichever shape comes back.
+// `flattenInvoiceForList` tolerates either a single DTO or an array, so
+// the BSE form's "prior notes for this IA" summariser still reads flat
+// invoice fields without a parallel refactor.
 export function useDisbursementCapacityBuildingByRegistration(registrationId) {
   return useQuery({
     queryKey: keys.capacityBuilding.byRegistration(registrationId),
     enabled: !!registrationId,
-    queryFn: ({ signal }) => listDisbursementCapacityBuildingByRegistration(registrationId, { signal }),
+    queryFn: ({ signal }) => listDisbursementCapacityBuildingByRegistration(registrationId, { signal })
+      .then((d) => Array.isArray(d) ? d.map(flattenInvoiceForList) : flattenInvoiceForList(d)),
   })
 }
 

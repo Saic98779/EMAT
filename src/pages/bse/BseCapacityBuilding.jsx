@@ -13,8 +13,15 @@ import { useAuth } from '../../auth'
 import {
   useCreateDisbursementCapacityBuilding, useDisbursementCapacityBuilding,
   useDisbursementCapacityBuildingByRegistration, useMyBseRecommendation,
-  useIAs,
+  useIAs, useCapacityBuildingEventNames, useDiaMonitoringList,
 } from '../../queries'
+import AddIcon from '@mui/icons-material/Add'
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
+import Autocomplete from '@mui/material/Autocomplete'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE } from '../../apis/disbursementCapacityBuilding'
 
 // BSE workspace — Disbursement Note for Capacity Building of IA members.
@@ -61,13 +68,61 @@ export default function BseCapacityBuilding() {
     sanctionedAmount: '',
     disbursedTillDate: '',
     natureOfPayment: '',
-    invoiceDate: '',
-    invoiceNumber: '',
-    valueOfServiceItemsSupplied: '',
+    // Backend swap 2026-12-01 — `invoices: InvoiceDto[]` replaced the flat
+    // invoice fields. Each row is one event / exposure visit + its matching
+    // invoice. Seed with one blank slot so the UI always shows something.
+    invoices: [EMPTY_INVOICE()],
     tdsApplicable: '',
     tdsNotApplicableReason: '',
     compliancePreDisbursementTerms: '',
   })
+
+  // Dropdown sources for Row 7a — "Select Event / Program / Exposure Visit".
+  //   • EVENT  → GET /capacity-building/event-names (shared with the DIA
+  //              Monitoring CB Participant form)
+  //   • EV     → GET /dia-exposure-visit (list of exposure visits)
+  // Each invoice row carries its own `eventType` so the BSE can mix
+  // training events and exposure visits on the same disbursement note —
+  // the backend `InvoiceDto.eventOrExposureVisitName` is one string per
+  // row, which is all we ship.
+  const eventNamesQ = useCapacityBuildingEventNames()
+  const eventNameOptions = useMemo(() => {
+    const names = eventNamesQ.data || []
+    return names.map((n) => ({ value: n, label: n }))
+  }, [eventNamesQ.data])
+  const exposureVisitQ = useDiaMonitoringList('exposure-visit')
+  const exposureVisitOptions = useMemo(() => {
+    const rows = exposureVisitQ.data || []
+    return rows
+      .map((r) => {
+        const raw = r._raw || r
+        // No single "name" column on exposure visits — compose a stable
+        // identifier from theme + IA + date so each row is pickable.
+        const parts = [raw.theme, raw.industryAssociationName, raw.visitDate]
+          .filter(Boolean)
+        const label = parts.length ? parts.join(' — ') : `Exposure Visit #${raw.id}`
+        return { value: label, label }
+      })
+      .filter((o) => o.label)
+  }, [exposureVisitQ.data])
+
+  const addInvoice = useCallback(() => {
+    setV((prev) => ({ ...prev, invoices: [...(prev.invoices || []), EMPTY_INVOICE()] }))
+  }, [])
+  const removeInvoice = useCallback((idx) => {
+    setV((prev) => {
+      const next = (prev.invoices || []).filter((_, i) => i !== idx)
+      return { ...prev, invoices: next.length ? next : [EMPTY_INVOICE()] }
+    })
+  }, [])
+  const setInvoice = useCallback((idx, field, value) => {
+    setV((prev) => {
+      const list = [...(prev.invoices || [])]
+      if (!list[idx]) return prev
+      list[idx] = { ...list[idx], [field]: value }
+      return { ...prev, invoices: list }
+    })
+  }, [])
   const [toast, setToast] = useState(null)
 
   const set = useCallback((name, value) => {
@@ -128,9 +183,19 @@ export default function BseCapacityBuilding() {
     prefilledForRef.current = v.registrationId
   }, [v.registrationId, iaQ.isLoading, priorSummary])
 
-  const value = num(v.valueOfServiceItemsSupplied)
-  const igst = value != null ? +(value * 0.18).toFixed(2) : null
-  const total = value != null ? +(value * 1.18).toFixed(2) : null
+  // Per-row IGST + totals plus a grand total driving Row 6 ("Disbursement
+  // Sought") and the Row-7 nature-of-payment template.
+  const invoiceMetrics = useMemo(() => (v.invoices || []).map((r) => {
+    const value = num(r?.valueOfServiceItemsSupplied)
+    const igst = value != null ? +(value * 0.18).toFixed(2) : null
+    const total = value != null ? +(value * 1.18).toFixed(2) : null
+    return { value, igst, total }
+  }), [v.invoices])
+  const grandTotal = useMemo(
+    () => invoiceMetrics.reduce((sum, m) => sum + (m.total || 0), 0),
+    [invoiceMetrics],
+  )
+  const total = grandTotal > 0 ? +grandTotal.toFixed(2) : null
   // No "not applicable" boolean on the backend — a non-empty reason is the flag.
   const gstinNotApplicable = !!String(v.gstinNotApplicableReason || '').trim()
 
@@ -169,8 +234,6 @@ export default function BseCapacityBuilding() {
         gstinOfSidbi: SIDBI_GSTIN,
         accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
         disbursementSought: total,
-        igstAt18Percent: igst,
-        totalAmount: total,
       })
       setToast({ kind: 'success', msg: 'Capacity building disbursement note submitted.' })
       setTimeout(() => navigate('/bse/disbursals'), 1200)
@@ -294,41 +357,173 @@ export default function BseCapacityBuilding() {
           </Stack>
         </SectionCard>
 
-        <SectionCard title="Invoice Details" overline="Row 8">
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <TextField
-                fullWidth size="small" type="date" required
-                label="Invoice Date"
-                InputLabelProps={{ shrink: true }}
-                value={v.invoiceDate}
-                onChange={(e) => set('invoiceDate', e.target.value)}
-                inputProps={{ max: new Date().toISOString().slice(0, 10) }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <TextField
-                fullWidth size="small" required
-                label="Invoice Number"
-                value={v.invoiceNumber}
-                onChange={(e) => set('invoiceNumber', e.target.value)}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <MoneyField
-                label="Value of service / Items supplied"
-                value={v.valueOfServiceItemsSupplied}
-                onChange={(x) => set('valueOfServiceItemsSupplied', x)}
-                required
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <MoneyField label="IGST @18%" value={igst ?? ''} readOnly helperText="Auto-calculated" />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <MoneyField label="Total Amount" value={total ?? ''} readOnly helperText="Auto-calculated" />
-            </Grid>
-          </Grid>
+        <SectionCard title="Invoices" overline="Rows 7a – 8">
+          <Stack spacing={2}>
+            {(v.invoices || []).map((row, idx) => {
+              const m = invoiceMetrics[idx] || {}
+              return (
+                <Box
+                  key={idx}
+                  sx={{
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    borderRadius: 2,
+                    p: 2,
+                    position: 'relative',
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ mb: 1.5 }}
+                  >
+                    <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: '0.08em' }}>
+                      Invoice #{idx + 1}
+                    </Typography>
+                    {(v.invoices || []).length > 1 && (
+                      <Tooltip title="Remove this invoice">
+                        <IconButton size="small" color="error" onClick={() => removeInvoice(idx)}>
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  <Grid container spacing={2}>
+                    <Grid size={12}>
+                      <Stack spacing={1.25}>
+                        <ToggleButtonGroup
+                          size="small"
+                          exclusive
+                          value={row.eventType || 'EVENT'}
+                          onChange={(_e, next) => {
+                            if (!next || next === (row.eventType || 'EVENT')) return
+                            // Clear the picked name when the source changes so
+                            // the user doesn't accidentally submit an event
+                            // label while "Exposure Visit" is selected.
+                            setInvoice(idx, 'eventType', next)
+                            setInvoice(idx, 'eventOrExposureVisitName', '')
+                          }}
+                          sx={{ alignSelf: 'flex-start' }}
+                        >
+                          <ToggleButton value="EVENT" sx={{ textTransform: 'none', px: 2 }}>
+                            Event / Program
+                          </ToggleButton>
+                          <ToggleButton value="EXPOSURE_VISIT" sx={{ textTransform: 'none', px: 2 }}>
+                            Exposure Visit
+                          </ToggleButton>
+                        </ToggleButtonGroup>
+                        {(() => {
+                          const type = row.eventType || 'EVENT'
+                          const isEv = type === 'EXPOSURE_VISIT'
+                          const options = isEv ? exposureVisitOptions : eventNameOptions
+                          const loading = isEv ? exposureVisitQ.isLoading : eventNamesQ.isLoading
+                          return (
+                            <Autocomplete
+                              size="small"
+                              fullWidth
+                              freeSolo
+                              options={options}
+                              loading={loading}
+                              getOptionLabel={(o) => (typeof o === 'string' ? o : (o?.label ?? ''))}
+                              value={row.eventOrExposureVisitName || ''}
+                              onChange={(_e, next) => {
+                                if (next == null) return setInvoice(idx, 'eventOrExposureVisitName', '')
+                                if (typeof next === 'string') return setInvoice(idx, 'eventOrExposureVisitName', next)
+                                setInvoice(idx, 'eventOrExposureVisitName', next.label || next.value || '')
+                              }}
+                              onInputChange={(_e, next, reason) => {
+                                if (reason === 'reset') return
+                                setInvoice(idx, 'eventOrExposureVisitName', next)
+                              }}
+                              renderInput={(params) => (
+                                <TextField
+                                  {...params}
+                                  required
+                                  label={isEv ? 'Select Exposure Visit' : 'Select Event / Program'}
+                                  placeholder={loading
+                                    ? (isEv ? 'Loading exposure visits…' : 'Loading events…')
+                                    : (isEv ? 'Pick an exposure visit or type its name' : 'Pick from DIA Portal events or type a name')}
+                                  helperText={isEv
+                                    ? 'Exposure visits are read from the DIA Monitoring list — add one there first if yours is missing.'
+                                    : 'Add the event in the DIA Portal first — it then appears in this list.'}
+                                />
+                              )}
+                            />
+                          )
+                        })()}
+                      </Stack>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 3 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        type="date"
+                        required
+                        label="Invoice Date"
+                        InputLabelProps={{ shrink: true }}
+                        value={row.invoiceDate || ''}
+                        onChange={(e) => setInvoice(idx, 'invoiceDate', e.target.value)}
+                        inputProps={{ max: new Date().toISOString().slice(0, 10) }}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 3 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        required
+                        label="Invoice Number"
+                        value={row.invoiceNumber || ''}
+                        onChange={(e) => setInvoice(idx, 'invoiceNumber', e.target.value)}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <MoneyField
+                        label="Value of service / Items supplied"
+                        value={row.valueOfServiceItemsSupplied || ''}
+                        onChange={(x) => setInvoice(idx, 'valueOfServiceItemsSupplied', x)}
+                        required
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <MoneyField
+                        label="IGST @18%"
+                        value={m.igst ?? ''}
+                        readOnly
+                        helperText="Auto-calculated"
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <MoneyField
+                        label="Total Amount"
+                        value={m.total ?? ''}
+                        readOnly
+                        helperText="Auto-calculated"
+                      />
+                    </Grid>
+                  </Grid>
+                </Box>
+              )
+            })}
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ pt: 0.5 }}>
+              <Button
+                size="small"
+                startIcon={<AddIcon />}
+                onClick={addInvoice}
+                variant="outlined"
+              >
+                Add another invoice
+              </Button>
+              {(v.invoices || []).length > 1 && (
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography variant="caption" color="text.secondary">Grand total</Typography>
+                  <Typography fontWeight={700}>
+                    ₹{(total ?? 0).toLocaleString('en-IN')}
+                  </Typography>
+                </Box>
+              )}
+            </Stack>
+          </Stack>
         </SectionCard>
 
         <SectionCard title="TDS" overline="Row 9">
@@ -576,21 +771,46 @@ IA has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of 
 function validate(v) {
   if (!v.registrationId) return 'Pick the Industry Association.'
   if (!v.natureOfPayment?.trim()) return 'Enter the nature of payment.'
-  if (!v.invoiceDate) return 'Enter the invoice date.'
-  if (!v.invoiceNumber?.trim()) return 'Enter the invoice number.'
-  if (num(v.valueOfServiceItemsSupplied) == null) return 'Enter the value of service / items supplied.'
+  const invoices = Array.isArray(v.invoices) ? v.invoices : []
+  if (invoices.length === 0) return 'Add at least one invoice.'
+  let grandTotal = 0
+  for (let i = 0; i < invoices.length; i++) {
+    const r = invoices[i] || {}
+    const label = invoices.length > 1 ? ` on Invoice #${i + 1}` : ''
+    if (!r.eventOrExposureVisitName?.toString().trim()) {
+      return `Pick the Event / Program / Exposure Visit${label}.`
+    }
+    if (!r.invoiceDate) return `Enter the invoice date${label}.`
+    if (!r.invoiceNumber?.toString().trim()) return `Enter the invoice number${label}.`
+    const value = num(r.valueOfServiceItemsSupplied)
+    if (value == null) return `Enter the value of service / items supplied${label}.`
+    grandTotal += +(value * 1.18).toFixed(2)
+  }
   if (!v.compliancePreDisbursementTerms?.trim()) return 'Describe pre-disbursement compliance.'
   const sanctioned = num(v.sanctionedAmount)
   const already = num(v.disbursedTillDate)
   if (sanctioned != null && already != null) {
-    const value = num(v.valueOfServiceItemsSupplied) || 0
-    const total = +(value * 1.18).toFixed(2)
     const balance = sanctioned - already
-    if (balance > 0 && total > balance) {
-      return `Total (₹${total.toLocaleString('en-IN')}) exceeds remaining sanction balance (₹${balance.toLocaleString('en-IN')}).`
+    if (balance > 0 && grandTotal > balance) {
+      return `Grand total (₹${grandTotal.toLocaleString('en-IN')}) exceeds remaining sanction balance (₹${balance.toLocaleString('en-IN')}).`
     }
   }
   return null
+}
+
+// Fresh blank slot — used by the invoice repeater and the initial state.
+// `eventType` is local-only (not shipped): it just picks which dropdown
+// source the Autocomplete reads from. Default is EVENT because events are
+// the far more common case; the BSE flips to EXPOSURE_VISIT when they
+// want the exposure-visit list instead.
+function EMPTY_INVOICE() {
+  return {
+    eventType: 'EVENT',
+    eventOrExposureVisitName: '',
+    invoiceDate: '',
+    invoiceNumber: '',
+    valueOfServiceItemsSupplied: '',
+  }
 }
 
 function num(v) {

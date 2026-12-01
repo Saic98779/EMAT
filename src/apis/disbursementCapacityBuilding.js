@@ -81,9 +81,21 @@ export function deleteDisbursementCapacityBuilding(id, { signal } = {}) {
 // `toPayload` accepts a merged object (existing DTO + edits) so all three
 // roles share the same adapter.
 export function toPayload(v = {}) {
-  const value = num(v.valueOfServiceItemsSupplied)
-  const igst = value != null ? +(value * 0.18).toFixed(2) : num(v.igstAt18Percent)
-  const total = value != null ? +(value * 1.18).toFixed(2) : num(v.totalAmount)
+  // ── Invoice array ──────────────────────────────────────────────────────
+  // Backend swap 2026-12-01: single flat invoice fields collapsed into an
+  // `invoices: InvoiceDto[]` array, and each row now carries the new
+  // `eventOrExposureVisitName` string (the Row-7a "Select Event / Program
+  // / Exposure Visit" dropdown on the note format).
+  const rawRows = Array.isArray(v.invoices) ? v.invoices : []
+  const rows = rawRows
+    .map((r) => shapeInvoice(r))
+    .filter((r) => r !== null)
+  // Prefer the computed total of all rows over any stale top-level value.
+  const grandTotal = rows.reduce(
+    (sum, r) => sum + (Number(r.totalAmount) || 0),
+    0,
+  )
+  const disbursementSought = grandTotal > 0 ? +grandTotal.toFixed(2) : num(v.disbursementSought)
 
   return {
     registrationId: int(v.registrationId),
@@ -99,17 +111,13 @@ export function toPayload(v = {}) {
     // ── Grant / disbursement running totals ───────────────────────────────
     sanctionedAmount: num(v.sanctionedAmount),
     disbursedTillDate: num(v.disbursedTillDate),
-    disbursementSought: total != null ? total : num(v.disbursementSought),
+    disbursementSought,
 
     // ── Nature of payment (narrative) ─────────────────────────────────────
     natureOfPayment: str(v.natureOfPayment),
 
-    // ── Invoice ───────────────────────────────────────────────────────────
-    invoiceDate: toIsoDate(v.invoiceDate),
-    invoiceNumber: str(v.invoiceNumber),
-    valueOfServiceItemsSupplied: value,
-    igstAt18Percent: igst,
-    totalAmount: total,
+    // ── Invoices (one per event / exposure visit) ────────────────────────
+    invoices: rows,
 
     // ── TDS ───────────────────────────────────────────────────────────────
     tdsApplicable: bool(v.tdsApplicable),
@@ -129,9 +137,63 @@ export function toPayload(v = {}) {
   }
 }
 
+// Coerce one form-side invoice row into the `InvoiceDto` the backend
+// wants. Returns null when the row is empty (no date, no number, no
+// value, no event pick) so blank placeholder rows aren't sent.
+function shapeInvoice(r = {}) {
+  const value = num(r.valueOfServiceItemsSupplied)
+  const date = toIsoDate(r.invoiceDate)
+  const number = str(r.invoiceNumber)
+  const event = str(r.eventOrExposureVisitName)
+  if (date == null && number == null && value == null && event == null) return null
+  const igst = value != null ? +(value * 0.18).toFixed(2) : num(r.igstAt18Percent)
+  const total = value != null ? +(value * 1.18).toFixed(2) : num(r.totalAmount)
+  return {
+    invoiceDate: date,
+    invoiceNumber: number,
+    valueOfServiceItemsSupplied: value,
+    igstAt18Percent: igst,
+    totalAmount: total,
+    eventOrExposureVisitName: event,
+  }
+}
+
 // Backend DTO → form values. Used by the GT + SDE review screens to prefill
 // their drafts with what BSE (and any prior reviewer) submitted.
 export function toFormValues(dto = {}) {
+  // Hydrate per-row `eventType`. Backend doesn't persist the type — we
+  // infer from the string shape: free-composed "theme — IA — date" labels
+  // we build for exposure visits contain em-dashes, so a saved name with
+  // those marks reloads as EXPOSURE_VISIT. Everything else defaults to
+  // EVENT (and the BSE can flip the toggle when editing).
+  const inferEventType = (name) => {
+    if (typeof name === 'string' && name.includes(' — ')) return 'EXPOSURE_VISIT'
+    return 'EVENT'
+  }
+  const invoices = Array.isArray(dto.invoices) && dto.invoices.length
+    ? dto.invoices.map((i) => ({
+        eventType: inferEventType(i.eventOrExposureVisitName),
+        invoiceDate: i.invoiceDate ?? '',
+        invoiceNumber: i.invoiceNumber ?? '',
+        valueOfServiceItemsSupplied: i.valueOfServiceItemsSupplied ?? '',
+        igstAt18Percent: i.igstAt18Percent ?? '',
+        totalAmount: i.totalAmount ?? '',
+        eventOrExposureVisitName: i.eventOrExposureVisitName ?? '',
+      }))
+    // Back-compat — early records still carry the flat invoice at the top
+    // level. Project them into a single-row array so form components stay
+    // on one shape.
+    : (dto.invoiceDate || dto.invoiceNumber || dto.valueOfServiceItemsSupplied
+      ? [{
+          eventType: 'EVENT',
+          invoiceDate: dto.invoiceDate ?? '',
+          invoiceNumber: dto.invoiceNumber ?? '',
+          valueOfServiceItemsSupplied: dto.valueOfServiceItemsSupplied ?? '',
+          igstAt18Percent: dto.igstAt18Percent ?? '',
+          totalAmount: dto.totalAmount ?? '',
+          eventOrExposureVisitName: '',
+        }]
+      : [])
   return {
     id: dto.id,
     registrationId: dto.registrationId ?? '',
@@ -143,11 +205,7 @@ export function toFormValues(dto = {}) {
     disbursedTillDate: dto.disbursedTillDate ?? '',
     disbursementSought: dto.disbursementSought ?? '',
     natureOfPayment: dto.natureOfPayment ?? '',
-    invoiceDate: dto.invoiceDate ?? '',
-    invoiceNumber: dto.invoiceNumber ?? '',
-    valueOfServiceItemsSupplied: dto.valueOfServiceItemsSupplied ?? '',
-    igstAt18Percent: dto.igstAt18Percent ?? '',
-    totalAmount: dto.totalAmount ?? '',
+    invoices,
     tdsApplicable: dto.tdsApplicable,
     tdsNotApplicableReason: dto.tdsNotApplicableReason ?? '',
     compliancePreDisbursementTerms: dto.compliancePreDisbursementTerms ?? '',
@@ -155,6 +213,29 @@ export function toFormValues(dto = {}) {
     amountRecommendedForDisbursement: dto.amountRecommendedForDisbursement ?? '',
     accountCodeForPayment: dto.accountCodeForPayment ?? DEFAULT_ACCOUNT_CODE,
     recommendation: dto.recommendation ?? '',
+  }
+}
+
+// Reviewer list rows historically read `invoiceDate` / `invoiceNumber` /
+// `valueOfServiceItemsSupplied` / `igstAt18Percent` / `totalAmount` off the
+// top level. Backend swap 2026-12-01 moved those inside `invoices[]`.
+// Mirror the first row back up so the existing GT / SDE / HO list screens
+// keep working without a parallel refactor. Also surfaces the invoice
+// count so the row can show "+2 more" when a note has several events.
+export function flattenInvoiceForList(dto = {}) {
+  if (!dto || typeof dto !== 'object') return dto
+  const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
+  const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
+  if (!first) return { ...dto, invoiceCount }
+  return {
+    ...dto,
+    invoiceDate: dto.invoiceDate ?? first.invoiceDate ?? null,
+    invoiceNumber: dto.invoiceNumber ?? first.invoiceNumber ?? null,
+    valueOfServiceItemsSupplied:
+      dto.valueOfServiceItemsSupplied ?? first.valueOfServiceItemsSupplied ?? null,
+    igstAt18Percent: dto.igstAt18Percent ?? first.igstAt18Percent ?? null,
+    totalAmount: dto.totalAmount ?? first.totalAmount ?? null,
+    invoiceCount,
   }
 }
 
