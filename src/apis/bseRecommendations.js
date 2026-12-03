@@ -7,6 +7,21 @@ export function listBseRecommendations({ signal } = {}) {
   return apiFetch(PATH, { signal })
 }
 
+// GET /bse-recommendations/my-industry-associations — 2026-12-02 backend
+// addition. Returns every IA mapped to the authenticated BSE through an
+// active recommendation, bundled with its appraisal. Replaces the
+// awkward two-step (useMyBseRecommendation → extract registrationId →
+// useIAs fallback) the BSE workspace used to do.
+//
+// Row shape:
+//   [
+//     { registration: IndustryAssociationRegistrationResponse,
+//       appraisal:    IndustryAssociationAppraisalResponse }
+//   ]
+export function listMyIndustryAssociations({ signal } = {}) {
+  return apiFetch(`${PATH}/my-industry-associations`, { signal })
+}
+
 export function getBseRecommendation(id, { signal } = {}) {
   return apiFetch(`${PATH}/${encodeURIComponent(id)}`, { signal })
 }

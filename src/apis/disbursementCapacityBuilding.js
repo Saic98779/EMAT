@@ -161,15 +161,12 @@ function shapeInvoice(r = {}) {
 // Backend DTO → form values. Used by the GT + SDE review screens to prefill
 // their drafts with what BSE (and any prior reviewer) submitted.
 export function toFormValues(dto = {}) {
-  // Hydrate per-row `eventType`. Backend doesn't persist the type — we
-  // infer from the string shape: free-composed "theme — IA — date" labels
-  // we build for exposure visits contain em-dashes, so a saved name with
-  // those marks reloads as EXPOSURE_VISIT. Everything else defaults to
-  // EVENT (and the BSE can flip the toggle when editing).
-  const inferEventType = (name) => {
-    if (typeof name === 'string' && name.includes(' — ')) return 'EXPOSURE_VISIT'
-    return 'EVENT'
-  }
+  // Backend persists only the display name; the Event vs Exposure Visit
+  // toggle is UI state. Infer it on hydrate by looking at the string shape
+  // — exposure-visit labels we compose use em-dashes (`theme — IA — date`),
+  // so a saved name with those marks reloads with the toggle on EV.
+  const inferEventType = (name) =>
+    typeof name === 'string' && name.includes(' — ') ? 'EXPOSURE_VISIT' : 'EVENT'
   const invoices = Array.isArray(dto.invoices) && dto.invoices.length
     ? dto.invoices.map((i) => ({
         eventType: inferEventType(i.eventOrExposureVisitName),

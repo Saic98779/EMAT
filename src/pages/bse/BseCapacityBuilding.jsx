@@ -9,11 +9,11 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { PageHeader } from '../../components/shared'
-import { useAuth } from '../../auth'
 import {
   useCreateDisbursementCapacityBuilding, useDisbursementCapacityBuilding,
-  useDisbursementCapacityBuildingByRegistration, useMyBseRecommendation,
-  useIAs, useCapacityBuildingEventNames, useDiaMonitoringList,
+  useDisbursementCapacityBuildingByRegistration,
+  useBseMyIndustryAssociations,
+  useCapacityBuildingEventNames, useDiaMonitoringList,
 } from '../../queries'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -39,27 +39,45 @@ import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE } from '../../apis/disbursementCapaci
 
 export default function BseCapacityBuilding() {
   const navigate = useNavigate()
-  const { user } = useAuth()
   const listQ = useDisbursementCapacityBuilding()
   const create = useCreateDisbursementCapacityBuilding()
 
-  // Row 1 — the IA is derived from who's logged in.
-  const myBseQ = useMyBseRecommendation(user)
-  const loginIa = useMemo(() => {
-    const r = myBseQ.data
-    if (!r?.registrationId) return null
-    return { id: r.registrationId, name: r.industryAssociationName || r.registrationId }
-  }, [myBseQ.data])
-
-  // Fallback picker. Sourced from the IA registration list rather than from
-  // existing notes — deriving it from notes can't bootstrap, since the very
-  // first note for an IA would have nothing to pick from.
-  const approvedIaQ = useIAs({ enabled: !loginIa })
-  const iaOptions = useMemo(() => (approvedIaQ.data || [])
-    .map((r) => ({ value: r.id, label: r.name || String(r.id) }))
-    .filter((o) => o.value != null)
-    .sort((a, b) => String(a.label).localeCompare(String(b.label))),
-  [approvedIaQ.data])
+  // Row 1 — IAs mapped to the authenticated BSE. Backend-side resolution
+  // via /bse-recommendations/my-industry-associations (2026-12-02): one
+  // call returns every mapped IA bundled with its appraisal, so there's
+  // no need for the prior `useMyBseRecommendation` + `useIAs` fallback.
+  const myIasQ = useBseMyIndustryAssociations()
+  const myIas = useMemo(() => {
+    const rows = myIasQ.data || []
+    return rows
+      .map((row) => {
+        const reg = row?.registration || {}
+        const app = row?.appraisal || {}
+        if (reg.id == null) return null
+        return {
+          id: reg.id,
+          name: reg.industryAssociationName || `IA #${reg.id}`,
+          // The CB disbursement note's "Sanctioned Amount" is the
+          // Capacity Building *split* of the IA's grant — NOT the full
+          // grantProposed (that includes CAPEX + salary splits owned by
+          // other disbursement notes). Null until an SDE/HO fills in the
+          // appraisal breakdown; when null the form leaves the field
+          // blank for the BSE to type.
+          grantProposedCapacityBuilding: app.grantProposedCapacityBuilding ?? null,
+          raw: row,
+        }
+      })
+      .filter(Boolean)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+  }, [myIasQ.data])
+  const iaOptions = useMemo(
+    () => myIas.map((r) => ({ value: r.id, label: r.name })),
+    [myIas],
+  )
+  // When there's exactly one mapping, treat it as the auto-resolved IA
+  // (no picker needed). >1 → always show the picker. 0 → empty-state copy
+  // guides the user to ask SIDBI to map them.
+  const loginIa = myIas.length === 1 ? myIas[0] : null
 
   const [v, setV] = useState({
     registrationId: '',
@@ -77,34 +95,29 @@ export default function BseCapacityBuilding() {
     compliancePreDisbursementTerms: '',
   })
 
-  // Dropdown sources for Row 7a — "Select Event / Program / Exposure Visit".
-  //   • EVENT  → GET /capacity-building/event-names (shared with the DIA
-  //              Monitoring CB Participant form)
-  //   • EV     → GET /dia-exposure-visit (list of exposure visits)
-  // Each invoice row carries its own `eventType` so the BSE can mix
-  // training events and exposure visits on the same disbursement note —
-  // the backend `InvoiceDto.eventOrExposureVisitName` is one string per
-  // row, which is all we ship.
+  // Dropdown sources for Row 7a. Per the note-format spec ("RB:
+  // Event(Progr) - Exposure Visit") each invoice carries an explicit
+  // type toggle; the Autocomplete then feeds from the matching source.
+  //   • EVENT  → GET /capacity-building/event-names (events + webinars)
+  //   • EV     → GET /dia-exposure-visit (visits — composed as
+  //                `theme — IA — date` strings since there's no single
+  //                "name" column on an exposure visit)
+  // `eventType` is local-only form state; the backend only takes a
+  // single string per row in `InvoiceDto.eventOrExposureVisitName`.
   const eventNamesQ = useCapacityBuildingEventNames()
-  const eventNameOptions = useMemo(() => {
-    const names = eventNamesQ.data || []
-    return names.map((n) => ({ value: n, label: n }))
-  }, [eventNamesQ.data])
   const exposureVisitQ = useDiaMonitoringList('exposure-visit')
-  const exposureVisitOptions = useMemo(() => {
-    const rows = exposureVisitQ.data || []
-    return rows
-      .map((r) => {
-        const raw = r._raw || r
-        // No single "name" column on exposure visits — compose a stable
-        // identifier from theme + IA + date so each row is pickable.
-        const parts = [raw.theme, raw.industryAssociationName, raw.visitDate]
-          .filter(Boolean)
-        const label = parts.length ? parts.join(' — ') : `Exposure Visit #${raw.id}`
-        return { value: label, label }
-      })
-      .filter((o) => o.label)
-  }, [exposureVisitQ.data])
+  const eventOptions = useMemo(() => (eventNamesQ.data || [])
+    .map((n) => ({ value: n, label: n })), [eventNamesQ.data])
+  const exposureVisitOptions = useMemo(() => (exposureVisitQ.data || [])
+    .map((r) => {
+      const raw = r._raw || r
+      const parts = [raw.theme, raw.industryAssociationName, raw.visitDate]
+        .filter(Boolean)
+      const label = parts.length ? parts.join(' — ') : `Exposure Visit #${raw.id}`
+      return { value: label, label }
+    })
+    .filter((o) => o.label),
+  [exposureVisitQ.data])
 
   const addInvoice = useCallback(() => {
     setV((prev) => ({ ...prev, invoices: [...(prev.invoices || []), EMPTY_INVOICE()] }))
@@ -166,22 +179,39 @@ export default function BseCapacityBuilding() {
   }, [])
 
   // Prefill once per IA switch, as soon as the by-registration query settles.
+  //
+  // Sanctioned-amount fallthrough:
+  //   1. Latest prior note's `sanctionedAmount` — authoritative once any
+  //      note exists for this IA, since BSE/SDE can refine it over time.
+  //   2. `appraisal.grantProposedCapacityBuilding` — the Capacity Building
+  //      split of the grant. This (not the top-level `grantProposed`,
+  //      which bundles CAPEX + salary) is the right source for THIS
+  //      form's sanction row. Null until the appraisal breakdown is
+  //      entered — the field stays blank for the BSE to type in.
   useEffect(() => {
     if (!v.registrationId) return
     if (iaQ.isLoading) return
     if (prefilledForRef.current === v.registrationId) return
 
+    const mapped = myIas.find((m) => m.id === v.registrationId)
+    const cbSanction = mapped?.grantProposedCapacityBuilding
+    const sanctioned = priorSummary.sanctionedAmount != null
+      ? priorSummary.sanctionedAmount
+      : cbSanction != null
+        ? cbSanction
+        : ''
+
     setV((prev) => ({
       ...prev,
       gstinOfIa: priorSummary.gstinOfIa ?? '',
       gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      sanctionedAmount: priorSummary.sanctionedAmount ?? '',
+      sanctionedAmount: sanctioned,
       disbursedTillDate: priorSummary.disbursedTillDate ?? '',
       tdsApplicable: priorSummary.tdsApplicable ?? '',
       tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
     }))
     prefilledForRef.current = v.registrationId
-  }, [v.registrationId, iaQ.isLoading, priorSummary])
+  }, [v.registrationId, iaQ.isLoading, priorSummary, myIas])
 
   // Per-row IGST + totals plus a grand total driving Row 6 ("Disbursement
   // Sought") and the Row-7 nature-of-payment template.
@@ -257,11 +287,16 @@ export default function BseCapacityBuilding() {
         <SectionCard title="Industry Association" overline="Rows 1 – 3">
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 8 }}>
+              {/* Three UI states driven by the /my-industry-associations
+                  response:
+                    • exactly 1 mapping → read-only autofill
+                    • >1 mappings      → picker across the mapped set
+                    • 0 mappings       → empty-state copy + disabled select */}
               {loginIa ? (
                 <ReadField
                   label="Industry Association Name"
                   value={loginIa.name}
-                  helperText="Autofilled from your login"
+                  helperText="Autofilled from your BSE mapping"
                 />
               ) : (
                 <TextField
@@ -269,13 +304,19 @@ export default function BseCapacityBuilding() {
                   label="Industry Association"
                   value={v.registrationId}
                   onChange={(e) => onIaChange(e.target.value)}
-                  helperText={myBseQ.isLoading || approvedIaQ.isLoading
-                    ? 'Resolving your Industry Association…'
-                    : "Couldn't resolve an IA from your login — pick one."}
-                  disabled={myBseQ.isLoading || approvedIaQ.isLoading}
+                  helperText={
+                    myIasQ.isLoading
+                      ? 'Resolving your mapped IAs…'
+                      : myIasQ.isError
+                        ? `Could not load your IA mappings: ${myIasQ.error?.message || 'try again shortly.'}`
+                        : iaOptions.length === 0
+                          ? 'You are not currently mapped to any IA — ask your SIDBI contact to add you.'
+                          : `Pick one of the ${iaOptions.length} IAs you're mapped to.`
+                  }
+                  disabled={myIasQ.isLoading || iaOptions.length === 0}
                 >
-                  {iaOptions.length === 0 && !approvedIaQ.isLoading && (
-                    <MenuItem value="" disabled>No IAs available</MenuItem>
+                  {iaOptions.length === 0 && !myIasQ.isLoading && (
+                    <MenuItem value="" disabled>No IAs mapped to you</MenuItem>
                   )}
                   {iaOptions.map((o) => (
                     <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
@@ -398,9 +439,9 @@ export default function BseCapacityBuilding() {
                           value={row.eventType || 'EVENT'}
                           onChange={(_e, next) => {
                             if (!next || next === (row.eventType || 'EVENT')) return
-                            // Clear the picked name when the source changes so
-                            // the user doesn't accidentally submit an event
-                            // label while "Exposure Visit" is selected.
+                            // Clear the picked name when the source changes
+                            // so a stale event label can't ride along with a
+                            // row that's now marked Exposure Visit.
                             setInvoice(idx, 'eventType', next)
                             setInvoice(idx, 'eventOrExposureVisitName', '')
                           }}
@@ -414,9 +455,8 @@ export default function BseCapacityBuilding() {
                           </ToggleButton>
                         </ToggleButtonGroup>
                         {(() => {
-                          const type = row.eventType || 'EVENT'
-                          const isEv = type === 'EXPOSURE_VISIT'
-                          const options = isEv ? exposureVisitOptions : eventNameOptions
+                          const isEv = (row.eventType || 'EVENT') === 'EXPOSURE_VISIT'
+                          const options = isEv ? exposureVisitOptions : eventOptions
                           const loading = isEv ? exposureVisitQ.isLoading : eventNamesQ.isLoading
                           return (
                             <Autocomplete
@@ -443,9 +483,9 @@ export default function BseCapacityBuilding() {
                                   label={isEv ? 'Select Exposure Visit' : 'Select Event / Program'}
                                   placeholder={loading
                                     ? (isEv ? 'Loading exposure visits…' : 'Loading events…')
-                                    : (isEv ? 'Pick an exposure visit or type its name' : 'Pick from DIA Portal events or type a name')}
+                                    : (isEv ? 'Pick an exposure visit or type its name' : 'Pick a DIA Portal event or type its name')}
                                   helperText={isEv
-                                    ? 'Exposure visits are read from the DIA Monitoring list — add one there first if yours is missing.'
+                                    ? 'Exposure visits come from DIA Monitoring — add yours there first if it is missing.'
                                     : 'Add the event in the DIA Portal first — it then appears in this list.'}
                                 />
                               )}
@@ -683,15 +723,13 @@ const PriorNotesBanner = memo(function PriorNotesBanner({ loading, error, summar
       </Alert>
     )
   }
-  if (error) {
-    return (
-      <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
-        Couldn't fetch this IA's record from the dedicated endpoint
-        (<code>GET /disbursement-capacity-building/registration/&#123;id&#125;</code>).
-        Falling back to the shared list — autofilled fields still work.
-      </Alert>
-    )
-  }
+  // Error branch deliberately silent — when the dedicated by-registration
+  // endpoint fails, the form transparently falls back to filtering the
+  // shared list. The user sees the same autofilled fields either way, so
+  // surfacing the internal API path as a warning is noise rather than
+  // signal. If the fallback also comes up empty, the "no notes yet"
+  // branch below picks that up and shows a useful message.
+  if (error) return null
   if (summary.count > 0) {
     return (
       <Alert severity="success" variant="outlined" sx={{ mb: 2 }}>
@@ -799,11 +837,9 @@ function validate(v) {
 }
 
 // Fresh blank slot — used by the invoice repeater and the initial state.
-// `eventType` is local-only (not shipped): it just picks which dropdown
-// source the Autocomplete reads from. Default is EVENT because events are
-// the far more common case; the BSE flips to EXPOSURE_VISIT when they
-// want the exposure-visit list instead.
 function EMPTY_INVOICE() {
+  // `eventType` is UI-only state (defaults to EVENT because events are the
+  // common case). Changing the toggle swaps the Autocomplete's source.
   return {
     eventType: 'EVENT',
     eventOrExposureVisitName: '',

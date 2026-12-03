@@ -45,6 +45,7 @@ import {
   listBseRecommendationsByMappedStatus,
   listBseRecommendationsByRegistration,
   listBseByUserSelected,
+  listMyIndustryAssociations,
   createBseRecommendation,
   updateBseRecommendation,
   fromDto as bseFromDto,
@@ -656,6 +657,25 @@ export function useBseByUserSelected(userId) {
 // on email or mobile — either uniquely identifies the record.
 //
 // `me` is the auth user object: { userId, email, contactNo?, name? }.
+// GET /bse-recommendations/my-industry-associations — the IAs mapped to
+// the authenticated BSE through active recommendations. Live-verified
+// 2026-12-03 against `aiswarya@gmail.com` → returns one row for IA
+// "Test25" (reg.id=129) with the apex-holder PII decrypting cleanly
+// through the walker.
+//
+// Each row is `{ registration, appraisal }` — both the same DTOs other
+// pages already consume. Replaces `useMyBseRecommendation` + `useIAs`
+// fallback on the BSE workspace. `retry: false` because a 403 (role
+// mis-assigned) or empty-array response shouldn't thrash.
+export function useBseMyIndustryAssociations() {
+  return useQuery({
+    queryKey: ['bse', 'my-industry-associations'],
+    queryFn: ({ signal }) => listMyIndustryAssociations({ signal }).then(unwrapList),
+    retry: false,
+    staleTime: 60 * 1000,
+  })
+}
+
 export function useMyBseRecommendation(me) {
   const fullName = (me?.name || '').trim()
   const email = (me?.email || '').trim().toLowerCase()
