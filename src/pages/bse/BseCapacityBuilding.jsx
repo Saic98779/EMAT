@@ -386,7 +386,8 @@ export default function BseCapacityBuilding() {
               <ReadMoneyField
                 label="Disbursed till Date"
                 value={v.disbursedTillDate}
-                helperText="Autofilled from IA record"
+                zeroWhenEmpty
+                helperText="Autofilled from IA record — 0 means no prior disbursement"
               />
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
@@ -791,13 +792,14 @@ const ReadField = memo(function ReadField({ label, value, helperText }) {
   )
 })
 
-const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }) {
+const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText, zeroWhenEmpty }) {
   const n = num(value)
+  const shown = n != null ? n.toLocaleString('en-IN') : (zeroWhenEmpty ? '0' : '')
   return (
     <TextField
       fullWidth size="small"
       label={label}
-      value={n != null ? n.toLocaleString('en-IN') : ''}
+      value={shown}
       placeholder="—"
       InputProps={{
         readOnly: true,
@@ -820,9 +822,17 @@ const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }
 function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount, iaName, event }) {
   const ia = iaName?.trim() || 'the IA'
   const ev = event?.trim() || '____________'
+  // Disbursed-till-date defaults to 0 when the IA record doesn't carry
+  // one yet — "no prior disbursement" is the correct interpretation, and
+  // a bare "____" placeholder reads as a pending blank the BSE has to
+  // hand-fill, which isn't the intent.
+  const disbursedN = num(disbursed)
+  const disbursedText = disbursedN != null
+    ? disbursedN.toLocaleString('en-IN')
+    : '0'
   return `Payment towards Capacity building of IA members.
 
-${ia} has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. Out of this Rs.${fmt(disbursed)}/- has already been disbursed towards ____________. The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ${ev}. The event impact assessment report has been submitted and is placed below.`
+${ia} has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. Out of this Rs.${disbursedText}/- has already been disbursed towards ____________. The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ${ev}. The event impact assessment report has been submitted and is placed below.`
 }
 
 function validate(v) {

@@ -1049,7 +1049,11 @@ export function useDisbursementCapacityBuildingOne(id) {
   return useQuery({
     queryKey: keys.capacityBuilding.detail(id),
     enabled: !!id,
-    queryFn: ({ signal }) => getDisbursementCapacityBuilding(id, { signal }),
+    // Run the same registrationName → industryAssociationName mirror the
+    // list hook does, so detail screens that still read the legacy key
+    // keep showing the IA name after the 2026-12-06 field rename.
+    queryFn: ({ signal }) => getDisbursementCapacityBuilding(id, { signal })
+      .then(flattenInvoiceForList),
   })
 }
 

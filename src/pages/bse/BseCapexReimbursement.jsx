@@ -40,14 +40,19 @@ const DEFAULT_ACCOUNT_CODE = 'EX1909010'
 
 // Nature-of-payment template — displayed for user convenience only; there's
 // no `natureOfPayment` column on the CAPEX request, so we don't send it.
-function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount, items }) {
+//
+// 2026-12-07 — `iaName` is substituted so the BSE doesn't have to retype
+// the IA name that's already shown at the top of the form (autofilled from
+// their login mapping).
+function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount, items, iaName }) {
   const s = fmt(sanctioned)
   const d = fmt(disbursed)
   const c = fmt(currentAmount)
   const it = items?.trim() || '___'
+  const ia = iaName?.trim() || 'the IA'
   return `Payment towards CAPEX purchase.
 
-IA has been sanctioned Rs.${s}/- towards the purchase of ${it}. Out of this Rs.${d}/- has already been disbursed. The present disbursement is of Rs.${c}/- towards the purchase of ${it}.`
+${ia} has been sanctioned Rs.${s}/- towards the purchase of ${it}. Out of this Rs.${d}/- has already been disbursed. The present disbursement is of Rs.${c}/- towards the purchase of ${it}.`
 }
 
 export default function BseCapexReimbursement() {
@@ -378,6 +383,8 @@ export default function BseCapexReimbursement() {
               disbursed: v.disbursedTillDate,
               currentAmount: total,
               items: v.detailsOfItems,
+              iaName: loginIa?.name
+                || myIas.find((m) => m.id === v.registrationId)?.name,
             })}
             InputProps={{ readOnly: true, sx: { fontFamily: 'monospace', fontSize: '0.85rem' } }}
             helperText="Preview of the standard CAPEX narrative. Not stored on the backend — for reviewer reference only."

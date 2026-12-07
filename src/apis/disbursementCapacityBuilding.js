@@ -251,17 +251,110 @@ export function flattenInvoiceForList(dto = {}) {
   if (!dto || typeof dto !== 'object') return dto
   const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
   const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
-  if (!first) return { ...dto, invoiceCount }
-  return {
+  // Backend 2026-12-06 renamed the response's IA-name column from
+  // `industryAssociationName` to `registrationName` on CB IA notes. Every
+  // reviewer surface (GT / SDE / HO list + detail) was reading the old key
+  // and showed "—" after the rename. Mirror the new name back onto the
+  // legacy key here so the review screens keep working without touching
+  // each of them individually.
+  const industryAssociationName =
+    dto.industryAssociationName ?? dto.registrationName ?? null
+  const eventOrExposureVisitName = first?.eventOrExposureVisitName || null
+  // Authoritative current "present disbursement" figure = sum of every
+  // invoice's totalAmount on the record. Prefer the explicit top-level
+  // `disbursementSought` when backend provides it; otherwise compute from
+  // the invoice rows so the figure stays in sync even if the BSE edits
+  // a row and the backend hasn't recomputed the header total yet.
+  const liveTotal =
+    Number.isFinite(dto.disbursementSought) ? dto.disbursementSought
+    : Array.isArray(dto.invoices)
+        ? dto.invoices.reduce((sum, r) => sum + (Number(r?.totalAmount) || 0), 0)
+        : 0
+  const base = {
     ...dto,
+    industryAssociationName,
+    // Rewrite the pre-fix literal "IA has been sanctioned …" / "organisation
+    // of ____" / stale "present disbursement" figure stored on older records
+    // so reviewers see live totals instead of placeholders / stale numbers.
+    // New records already come through with the substituted template from
+    // BseCapacityBuilding.jsx, so this mostly touches historical data.
+    natureOfPayment: patchNatureOfPayment(
+      dto.natureOfPayment,
+      industryAssociationName,
+      eventOrExposureVisitName,
+      liveTotal,
+    ),
+    invoiceCount,
+  }
+  if (!first) return base
+  // Flat mirrors for legacy reviewer screens that still read the top level.
+  // `invoiceDate` / `invoiceNumber` take the first row's value as a stable
+  // identifier. The three money columns, however, sum across every invoice
+  // so a note with 2+ events shows its full disbursement figure in the
+  // review table — otherwise the row header lies ("14,160") compared with
+  // the Nature-of-Payment paragraph grand total ("15,930").
+  const sumAcross = (key) => dto.invoices.reduce(
+    (s, r) => s + (Number(r?.[key]) || 0),
+    0,
+  )
+  const summedValue = sumAcross('valueOfServiceItemsSupplied')
+  const summedIgst  = sumAcross('igstAt18Percent')
+  const summedTotal = liveTotal > 0 ? liveTotal : sumAcross('totalAmount')
+  return {
+    ...base,
     invoiceDate: dto.invoiceDate ?? first.invoiceDate ?? null,
     invoiceNumber: dto.invoiceNumber ?? first.invoiceNumber ?? null,
     valueOfServiceItemsSupplied:
-      dto.valueOfServiceItemsSupplied ?? first.valueOfServiceItemsSupplied ?? null,
-    igstAt18Percent: dto.igstAt18Percent ?? first.igstAt18Percent ?? null,
-    totalAmount: dto.totalAmount ?? first.totalAmount ?? null,
-    invoiceCount,
+      dto.valueOfServiceItemsSupplied ?? (summedValue > 0 ? summedValue : first.valueOfServiceItemsSupplied) ?? null,
+    igstAt18Percent:
+      dto.igstAt18Percent ?? (summedIgst > 0 ? summedIgst : first.igstAt18Percent) ?? null,
+    totalAmount:
+      dto.totalAmount ?? (summedTotal > 0 ? summedTotal : first.totalAmount) ?? null,
   }
+}
+
+// On display, rewrite the three slots that drift against the live record
+// once a BSE edits something after the first save:
+//   • leading "IA has been sanctioned …"           → "<ia> has been …"
+//   • "organisation of ____________"               → "organisation of <event>"
+//   • "The present disbursement is of Rs.<X>/-"    → "<X> = live invoice sum"
+// Sanctioned + disbursed-till-date numbers in the text stay as the BSE
+// stored them — those columns were dropped from the CB IA DTO on
+// 2026-12-06 so the FE has no authoritative current value to substitute.
+// Only the three exact literals above are rewritten — any custom paragraph
+// the BSE / SDE has since typed by hand passes through untouched because
+// the regex no longer matches.
+function patchNatureOfPayment(text, iaName, eventName, liveTotal) {
+  if (typeof text !== 'string' || !text) return text
+  let out = text
+  const ia = typeof iaName === 'string' && iaName.trim() ? iaName.trim() : null
+  const ev = typeof eventName === 'string' && eventName.trim() ? eventName.trim() : null
+  if (ia && /^IA has been sanctioned/m.test(out)) {
+    out = out.replace(/^IA has been sanctioned/m, `${ia} has been sanctioned`)
+  }
+  if (ev) {
+    out = out.replace(/organisation of _{4,}/g, `organisation of ${ev}`)
+  }
+  // Historic records left "Rs.____/- has already been disbursed" blank when
+  // disbursedTillDate wasn't known. The correct interpretation is "no prior
+  // disbursement = 0" — rewrite the placeholder so reviewers don't read it
+  // as "something was disbursed but the BSE forgot to fill in the amount".
+  out = out.replace(
+    /Rs\._{2,}\/- has already been disbursed/,
+    'Rs.0/- has already been disbursed',
+  )
+  if (Number.isFinite(liveTotal) && liveTotal > 0) {
+    // Rupee-amount token: "Rs.<digits/commas/.>/-" OR the placeholder
+    // "Rs.____/-" that older templates leave for an unfilled total. Only
+    // replace when the full "present disbursement" clause is present and
+    // intact — guards against clobbering a BSE's custom wording.
+    const next = `Rs.${Number(liveTotal).toLocaleString('en-IN')}/-`
+    out = out.replace(
+      /(The present disbursement is of )Rs\.(?:[\d,.]+|_{2,})\/-/,
+      (_m, lead) => `${lead}${next}`,
+    )
+  }
+  return out
 }
 
 // Lifecycle stage derived from the mutable review columns, since the backend
