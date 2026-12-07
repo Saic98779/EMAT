@@ -86,9 +86,14 @@ export default function BseCapacityBuilding() {
     sanctionedAmount: '',
     disbursedTillDate: '',
     natureOfPayment: '',
+    // 2026-12-07 — event / exposure visit is one choice per note (not per
+    // invoice). Captured once at the top and propagated into every invoice
+    // row at submit time (backend's InvoiceDto still carries the string).
+    eventType: 'EVENT',
+    eventOrExposureVisitName: '',
     // Backend swap 2026-12-01 — `invoices: InvoiceDto[]` replaced the flat
-    // invoice fields. Each row is one event / exposure visit + its matching
-    // invoice. Seed with one blank slot so the UI always shows something.
+    // invoice fields. Each row is one invoice (date / number / value);
+    // the event name is now at the top-level, not per-row.
     invoices: [EMPTY_INVOICE()],
     tdsApplicable: '',
     tdsNotApplicableReason: '',
@@ -236,6 +241,9 @@ export default function BseCapacityBuilding() {
     sanctioned: v.sanctionedAmount,
     disbursed: v.disbursedTillDate,
     currentAmount: total,
+    iaName: loginIa?.name
+      || myIas.find((m) => m.id === v.registrationId)?.name,
+    event: v.eventOrExposureVisitName,
   })
   useEffect(() => {
     if (natureTouchedRef.current) return
@@ -258,8 +266,16 @@ export default function BseCapacityBuilding() {
   const submit = async () => {
     if (problem) { setToast({ kind: 'warning', msg: problem }); return }
     try {
+      // Fan the top-level event / exposure visit name into each invoice
+      // row — backend's `InvoiceDto.eventOrExposureVisitName` still lives
+      // on the row; the UI just captures it once.
+      const invoicesWithEvent = (v.invoices || []).map((row) => ({
+        ...row,
+        eventOrExposureVisitName: v.eventOrExposureVisitName,
+      }))
       await create.mutateAsync({
         ...v,
+        invoices: invoicesWithEvent,
         industryAssociationName: loginIa?.name || iaOptions.find((o) => o.value === v.registrationId)?.label || null,
         gstinOfSidbi: SIDBI_GSTIN,
         accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
@@ -278,7 +294,7 @@ export default function BseCapacityBuilding() {
 
       <PageHeader
         overline="Disbursement · IA members"
-        title="Capacity Building of IA Members"
+        title="Disbursement Note Format for Capacity Building of IA members"
         subtitle="Raise the disbursement note. Routes to GT Field Manager (event comments) → SIDBI SDE (recommendation)."
       />
 
@@ -398,7 +414,67 @@ export default function BseCapacityBuilding() {
           </Stack>
         </SectionCard>
 
-        <SectionCard title="Invoices" overline="Rows 7a – 8">
+        <SectionCard title="Event / Program / Exposure Visit" overline="Row 7a">
+          <Stack spacing={1.5}>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={v.eventType || 'EVENT'}
+              onChange={(_e, next) => {
+                if (!next || next === (v.eventType || 'EVENT')) return
+                // Clear the picked name when the source changes so a stale
+                // label can't carry over to a note now marked Exposure Visit.
+                setV((prev) => ({ ...prev, eventType: next, eventOrExposureVisitName: '' }))
+              }}
+              sx={{ alignSelf: 'flex-start' }}
+            >
+              <ToggleButton value="EVENT" sx={{ textTransform: 'none', px: 2 }}>
+                Event / Program
+              </ToggleButton>
+              <ToggleButton value="EXPOSURE_VISIT" sx={{ textTransform: 'none', px: 2 }}>
+                Exposure Visit
+              </ToggleButton>
+            </ToggleButtonGroup>
+            {(() => {
+              const isEv = (v.eventType || 'EVENT') === 'EXPOSURE_VISIT'
+              const options = isEv ? exposureVisitOptions : eventOptions
+              const loading = isEv ? exposureVisitQ.isLoading : eventNamesQ.isLoading
+              return (
+                <Autocomplete
+                  size="small" fullWidth freeSolo
+                  options={options}
+                  loading={loading}
+                  getOptionLabel={(o) => (typeof o === 'string' ? o : (o?.label ?? ''))}
+                  value={v.eventOrExposureVisitName || ''}
+                  onChange={(_e, next) => {
+                    if (next == null) return set('eventOrExposureVisitName', '')
+                    if (typeof next === 'string') return set('eventOrExposureVisitName', next)
+                    set('eventOrExposureVisitName', next.label || next.value || '')
+                  }}
+                  onInputChange={(_e, next, reason) => {
+                    if (reason === 'reset') return
+                    set('eventOrExposureVisitName', next)
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      required
+                      label={isEv ? 'Select Exposure Visit' : 'Select Event / Program'}
+                      placeholder={loading
+                        ? (isEv ? 'Loading exposure visits…' : 'Loading events…')
+                        : (isEv ? 'Pick an exposure visit or type its name' : 'Pick a DIA Portal event or type its name')}
+                      helperText={isEv
+                        ? 'Exposure visits come from DIA Monitoring — add yours there first if it is missing.'
+                        : 'Add the event in the DIA Portal first — it then appears in this list.'}
+                    />
+                  )}
+                />
+              )
+            })()}
+          </Stack>
+        </SectionCard>
+
+        <SectionCard title="Invoices" overline="Row 8">
           <Stack spacing={2}>
             {(v.invoices || []).map((row, idx) => {
               const m = invoiceMetrics[idx] || {}
@@ -431,69 +507,6 @@ export default function BseCapacityBuilding() {
                     )}
                   </Stack>
                   <Grid container spacing={2}>
-                    <Grid size={12}>
-                      <Stack spacing={1.25}>
-                        <ToggleButtonGroup
-                          size="small"
-                          exclusive
-                          value={row.eventType || 'EVENT'}
-                          onChange={(_e, next) => {
-                            if (!next || next === (row.eventType || 'EVENT')) return
-                            // Clear the picked name when the source changes
-                            // so a stale event label can't ride along with a
-                            // row that's now marked Exposure Visit.
-                            setInvoice(idx, 'eventType', next)
-                            setInvoice(idx, 'eventOrExposureVisitName', '')
-                          }}
-                          sx={{ alignSelf: 'flex-start' }}
-                        >
-                          <ToggleButton value="EVENT" sx={{ textTransform: 'none', px: 2 }}>
-                            Event / Program
-                          </ToggleButton>
-                          <ToggleButton value="EXPOSURE_VISIT" sx={{ textTransform: 'none', px: 2 }}>
-                            Exposure Visit
-                          </ToggleButton>
-                        </ToggleButtonGroup>
-                        {(() => {
-                          const isEv = (row.eventType || 'EVENT') === 'EXPOSURE_VISIT'
-                          const options = isEv ? exposureVisitOptions : eventOptions
-                          const loading = isEv ? exposureVisitQ.isLoading : eventNamesQ.isLoading
-                          return (
-                            <Autocomplete
-                              size="small"
-                              fullWidth
-                              freeSolo
-                              options={options}
-                              loading={loading}
-                              getOptionLabel={(o) => (typeof o === 'string' ? o : (o?.label ?? ''))}
-                              value={row.eventOrExposureVisitName || ''}
-                              onChange={(_e, next) => {
-                                if (next == null) return setInvoice(idx, 'eventOrExposureVisitName', '')
-                                if (typeof next === 'string') return setInvoice(idx, 'eventOrExposureVisitName', next)
-                                setInvoice(idx, 'eventOrExposureVisitName', next.label || next.value || '')
-                              }}
-                              onInputChange={(_e, next, reason) => {
-                                if (reason === 'reset') return
-                                setInvoice(idx, 'eventOrExposureVisitName', next)
-                              }}
-                              renderInput={(params) => (
-                                <TextField
-                                  {...params}
-                                  required
-                                  label={isEv ? 'Select Exposure Visit' : 'Select Event / Program'}
-                                  placeholder={loading
-                                    ? (isEv ? 'Loading exposure visits…' : 'Loading events…')
-                                    : (isEv ? 'Pick an exposure visit or type its name' : 'Pick a DIA Portal event or type its name')}
-                                  helperText={isEv
-                                    ? 'Exposure visits come from DIA Monitoring — add yours there first if it is missing.'
-                                    : 'Add the event in the DIA Portal first — it then appears in this list.'}
-                                />
-                              )}
-                            />
-                          )
-                        })()}
-                      </Stack>
-                    </Grid>
                     <Grid size={{ xs: 12, md: 3 }}>
                       <TextField
                         fullWidth
@@ -798,16 +811,25 @@ const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-// Row 7 of the note format. Blanks the BSE has to fill by hand stay as
-// underscores; the three money figures are substituted from the record.
-function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount }) {
+// Row 7 of the note format. Three money figures + the IA name + the event
+// label come from the record; blanks for the "disbursed-towards" and
+// "organisation-of" slots that still need BSE wording stay as underscores.
+//
+// 2026-12-07 — `iaName` and `event` get substituted now so the BSE doesn't
+// have to retype information already captured elsewhere on the form.
+function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount, iaName, event }) {
+  const ia = iaName?.trim() || 'the IA'
+  const ev = event?.trim() || '____________'
   return `Payment towards Capacity building of IA members.
 
-IA has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. Out of this Rs.${fmt(disbursed)}/- has already been disbursed towards ____________. The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ____________. The event impact assessment report has been submitted and is placed below.`
+${ia} has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. Out of this Rs.${fmt(disbursed)}/- has already been disbursed towards ____________. The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ${ev}. The event impact assessment report has been submitted and is placed below.`
 }
 
 function validate(v) {
   if (!v.registrationId) return 'Pick the Industry Association.'
+  if (!v.eventOrExposureVisitName?.toString().trim()) {
+    return 'Pick the Event / Program / Exposure Visit.'
+  }
   if (!v.natureOfPayment?.trim()) return 'Enter the nature of payment.'
   const invoices = Array.isArray(v.invoices) ? v.invoices : []
   if (invoices.length === 0) return 'Add at least one invoice.'
@@ -815,9 +837,6 @@ function validate(v) {
   for (let i = 0; i < invoices.length; i++) {
     const r = invoices[i] || {}
     const label = invoices.length > 1 ? ` on Invoice #${i + 1}` : ''
-    if (!r.eventOrExposureVisitName?.toString().trim()) {
-      return `Pick the Event / Program / Exposure Visit${label}.`
-    }
     if (!r.invoiceDate) return `Enter the invoice date${label}.`
     if (!r.invoiceNumber?.toString().trim()) return `Enter the invoice number${label}.`
     const value = num(r.valueOfServiceItemsSupplied)

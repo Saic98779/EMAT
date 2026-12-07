@@ -9,7 +9,7 @@ import SendIcon from '@mui/icons-material/Send'
 import { PageHeader } from '../../components/shared'
 import {
   useCreateDisbursementCapex, useDisbursementCapex,
-  useDisbursementCapexByRegistration,
+  useDisbursementCapexByRegistration, useBseMyIndustryAssociations,
 } from '../../queries'
 
 // BSE workspace — Reimbursement of CAPEX to IA.
@@ -55,22 +55,34 @@ export default function BseCapexReimbursement() {
   const capexQ = useDisbursementCapex()
   const create = useCreateDisbursementCapex()
 
-  // Every IA the BSE can raise a note against comes from the CAPEX list
-  // itself — dedupe by `registrationId` and keep the display name from the
-  // most recent row so we don't need a second `/industry-association-*` GET.
-  const iaOptions = useMemo(() => {
-    const rows = capexQ.data || []
-    const byId = new Map()
-    for (const r of rows) {
-      const id = r?.registrationId
-      if (!id) continue
-      byId.set(id, {
-        value: id,
-        label: r.industryAssociationName || id,
+  // 2026-12-07 — IA is resolved from the logged-in BSE's own mapping
+  // (via /bse-recommendations/my-industry-associations), matching the
+  // Capacity Building form. A BSE only ever raises a CAPEX note against
+  // the IA they're mapped to, so there's no reason to show a picker.
+  //   • exactly 1 mapping → auto-select + show as read-only autofilled
+  //   • >1 mappings      → fall back to a picker across the mapped set
+  //   • 0 mappings       → empty-state copy
+  const myIasQ = useBseMyIndustryAssociations()
+  const myIas = useMemo(() => {
+    const rows = myIasQ.data || []
+    return rows
+      .map((row) => {
+        const reg = row?.registration || {}
+        if (reg.id == null) return null
+        return {
+          id: reg.id,
+          name: reg.industryAssociationName || `IA #${reg.id}`,
+          raw: row,
+        }
       })
-    }
-    return Array.from(byId.values()).sort((a, b) => a.label.localeCompare(b.label))
-  }, [capexQ.data])
+      .filter(Boolean)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+  }, [myIasQ.data])
+  const iaOptions = useMemo(
+    () => myIas.map((r) => ({ value: r.id, label: r.name })),
+    [myIas],
+  )
+  const loginIa = myIas.length === 1 ? myIas[0] : null
 
   const [v, setV] = useState({
     registrationId: '',
@@ -88,6 +100,13 @@ export default function BseCapexReimbursement() {
     preDisbursementCompliance: '',
   })
   const [toast, setToast] = useState(null)
+
+  // Adopt the single resolved IA once `/my-industry-associations` returns.
+  // Preserves any in-flight picker choice (>1-mapping case).
+  useEffect(() => {
+    if (!loginIa) return
+    setV((prev) => (prev.registrationId ? prev : { ...prev, registrationId: loginIa.id }))
+  }, [loginIa])
 
   // Ask the backend directly for this IA's CAPEX state. `enabled` gates
   // the fetch on having a picked IA. If this endpoint errors (e.g. the
@@ -186,7 +205,7 @@ export default function BseCapexReimbursement() {
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/bse')} sx={{ mb: 2 }}>Back</Button>
 
       <PageHeader
-        title="Reimbursement of CAPEX to IA"
+        title="Disbursement Note Format for Reimbursement of CAPEX to IA"
         subtitle="Raise the CAPEX reimbursement note. Routes to GT Field Manager (verification) → SIDBI SDE (recommendation)."
       />
 
@@ -195,23 +214,42 @@ export default function BseCapexReimbursement() {
         <SectionCard n={1} title="Industry Association">
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 8 }}>
-              <TextField
-                select fullWidth size="small" required
-                label="Industry Association"
-                value={v.registrationId}
-                onChange={(e) => onIaChange(e.target.value)}
-                helperText={capexQ.isLoading
-                  ? 'Loading IAs from prior CAPEX records…'
-                  : 'Pick the IA this CAPEX note is for.'}
-                disabled={capexQ.isLoading}
-              >
-                {iaOptions.length === 0 && !capexQ.isLoading && (
-                  <MenuItem value="" disabled>No IAs available</MenuItem>
-                )}
-                {iaOptions.map((o) => (
-                  <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
-                ))}
-              </TextField>
+              {/* Three UI states driven by the /my-industry-associations
+                  response:
+                    • exactly 1 mapping → read-only autofill (default case)
+                    • >1 mappings      → picker across the mapped set
+                    • 0 mappings       → empty-state copy + disabled select */}
+              {loginIa ? (
+                <ReadField
+                  label="Industry Association Name"
+                  value={loginIa.name}
+                  helperText="Autofilled from your BSE mapping"
+                />
+              ) : (
+                <TextField
+                  select fullWidth size="small" required
+                  label="Industry Association"
+                  value={v.registrationId}
+                  onChange={(e) => onIaChange(e.target.value)}
+                  helperText={
+                    myIasQ.isLoading
+                      ? 'Resolving your mapped IAs…'
+                      : myIasQ.isError
+                        ? `Could not load your IA mappings: ${myIasQ.error?.message || 'try again shortly.'}`
+                        : iaOptions.length === 0
+                          ? 'You are not currently mapped to any IA — ask your SIDBI contact to add you.'
+                          : `Pick one of the ${iaOptions.length} IAs you're mapped to.`
+                  }
+                  disabled={myIasQ.isLoading || iaOptions.length === 0}
+                >
+                  {iaOptions.length === 0 && !myIasQ.isLoading && (
+                    <MenuItem value="" disabled>No IAs mapped to you</MenuItem>
+                  )}
+                  {iaOptions.map((o) => (
+                    <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
+                  ))}
+                </TextField>
+              )}
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               <TextField
