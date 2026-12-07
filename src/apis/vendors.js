@@ -50,7 +50,13 @@ export function listVendorsDropdown({ signal } = {}) {
 // Frontend form values → backend `VendorRequest`. Field names on the form
 // are already close to the backend contract, so this adapter is a thin
 // null-coercion pass. `active` defaults to true on create.
+//
+// 2026-12-06 — backend added `gstApplicable` (boolean) + `gstNotApplicableReason`
+// (string). Replaces the old convention of inferring "not applicable" from an
+// empty `gstNo`. The reason is only sent when `gstApplicable` is explicitly
+// false so stale reasons never leak back onto GST-applicable vendors.
 export function toPayload(v = {}) {
+  const gstApplicable = v.gstApplicable == null ? null : !!v.gstApplicable
   return {
     vendorName: str(v.vendorName),
     companyName: str(v.companyName),
@@ -58,7 +64,7 @@ export function toPayload(v = {}) {
     spocMobileNo: str(v.spocMobileNo),
     email: str(v.email),
     mobileNo: str(v.mobileNo),
-    gstNo: str(v.gstNo),
+    gstNo: gstApplicable === false ? null : str(v.gstNo),
     panNo: str(v.panNo),
     address: str(v.address),
     district: str(v.district),
@@ -69,6 +75,8 @@ export function toPayload(v = {}) {
     ifscCode: str(v.ifscCode),
     branchName: str(v.branchName),
     active: v.active == null ? true : !!v.active,
+    gstApplicable,
+    gstNotApplicableReason: gstApplicable === false ? str(v.gstNotApplicableReason) : null,
   }
 }
 

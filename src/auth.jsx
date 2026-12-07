@@ -42,6 +42,9 @@ const ROLE_MAP = {
   MPA: 'mpa',
   // Cluster experts see the SDE appraisal surface.
   CLUSTER_EXPERT: 'sde',
+  // Administrator (2026-12-06) — owns Users + Vendors management on the
+  // `/admin/*` route space.
+  ADMINISTRATOR: 'admin',
 }
 
 function normalizeRole(raw) {

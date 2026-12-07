@@ -28,11 +28,18 @@ export function getBseRecommendation(id, { signal } = {}) {
 
 // POST create — feeds `BseCandidate.jsx`. Caller passes the raw form values
 // plus the `registrationId` of the target Industry Association (looked up
-// from the selected `ia_name` on the page).
-export function createBseRecommendation(values, registrationId, { signal } = {}) {
+// from the selected `ia_name` on the page) and the picked vendor's id
+// (resolved from the selected MPA user row on the page).
+//
+// 2026-12-06 — backend split "who delivers the offer letter" into two FKs:
+//   • `userId`   — the Manpower Agency user who signs in, stays the same.
+//   • `vendorId` — the vendor company record. Required on create now.
+// `iaSelected` + `momFile` are also new but only populated post-committee,
+// so they ride the UPDATE payload rather than CREATE.
+export function createBseRecommendation(values, registrationId, vendorId, { signal } = {}) {
   return apiFetch(PATH, {
     method: 'POST',
-    body: toPayload(values, registrationId),
+    body: toPayload(values, registrationId, vendorId),
     signal,
   })
 }
@@ -136,7 +143,7 @@ export function listBseRecommendationsByMappedStatus(status, { signal } = {}) {
 // carries the IA's id, and no separate short/human id is surfaced by the
 // backend on the IA DTO. Pass the same id under both names until the
 // backend clarifies whether the mirror is still needed.
-export function toPayload(v = {}, registrationId = null) {
+export function toPayload(v = {}, registrationId = null, vendorId = null) {
   const experienced = bool(v.experience_status)
   const rid = int(registrationId)
   return {
@@ -146,6 +153,13 @@ export function toPayload(v = {}, registrationId = null) {
     // `userId` (integer), NOT `vendorUuid`. The form's `vendor_uuid` slot now
     // stores the linked MPA user's id (string), so we parse it back to int.
     userId: int(v.vendor_uuid),
+    // 2026-12-06 — `vendorId` joined the DTO. Caller resolves it from the
+    // picked MPA row (userId → vendor record lookup) and passes it in.
+    vendorId: int(vendorId),
+    // Default to null on create — the "selected for this IA" flag flips
+    // true only once the committee approves and HR onboards.
+    iaSelected: null,
+    momFile: null,
     state: str(v.state),
     district: str(v.district),
     // Optional field-visit geotag captured on the BSE candidate form.

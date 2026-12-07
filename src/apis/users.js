@@ -16,6 +16,9 @@ export const ROLES = Object.freeze({
   SIDBI_HO_MAKER: 'SIDBI_HO_MAKER',
   SIDBI_HO_CHECKER: 'SIDBI_HO_CHECKER',
   CLUSTER_EXPERT: 'CLUSTER_EXPERT',
+  // New backend role 2026-12-06 — owns the Users + Vendors admin
+  // workspace. Not yet in the OpenAPI enum but confirmed by the team.
+  ADMINISTRATOR: 'ADMINISTRATOR',
 })
 
 // GET /users — full directory.

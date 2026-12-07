@@ -43,6 +43,13 @@ export const ROLES = {
     short: 'HO Checker',
     user: { name: 'Meera Jain', initials: 'MJ', title: 'SIDBI HO · Content Approvals', email: 'checker@sidbi.in' },
   },
+  admin: {
+    key: 'admin',
+    label: 'Administrator',
+    tag: 'ADMIN',
+    short: 'Admin',
+    user: { name: 'Admin', initials: 'AD', title: 'Administrator · Users & Vendors', email: 'admin@emat.in' },
+  },
 }
 
 // Autofilled BSE profile — the IA this BSE is deployed to, sanction status, TDS.

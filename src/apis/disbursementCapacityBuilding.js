@@ -15,11 +15,14 @@ import { apiFetch } from '../api'
 const PATH = '/disbursement-note-capacity-building-ia'
 
 // Frontend-enforced constants — fixed for every note, never user-entered.
+// `SIDBI_GSTIN` is retained as a UI-only display constant; the backend no
+// longer takes it as a request field.
 export const SIDBI_GSTIN = '09AABCS3480N5ZS'
 export const DEFAULT_ACCOUNT_CODE = 'EX1909010'
 
-// `recommendation` is a free-text column on the backend; these are the only
-// two values the UI writes.
+// 2026-12-06 — `recommendation` migrated from a free-text column to a
+// boolean. These labels are kept for UI display + legacy data that still
+// carries the old string values.
 export const RECOMMENDED = 'Recommended'
 export const NOT_RECOMMENDED = 'Not Recommended'
 
@@ -70,22 +73,27 @@ export function deleteDisbursementCapacityBuilding(id, { signal } = {}) {
 // Frontend values → `CreateDisbursementNoteCapacityBuildingIaRequest`
 // (the update request carries the same fields).
 //
+// 2026-12-06 — backend slimmed the DTO. Removed fields (now rejected):
+// industryAssociationName, gstinOfIa, gstinNotApplicableReason, gstinOfSidbi,
+// sanctionedAmount, disbursedTillDate. Those still render on the printed
+// note but come from the IA profile / `/disbursed-till-date` endpoint now.
+// Added three nullable event-type FKs (`eventId`, `webinarId`, `exposureVisitId`)
+// — exactly one is populated per note depending on what kind of program the
+// BSE is claiming for. `recommendation` migrated from free-text (string) to
+// boolean.
+//
 // Fields owned by each role, by row on the note format:
-//   BSE  →  1-6, 7 (nature of payment), 8 (invoice), 9 (TDS), 13 (compliance)
-//   GT   →  12 (gtCommentsOnEventOutcomeImpact)
-//   SDE  →  10 (amountRecommendedForDisbursement), 11 (accountCodeForPayment),
-//           14 (recommendation) — plus the right to amend the BSE rows the
-//           format marks "modifiable at SDE level": 7, 8 and 13.
+//   BSE  →  registrationId, one of eventId/webinarId/exposureVisitId,
+//           disbursementSought, natureOfPayment, invoices[], TDS,
+//           compliancePreDisbursementTerms
+//   GT   →  gtCommentsOnEventOutcomeImpact
+//   SDE  →  amountRecommendedForDisbursement, accountCodeForPayment,
+//           recommendation (boolean)
 //
 // GT/SDE fields are sent as null on create and populated later via PUT.
 // `toPayload` accepts a merged object (existing DTO + edits) so all three
 // roles share the same adapter.
 export function toPayload(v = {}) {
-  // ── Invoice array ──────────────────────────────────────────────────────
-  // Backend swap 2026-12-01: single flat invoice fields collapsed into an
-  // `invoices: InvoiceDto[]` array, and each row now carries the new
-  // `eventOrExposureVisitName` string (the Row-7a "Select Event / Program
-  // / Exposure Visit" dropdown on the note format).
   const rawRows = Array.isArray(v.invoices) ? v.invoices : []
   const rows = rawRows
     .map((r) => shapeInvoice(r))
@@ -99,18 +107,12 @@ export function toPayload(v = {}) {
 
   return {
     registrationId: int(v.registrationId),
-    industryAssociationName: str(v.industryAssociationName),
 
-    // ── GSTIN ─────────────────────────────────────────────────────────────
-    // There's no "not applicable" boolean on the backend — a non-empty
-    // reason IS the flag.
-    gstinOfIa: str(v.gstinOfIa),
-    gstinNotApplicableReason: str(v.gstinNotApplicableReason),
-    gstinOfSidbi: str(v.gstinOfSidbi) || SIDBI_GSTIN,
+    // ── Program linkage (exactly one is set per note) ─────────────────────
+    eventId: int(v.eventId),
+    webinarId: int(v.webinarId),
+    exposureVisitId: int(v.exposureVisitId),
 
-    // ── Grant / disbursement running totals ───────────────────────────────
-    sanctionedAmount: num(v.sanctionedAmount),
-    disbursedTillDate: num(v.disbursedTillDate),
     disbursementSought,
 
     // ── Nature of payment (narrative) ─────────────────────────────────────
@@ -133,8 +135,24 @@ export function toPayload(v = {}) {
     // ── SDE-owned (null on create) ────────────────────────────────────────
     amountRecommendedForDisbursement: num(v.amountRecommendedForDisbursement),
     accountCodeForPayment: str(v.accountCodeForPayment) || DEFAULT_ACCOUNT_CODE,
-    recommendation: str(v.recommendation),
+    // Boolean now. Accept the existing string form ("Recommended" /
+    // "Not Recommended") from older form values so UI toggles don't have to
+    // migrate the same day as the API contract.
+    recommendation: recommendationBool(v.recommendation),
   }
+}
+
+// Normalise `recommendation` from either the new boolean form or the legacy
+// "Recommended" / "Not Recommended" / "Yes" / "No" strings used by earlier
+// screens. Unknown → null (the DTO treats that as "pending decision").
+function recommendationBool(v) {
+  if (v === true || v === false) return v
+  if (typeof v === 'string') {
+    const s = v.trim().toLowerCase()
+    if (s === 'recommended' || s === 'yes' || s === 'true') return true
+    if (s === 'not recommended' || s === 'no' || s === 'false') return false
+  }
+  return null
 }
 
 // Coerce one form-side invoice row into the `InvoiceDto` the backend
@@ -195,6 +213,13 @@ export function toFormValues(dto = {}) {
     id: dto.id,
     registrationId: dto.registrationId ?? '',
     industryAssociationName: dto.industryAssociationName ?? dto.registrationName ?? '',
+    eventId: dto.eventId ?? '',
+    webinarId: dto.webinarId ?? '',
+    exposureVisitId: dto.exposureVisitId ?? '',
+    // Display-only mirrors — kept so the printed note format keeps rendering
+    // the IA GSTIN + sanctioned block. Backend no longer round-trips these,
+    // so they'll be blank on fresh records until the UI switches to reading
+    // them from the IA profile + /disbursed-till-date endpoint.
     gstinOfIa: dto.gstinOfIa ?? '',
     gstinNotApplicableReason: dto.gstinNotApplicableReason ?? '',
     gstinOfSidbi: dto.gstinOfSidbi ?? SIDBI_GSTIN,
@@ -209,7 +234,10 @@ export function toFormValues(dto = {}) {
     gtCommentsOnEventOutcomeImpact: dto.gtCommentsOnEventOutcomeImpact ?? '',
     amountRecommendedForDisbursement: dto.amountRecommendedForDisbursement ?? '',
     accountCodeForPayment: dto.accountCodeForPayment ?? DEFAULT_ACCOUNT_CODE,
-    recommendation: dto.recommendation ?? '',
+    // Boolean on the new backend. Pass through as-is so review toggles can
+    // bind directly; legacy string records still round-trip via the string
+    // path in `stageOf`.
+    recommendation: dto.recommendation,
   }
 }
 
@@ -242,6 +270,9 @@ export function flattenInvoiceForList(dto = {}) {
 //   • GT Commented     — GT comments present, SDE recommendation missing
 //   • Recommended / Not Recommended — SDE has decided
 export function stageOf(dto = {}) {
+  // Boolean on the new backend; string on legacy records.
+  if (dto.recommendation === true) return RECOMMENDED
+  if (dto.recommendation === false) return NOT_RECOMMENDED
   const rec = String(dto.recommendation || '').trim().toLowerCase()
   if (rec === RECOMMENDED.toLowerCase()) return RECOMMENDED
   if (rec) return NOT_RECOMMENDED

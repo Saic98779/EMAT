@@ -19,6 +19,7 @@ import Disbursals from './pages/gt/Disbursals'
 import SdeDashboard from './pages/sde/SdeDashboard'
 import ApprovalQueue from './pages/sde/ApprovalQueue'
 import Vendors from './pages/sde/Vendors'
+import AdminUsers from './pages/admin/UsersManagement'
 
 import BseDashboard from './pages/bse/BseDashboard'
 import MyFieldVisits from './pages/bse/MyFieldVisits'
@@ -349,6 +350,15 @@ export default function App() {
       <Route element={<Protected role="checker"><AppLayout /></Protected>}>
         <Route path="/checker" element={<CheckerQueue />} />
         <Route path="/checker/:type/:id" element={<CheckerReview />} />
+      </Route>
+
+      {/* Administrator — Users + Vendors management workspace. Bare /admin
+          lands on Users (the primary admin task). Vendor CRUD reuses the
+          SDE Vendors page since the functionality is identical. */}
+      <Route element={<Protected role="admin"><AppLayout /></Protected>}>
+        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+        <Route path="/admin/users" element={<AdminUsers />} />
+        <Route path="/admin/vendors" element={<Vendors />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

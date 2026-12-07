@@ -50,7 +50,10 @@ import {
   updateBseRecommendation,
   fromDto as bseFromDto,
 } from './apis/bseRecommendations'
-import { searchUsers, listUsersByRole, unwrapList as unwrapUsers } from './apis/users'
+import {
+  listUsers, createUser,
+  searchUsers, listUsersByRole, unwrapList as unwrapUsers,
+} from './apis/users'
 import { listBranchesByState, listSdesByBranch } from './apis/dropdowns'
 import {
   listVendors, getVendor, getVendorByUser, createVendor, updateVendor, deleteVendor,
@@ -724,6 +727,27 @@ export function useUpdateBse() {
 }
 
 // ── Users ─────────────────────────────────────────────────────────────────
+// Full user directory — fed to the admin workspace User Management page.
+// `unwrapUsers` tolerates both Spring Page and plain-array response shapes.
+export function useAllUsers() {
+  return useQuery({
+    queryKey: keys.users.all,
+    queryFn: ({ signal }) => listUsers({ signal }).then((d) => unwrapUsers(d)),
+  })
+}
+
+// POST /users via the admin workspace. Backend AES-encrypts `password`,
+// `email`, `contactNo` on the way out through the walker in api.js
+// (ENDPOINT_PII_MAP entry for `POST /users`), so this hook ships plaintext
+// in and the crypto layer handles it.
+export function useCreateUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body) => createUser(body),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: keys.users.all }) },
+  })
+}
+
 export function useUsersSearch(params) {
   return useQuery({
     queryKey: keys.users.search(params),

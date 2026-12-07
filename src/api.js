@@ -163,11 +163,15 @@ const ENDPOINT_PII_MAP = [
     fields: ['email'] },
 
   // 3. CreateBseRecommendationRequest
+  //    Backend swap 2026-12-06: `vendorId` joins the existing PII fields —
+  //    live-probed, plain int gives BufferUnderflowException, encrypted
+  //    accepted. Swagger still types it as Long but the controller runs
+  //    PII decrypt on it, same pattern as `registrationId`/`userId`.
   { method: 'POST', matchPath: (p) => p === '/bse-recommendations',
-    fields: ['registrationId', 'userId', 'mobileNumber', 'emailId'] },
+    fields: ['registrationId', 'vendorId', 'userId', 'mobileNumber', 'emailId'] },
   // 4. UpdateBseRecommendationRequest (no registrationId)
   { method: 'PUT', matchPath: (p) => /^\/bse-recommendations\/.+$/.test(p),
-    fields: ['userId', 'mobileNumber', 'emailId'] },
+    fields: ['vendorId', 'userId', 'mobileNumber', 'emailId'] },
 
   // 5. CreateIndustryAssociationRegistrationRequest
   //    Doc lists top-level fields. Backend also enforces PII on the
@@ -235,9 +239,17 @@ const ENDPOINT_PII_MAP = [
   { matchPath: (p) => p.startsWith('/bse-attendance'),
     fields: ['id', 'bseRecommendationId'] },
 
-  // 13. BseSalaryUpdateRequest — PUT only
-  { method: 'PUT', matchPath: (p) => p.startsWith('/bse-salary'),
-    fields: ['bseId'] },
+  // 13. BseSalary{,Update}Request — covers POST + PUT.
+  //      Backend swap 2026-12-06:
+  //        • POST (BseSalaryRequest) — `vendorId` (top-level) and each
+  //          `details[].bseId` are PII-encrypted. Live-probed: plain fails
+  //          with BufferUnderflow / "vendor not found", encrypted accepted.
+  //        • PUT (BseSalaryUpdateRequest) — adds top-level `bseId` plus
+  //          `details[].iaId` and `details[].bseId`. Walker recurses into
+  //          the `details` array, so listing the field names once catches
+  //          both locations.
+  { matchPath: (p) => p.startsWith('/bse-salary'),
+    fields: ['vendorId', 'bseId', 'iaId'] },
 
   // 14. DisbursementCapexRequest — Create + Update use same DTO
   { matchPath: (p) => p.startsWith('/disbursement-capex'),
@@ -246,8 +258,13 @@ const ENDPOINT_PII_MAP = [
   // 14b. DisbursementNoteCapacityBuildingIa{,Officials}Request — Create +
   //      Update share one DTO each. The prefix deliberately covers both the
   //      `-ia` and `-ia-officials` collections; they take the same PII fields.
+  //      Backend swap 2026-12-06: the single `capacityBuildingId` was split
+  //      into three nullable event-type FKs (`eventId`/`webinarId`/
+  //      `exposureVisitId`). All three are PII-encrypted by convention —
+  //      every Long FK on these controllers runs the PII decrypt (see
+  //      registrationId behaviour).
   { matchPath: (p) => p.startsWith('/disbursement-note-capacity-building-ia'),
-    fields: ['id', 'registrationId'] },
+    fields: ['id', 'registrationId', 'eventId', 'webinarId', 'exposureVisitId'] },
 
   // 14c. Create/UpdateActionPlanRequest — registrationId is PII-protected,
   //      same as every other registration-keyed collection.

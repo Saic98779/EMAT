@@ -152,6 +152,11 @@ export const NAV = {
   checker: [
     { icon: 'inbox', label: 'Content Approvals', path: '/checker', overline: 'Approvals', title: 'Content Approvals' },
   ],
+  // Administrator — Users + Vendors management.
+  admin: [
+    { icon: 'personAdd', label: 'Users',   path: '/admin/users',   overline: 'Administration', title: 'User Management' },
+    { icon: 'groups',    label: 'Vendors', path: '/admin/vendors', overline: 'Administration', title: 'Vendor Management' },
+  ],
 }
 
 export default function AppLayout() {

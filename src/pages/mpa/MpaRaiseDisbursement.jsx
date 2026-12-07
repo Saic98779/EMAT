@@ -207,21 +207,17 @@ export default function MpaRaiseDisbursement() {
     }
     setBusy(true)
     try {
-      // Backend schema (Aug '26): one bse-salary note can span multiple
-      // BSEs; `bseId` sits inside each `details[]` row. Nothing to lift to
-      // the top level anymore — the adapter maps rows straight through.
+      // Backend 2026-12-06: `vendorId` is now a required top-level FK; the
+      // vendor-identity columns (gstinOfAgency, reasonForNoGstin, gstinOfSdbi,
+      // sanctionedAmount, disbursedTillDate, tdsApplicable+reason, detailsOfItems)
+      // were all stripped — those live on the vendor record / IA profile now.
+      // The flat invoice fields collapse into `invoices: InvoiceDto[]` inside
+      // the adapter. We still pass them flat here for backwards compatibility
+      // with the current single-invoice UI.
       await createVendorDisbursement({
-        gstinOfAgency: vendor.gstNo,
-        reasonForNoGstin: !vendor.gstNo ? (reasonForNoGstin || null) : null,
-        gstinOfSdbi: SIDBI_GSTIN,
-        // TODO: sanctionedAmount / disbursedTillDate live on a per-vendor
-        // ledger the backend hasn't shipped yet — leave blank until it does.
-        sanctionedAmount: null,
-        disbursedTillDate: null,
+        vendorId: vendor.id,
         natureOfPayment,
         invoiceDate, invoiceNumber, invoiceValue,
-        tdsApplicable,
-        tdsNotApplicableReason: tdsApplicable ? null : (tdsNotApplicableReason || null),
         accountCode: DEFAULT_ACCOUNT_CODE,
         complianceTerms: compliance ? 'Yes' : 'No',
         salaryMonth,

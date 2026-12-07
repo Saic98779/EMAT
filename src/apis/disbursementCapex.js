@@ -51,50 +51,37 @@ export function deleteDisbursementCapex(id, { signal } = {}) {
 // ── Payload adapter ────────────────────────────────────────────────────────
 // Frontend values → backend `DisbursementCapexRequest`.
 //
-// Fields owned by each role:
-//   BSE  →  registrationId, gstinIa, gstinNotApplicable(+Reason),
-//           gstinSidbi, sanctionedAmount, disbursedTillDate,
-//           disbursementSought, invoiceDate, invoiceNumber, detailsOfItems,
-//           valueOfServiceItems, igstAmount, totalAmount, tdsApplicable(+
-//           Reason), preDisbursementCompliance
+// 2026-12-06 — backend slimmed the DTO. Removed fields (now rejected by the
+// backend validator): gstinIa, gstinNotApplicable(+Reason), gstinSidbi,
+// sanctionedAmount, disbursedTillDate, detailsOfItems, tdsApplicable(+Reason),
+// plus the top-level flat invoice fields (invoiceDate / invoiceNumber /
+// valueOfServiceItems / igstAmount / totalAmount) that are now folded into
+// an `invoices: InvoiceDto[]` array. The running totals + GSTIN metadata
+// live on the IA profile now; running-disbursed totals surface via
+// GET /disbursement-capex/registration/{id}/disbursed-till-date.
+//
+// Fields owned by each role under the new contract:
+//   BSE  →  registrationId, disbursementSought, natureOfPayment,
+//           invoices[], preDisbursementCompliance
 //   GT   →  gtCapexVerificationComments
 //   SDE  →  amountRecommendedForDisbursement, accountCode, recommendation
 //
-// GT/SDE fields are sent as null on create and populated later via the PUT
-// review. `toPayload` accepts a merged object (initial DTO + user edits)
-// so all three roles can share the same adapter.
+// `invoices` accepts either the new `invoices[]` shape or legacy flat fields
+// (invoiceDate / invoiceNumber / valueOfServiceItems) — the flat form is
+// projected into a single-row array. This keeps the existing BSE form
+// working without a big-bang UI rewrite.
 export function toPayload(v = {}) {
-  const value = num(v.valueOfServiceItems)
-  const igst = value != null ? +(value * 0.18).toFixed(2) : num(v.igstAmount)
-  const total = value != null ? +(value * 1.18).toFixed(2) : num(v.totalAmount)
+  const rows = buildInvoiceRows(v)
+  const grandTotal = rows.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0)
+  const disbursementSought = grandTotal > 0 ? +grandTotal.toFixed(2) : num(v.disbursementSought)
 
   return {
     registrationId: str(v.registrationId),
 
-    // ── IA identity + GSTIN ───────────────────────────────────────────────
-    gstinIa: str(v.gstinIa),
-    gstinNotApplicable: bool(v.gstinNotApplicable),
-    gstinNotApplicableReason:
-      v.gstinNotApplicable === true ? str(v.gstinNotApplicableReason) : null,
-    gstinSidbi: str(v.gstinSidbi) || '09AABCS3480N5ZS',
+    disbursementSought,
+    natureOfPayment: str(v.natureOfPayment),
 
-    // ── Grant / disbursement running totals ───────────────────────────────
-    sanctionedAmount: num(v.sanctionedAmount),
-    disbursedTillDate: num(v.disbursedTillDate),
-    disbursementSought: total != null ? total : num(v.disbursementSought),
-
-    // ── Invoice ───────────────────────────────────────────────────────────
-    invoiceDate: toIsoDate(v.invoiceDate),
-    invoiceNumber: str(v.invoiceNumber),
-    detailsOfItems: str(v.detailsOfItems),
-    valueOfServiceItems: value,
-    igstAmount: igst,
-    totalAmount: total,
-
-    // ── TDS ───────────────────────────────────────────────────────────────
-    tdsApplicable: bool(v.tdsApplicable),
-    tdsNotApplicableReason:
-      v.tdsApplicable === false ? str(v.tdsNotApplicableReason) : null,
+    invoices: rows,
 
     // ── BSE-owned compliance ──────────────────────────────────────────────
     preDisbursementCompliance: str(v.preDisbursementCompliance),
@@ -109,28 +96,86 @@ export function toPayload(v = {}) {
   }
 }
 
+// Returns the invoices[] array — either from `v.invoices` directly, or by
+// projecting the legacy flat invoice fields into a single row. Blank rows
+// are dropped so an empty form slot doesn't make it to the backend.
+function buildInvoiceRows(v = {}) {
+  if (Array.isArray(v.invoices) && v.invoices.length) {
+    return v.invoices.map(shapeInvoice).filter(Boolean)
+  }
+  const value = num(v.valueOfServiceItems)
+  const date = toIsoDate(v.invoiceDate)
+  const number = str(v.invoiceNumber)
+  if (value == null && date == null && number == null) return []
+  return [shapeInvoice({
+    invoiceDate: date,
+    invoiceNumber: number,
+    valueOfServiceItemsSupplied: value,
+    igstAt18Percent: v.igstAmount,
+    totalAmount: v.totalAmount,
+  })].filter(Boolean)
+}
+
+function shapeInvoice(r = {}) {
+  const value = num(r.valueOfServiceItemsSupplied ?? r.valueOfServiceItems)
+  const date = toIsoDate(r.invoiceDate)
+  const number = str(r.invoiceNumber)
+  if (date == null && number == null && value == null) return null
+  const igst = value != null ? +(value * 0.18).toFixed(2) : num(r.igstAt18Percent ?? r.igstAmount)
+  const total = value != null ? +(value * 1.18).toFixed(2) : num(r.totalAmount)
+  return {
+    invoiceDate: date,
+    invoiceNumber: number,
+    valueOfServiceItemsSupplied: value,
+    igstAt18Percent: igst,
+    totalAmount: total,
+    eventOrExposureVisitName: str(r.eventOrExposureVisitName),
+  }
+}
+
 // Backend DTO → form values. Used by the GT + SDE review screens to prefill
 // their drafts with what BSE (and any prior reviewer) submitted.
+//
+// 2026-12-06 — invoices[] is the new source of truth. Legacy records with
+// flat invoice fields (invoiceDate etc. at the top level) are projected into
+// a single-row array so the reviewer UI stays on one shape. The first row
+// is also mirrored back up for list cards that still read the flat fields.
 export function toFormValues(dto = {}) {
+  const rawInvoices = Array.isArray(dto.invoices) ? dto.invoices : []
+  const invoices = rawInvoices.length
+    ? rawInvoices.map((i) => ({
+        invoiceDate: i.invoiceDate ?? '',
+        invoiceNumber: i.invoiceNumber ?? '',
+        valueOfServiceItemsSupplied: i.valueOfServiceItemsSupplied ?? '',
+        igstAt18Percent: i.igstAt18Percent ?? '',
+        totalAmount: i.totalAmount ?? '',
+        eventOrExposureVisitName: i.eventOrExposureVisitName ?? '',
+      }))
+    : (dto.invoiceDate || dto.invoiceNumber || dto.valueOfServiceItems
+        ? [{
+            invoiceDate: dto.invoiceDate ?? '',
+            invoiceNumber: dto.invoiceNumber ?? '',
+            valueOfServiceItemsSupplied: dto.valueOfServiceItems ?? '',
+            igstAt18Percent: dto.igstAmount ?? '',
+            totalAmount: dto.totalAmount ?? '',
+            eventOrExposureVisitName: '',
+          }]
+        : [])
+  const first = invoices[0] || {}
   return {
     id: dto.id,
     registrationId: dto.registrationId ?? '',
     industryAssociationName: dto.industryAssociationName ?? '',
-    gstinIa: dto.gstinIa ?? '',
-    gstinNotApplicable: dto.gstinNotApplicable ?? false,
-    gstinNotApplicableReason: dto.gstinNotApplicableReason ?? '',
-    gstinSidbi: dto.gstinSidbi ?? '09AABCS3480N5ZS',
-    sanctionedAmount: dto.sanctionedAmount ?? '',
-    disbursedTillDate: dto.disbursedTillDate ?? '',
     disbursementSought: dto.disbursementSought ?? '',
-    invoiceDate: dto.invoiceDate ?? '',
-    invoiceNumber: dto.invoiceNumber ?? '',
-    detailsOfItems: dto.detailsOfItems ?? '',
-    valueOfServiceItems: dto.valueOfServiceItems ?? '',
-    igstAmount: dto.igstAmount ?? '',
-    totalAmount: dto.totalAmount ?? '',
-    tdsApplicable: dto.tdsApplicable,
-    tdsNotApplicableReason: dto.tdsNotApplicableReason ?? '',
+    natureOfPayment: dto.natureOfPayment ?? '',
+    invoices,
+    // Legacy flat mirrors — kept so the existing single-row BSE form inputs
+    // keep working until each page is migrated to render `invoices[]` directly.
+    invoiceDate: first.invoiceDate ?? '',
+    invoiceNumber: first.invoiceNumber ?? '',
+    valueOfServiceItems: first.valueOfServiceItemsSupplied ?? '',
+    igstAmount: first.igstAt18Percent ?? '',
+    totalAmount: first.totalAmount ?? '',
     preDisbursementCompliance: dto.preDisbursementCompliance ?? '',
     gtCapexVerificationComments: dto.gtCapexVerificationComments ?? '',
     amountRecommendedForDisbursement: dto.amountRecommendedForDisbursement ?? '',

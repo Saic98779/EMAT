@@ -11,7 +11,7 @@ import { encodeFilename } from '../../fileFieldLabels'
 import { useData } from '../../store'
 import {
   usePincodeDistricts, usePincodeStates,
-  useIAs, useUsersByRole,
+  useIAs, useUsersByRole, useVendors,
 } from '../../queries'
 import { formatUser } from '../../apis/users'
 
@@ -147,6 +147,11 @@ export default function BseCandidate() {
     () => (vendorsQ.data || []).map((u) => ({ value: String(u.id), label: formatUser(u) })),
     [vendorsQ.data],
   )
+  // Backend split 2026-12-06 — the BSE record now carries both `userId`
+  // (MPA user, picked above) and `vendorId` (the vendor company record,
+  // linked to that user). Load the vendor directory once so we can
+  // resolve `vendor.userId === picked user id` at submit time.
+  const vendorsDirQ = useVendors()
 
   // State / district picker options — backed by the /pincodes master
   // (client UAT 2026-09-28). One call each, cached forever. District
@@ -204,9 +209,20 @@ export default function BseCandidate() {
       return
     }
 
+    // Backend 2026-12-06 — resolve the vendor record linked to the picked
+    // MPA user. If the user doesn't have a vendor row yet, surface a clear
+    // error rather than let the backend reject the payload.
+    const vendor = (vendorsDirQ.data || []).find(
+      (vv) => String(vv?.userId ?? vv?.raw?.userId ?? '') === String(values.vendor_uuid),
+    )
+    if (!vendor?.id) {
+      setToast({ severity: 'error', msg: 'The selected MPA has no linked Vendor record. Ask SIDBI HO to create the vendor before proposing this BSE.' })
+      return
+    }
+
     setBusy(true)
     try {
-      const created = await createBseRecommendation(values, ia.id)
+      const created = await createBseRecommendation(values, ia.id, vendor.id)
       const bseId = created?.id
 
       // Upload every picked file (resume, salary proof, resignation letter,

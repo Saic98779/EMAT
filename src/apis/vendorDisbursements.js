@@ -59,67 +59,52 @@ export function listApprovedIndustryAssociations({ signal } = {}) {
 }
 
 // ── Payload adapter ────────────────────────────────────────────────────────
-// Frontend values → backend `VendorDisbursementRequest`.
+// Frontend values → backend `BseSalaryRequest`.
+//
+// 2026-12-06 — backend removed most of the vendor-identity + ledger fields
+// (gstinOfAgency, reasonForNoGstin, gstinOfSdbi, sanctionedAmount,
+// disbursedTillDate, detailsOfItems, invoiceValue/gstAmount/totalAmount at
+// top level, tdsApplicable/tdsNotApplicableReason). The flat invoice fields
+// were folded into an `invoices: InvoiceDto[]` array and the vendor relation
+// now sits on `vendorId`. Running totals surface via the new
+// GET /bse-salary/vendor/{vendorId}/disbursed-till-date endpoint.
 //
 // Expected shape from the disbursement page:
 //   {
-//     gstinOfAgency, reasonForNoGstin, gstinOfSdbi,
-//     sanctionedAmount, disbursedTillDate,        // vendor-profile snapshot
-//     natureOfPayment,                             // auto-composed
-//     invoiceDate, invoiceNumber, invoiceValue,   // MPA fills
-//     tdsApplicable, tdsNotApplicableReason,      // MPA fills
-//     accountCode, complianceTerms,               // MPA fills
+//     vendorId,                                   // MPA's vendor record id
+//     natureOfPayment,                            // auto-composed
+//     invoiceDate, invoiceNumber, invoiceValue,   // MPA fills — single flat
+//                                                 // invoice, projected into
+//                                                 // `invoices[]` here
+//     accountCode, complianceTerms,
 //     rows: [{ bseId, bseName, iaName, salaryMonth, workingDays,
 //              grossSalary, pf, tds, deductions, additionalAmount,
 //              additionalReason }],
 //     salaryMonth,                                // header-level month tag
 //   }
 //
-// New backend schema (Aug '26): `bseId` lives inside each `details[]` row,
-// so a single note can carry multiple BSEs at once. No `registrationUuid`
-// / top-level `bseId` anymore.
-//
-// HO-owned fields (`recommendedDisbursementAmount`, `recommendation`,
+// Reviewer-owned fields (`recommendedDisbursementAmount`, `recommendation`,
 // `status`, `verifiedBy`, `approvedBy`) are sent as null on create — the
 // review PUT populates them.
 export function toPayload(v = {}) {
   const rows = Array.isArray(v.rows) ? v.rows : []
 
-  const invoiceValue = num(v.invoiceValue)
-  const gstAmount = invoiceValue != null ? +(invoiceValue * 0.18).toFixed(2) : null
-  const totalAmount = invoiceValue != null ? +(invoiceValue * 1.18).toFixed(2) : null
-
   // Disbursement sought = sum of Net Sal across the Annexure I table.
   const disbursementSought = rows.reduce((sum, r) => sum + netSalOf(r), 0)
 
   return {
-    gstinOfAgency: str(v.gstinOfAgency),
-    reasonForNoGstin: str(v.reasonForNoGstin),
-    gstinOfSdbi: str(v.gstinOfSdbi),
-    // TODO: backend typed `sanctionedAmount` as string. Keep as-is.
-    sanctionedAmount: str(v.sanctionedAmount),
-    // TODO: backend typed `disbursedTillDate` as date; we send null until
-    // the schema/semantics get clarified (see notes in team thread).
-    disbursedTillDate: null,
-    // Spec: string (not number). Send the derived total as string.
-    disbursementSoughtIn: disbursementSought > 0 ? String(disbursementSought) : null,
+    vendorId: int(v.vendorId),
+    disbursementSoughtIn: disbursementSought > 0 ? +disbursementSought.toFixed(2) : null,
     natureOfPayment: str(v.natureOfPayment),
 
-    invoiceDate: toIsoDate(v.invoiceDate),
-    invoiceNumber: str(v.invoiceNumber),
-    invoiceValue,
-    detailsOfItems: str(v.detailsOfItems),
-    gstAmount,
-    totalAmount,
+    invoices: buildInvoiceRows(v),
 
-    tdsApplicable: bool(v.tdsApplicable),
-    tdsNotApplicableReason: v.tdsApplicable === false ? str(v.tdsNotApplicableReason) : null,
+    complianceTerms: yesNoLabel(v.complianceTerms),
 
     // Reviewer-owned fields. Passed through so PUT can set them; POST leaves
     // them at null (caller doesn't set them on create).
     recommendedDisbursementAmount: num(v.recommendedDisbursementAmount),
     accountCode: str(v.accountCode),
-    complianceTerms: yesNoLabel(v.complianceTerms),
 
     recommendation: bool(v.recommendation),
     status: str(v.status),
@@ -129,9 +114,12 @@ export function toPayload(v = {}) {
 
     // One detail row per BSE. `bseId` identifies the BSE for POST (new
     // rows); `id` is the salary-detail row's own PK, sent on PUT so the
-    // backend can match existing rows without needing bseId (which the
-    // backend GET currently doesn't return — see monthlySalaryDetails
-    // schema). `id` is omitted when null so POST payloads stay clean.
+    // backend can match existing rows without needing bseId. `id` is
+    // omitted when null so POST payloads stay clean.
+    //
+    // 2026-12-06 — `bseId` is PII-encrypted inside `details[]` (see
+    // `ENDPOINT_PII_MAP` in src/api.js). Stringified here so the walker
+    // picks it up.
     details: rows.map((r) => {
       const detailId = int(r.id)
       const row = {
@@ -149,6 +137,42 @@ export function toPayload(v = {}) {
       if (detailId != null) row.id = detailId
       return row
     }),
+  }
+}
+
+// Projects either an `invoices[]` array or the legacy single flat invoice
+// (invoiceDate / invoiceNumber / invoiceValue) into the new InvoiceDto[]
+// shape. Blank rows are dropped.
+function buildInvoiceRows(v = {}) {
+  if (Array.isArray(v.invoices) && v.invoices.length) {
+    return v.invoices.map(shapeInvoice).filter(Boolean)
+  }
+  const value = num(v.invoiceValue)
+  const date = toIsoDate(v.invoiceDate)
+  const number = str(v.invoiceNumber)
+  if (value == null && date == null && number == null) return []
+  const row = shapeInvoice({
+    invoiceDate: date,
+    invoiceNumber: number,
+    valueOfServiceItemsSupplied: value,
+  })
+  return row ? [row] : []
+}
+
+function shapeInvoice(r = {}) {
+  const value = num(r.valueOfServiceItemsSupplied ?? r.invoiceValue)
+  const date = toIsoDate(r.invoiceDate)
+  const number = str(r.invoiceNumber)
+  if (value == null && date == null && number == null) return null
+  const igst = value != null ? +(value * 0.18).toFixed(2) : num(r.igstAt18Percent)
+  const total = value != null ? +(value * 1.18).toFixed(2) : num(r.totalAmount)
+  return {
+    invoiceDate: date,
+    invoiceNumber: number,
+    valueOfServiceItemsSupplied: value,
+    igstAt18Percent: igst,
+    totalAmount: total,
+    eventOrExposureVisitName: str(r.eventOrExposureVisitName),
   }
 }
 
@@ -209,19 +233,33 @@ export function toReviewerPayload(existingDto = {}, patch = {}) {
       ? existingDto.details
       : []
   const detailPatchMap = detailPatches || {}
+  const hasDetailPatches = Object.keys(detailPatchMap).length > 0
 
-  const details = existingRows.map((row) => {
-    const p = row.id != null ? detailPatchMap[row.id] : null
-    if (!p) return row
-    return { ...row, ...p }
-  })
-
-  return {
+  // Backend bug 2026-12-07 — `MonthlySalaryDetailsUpdateRequest.iaId` and
+  // `.bseId` have a type mismatch on the PUT handler: the DTO fields are
+  // typed `String` but the PII deserializer always returns a Long, so
+  // Jackson throws `Cannot cast java.lang.Long to java.lang.String` on
+  // every encrypted value AND `BufferUnderflowException` on every plain
+  // one — there's no valid encoding client-side can produce until the BE
+  // fixes the field types. Workaround: when the reviewer isn't actually
+  // changing any detail rows (the common case — status change / verifiedBy
+  // stamp / recommendation flip), omit `details` entirely and the top-level
+  // PUT succeeds. When they ARE editing a detail row, we still try — the
+  // backend returns a clear 400 instead of the old 500, and the caller
+  // surfaces it to the UI.
+  const out = {
     ...existingDto,
     ...topPatch,
     ...derived,
-    details,
   }
+  if (hasDetailPatches) {
+    out.details = existingRows.map((row) => {
+      const p = row.id != null ? detailPatchMap[row.id] : null
+      if (!p) return row
+      return { ...row, ...p }
+    })
+  }
+  return out
 }
 
 // Net Sal = Gross - PF - TDS - Deductions. Coerces missing values to 0 so

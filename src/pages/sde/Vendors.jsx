@@ -19,7 +19,8 @@ const EMPTY_VENDOR = {
   vendorName: '', companyName: '',
   spocName: '', spocMobileNo: '',
   email: '', mobileNo: '',
-  gstNo: '', panNo: '',
+  gstApplicable: true, gstNo: '', gstNotApplicableReason: '',
+  panNo: '',
   address: '', district: '', state: '', pinCode: '',
   bankName: '', accountNumber: '', ifscCode: '', branchName: '',
   active: true,
@@ -45,6 +46,9 @@ function firstProblem(v) {
   if (!v.vendorName?.trim()) return 'Vendor name is required'
   if (!v.email?.trim()) return 'Email is required'
   if (!PATTERNS.email.re.test(v.email.trim())) return PATTERNS.email.msg
+  if (v.gstApplicable === false && !v.gstNotApplicableReason?.trim()) {
+    return 'GST reason is required when GST is not applicable'
+  }
   const opt = (val, key, label) => {
     const s = String(val || '').trim()
     if (!s) return null
@@ -55,7 +59,7 @@ function firstProblem(v) {
     opt(v.mobileNo,      'mobile',  'Mobile') ||
     opt(v.spocMobileNo,  'mobile',  'SPOC Mobile') ||
     opt(v.pinCode,       'pin',     'Pincode') ||
-    opt(v.gstNo,         'gst',     'GSTIN') ||
+    (v.gstApplicable !== false ? opt(v.gstNo, 'gst', 'GSTIN') : null) ||
     opt(v.panNo,         'pan',     'PAN') ||
     opt(v.ifscCode,      'ifsc',    'IFSC Code') ||
     opt(v.accountNumber, 'account', 'Account Number')
@@ -300,7 +304,21 @@ function VendorDialog({ open, initial, saving, onClose, onSave }) {
 
         <Section title="Tax IDs">
           <Grid container spacing={2}>
-            <GridCell><Field name="gstNo" value={v.gstNo} onSet={set} label="GSTIN" disabled={saving} /></GridCell>
+            <Grid size={12}>
+              <FormControlLabel
+                control={<Switch
+                  checked={v.gstApplicable !== false}
+                  onChange={(e) => set('gstApplicable', e.target.checked)}
+                  disabled={saving}
+                />}
+                label={v.gstApplicable !== false
+                  ? 'GST applicable — vendor is registered'
+                  : 'GST not applicable — reason required'}
+              />
+            </Grid>
+            {v.gstApplicable !== false
+              ? <GridCell><Field name="gstNo" value={v.gstNo} onSet={set} label="GSTIN" disabled={saving} /></GridCell>
+              : <GridCell><Field name="gstNotApplicableReason" value={v.gstNotApplicableReason} onSet={set} label="Reason GST is not applicable" disabled={saving} multiline minRows={2} /></GridCell>}
             <GridCell><Field name="panNo" value={v.panNo} onSet={set} label="PAN" disabled={saving} /></GridCell>
           </Grid>
         </Section>
