@@ -527,7 +527,13 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
         } },
     ] },
     { n: 4, title: 'Employment & Salary', fields: [
-      { name: 'employment_status', label: 'Employment Status', type: 'select', options: ['Working', 'Resigned'], span: 12, required: true },
+      // 2026-12-07 — "Fresher" joins the enum for first-time candidates with
+      // no prior employment history. Current / notice period / last drawn
+      // / relieving letter are all irrelevant for freshers, so their
+      // visibility is already gated via `showIf: employment_status === …`
+      // below. Expected-salary's base-comparison guard also skips for
+      // freshers (no baseline to compare against).
+      { name: 'employment_status', label: 'Employment Status', type: 'select', options: ['Working', 'Resigned', 'Fresher'], span: 12, required: true },
       // UAT 2026-09-30 item 38 — Working candidates must have a real
       // current salary + a real notice period. Zero was slipping past
       // the plain `required: true` guard because "0" is technically a
@@ -554,12 +560,16 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       { name: 'resignation_doc', label: 'Resignation Acceptance / Relieving Letter', type: 'file', span: 12,
         showIf: (v) => v.employment_status === 'Resigned', required: true },
       { name: 'expected_salary', label: 'Expected Salary (₹ / month)', type: 'number', span: 6, prefix: '₹', required: true,
-        help: 'Must be ≥ current/last drawn salary and ≤ ₹50,000',
+        help: 'Must be ≥ current/last drawn salary (if any) and ≤ ₹50,000',
         validate: (v, values) => {
           if (v === '' || v == null) return ''
           const n = Number(v)
           if (isNaN(n)) return 'Enter a valid amount'
           if (n > 50000) return 'Cannot exceed ₹50,000 / month'
+          // Freshers have no baseline to compare against — the ≤50k cap is
+          // the only numeric guard they need. Working / Resigned must beat
+          // their existing / last-drawn salary.
+          if (values?.employment_status === 'Fresher') return ''
           const base = values?.employment_status === 'Working'
             ? Number(values.current_salary)
             : Number(values?.last_drawn_salary)
@@ -571,7 +581,10 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       { name: 'resume_status', label: 'Resume Status', type: 'select', options: ['Received', 'Not Received'], span: 12, required: true },
       { name: 'resume_file', label: 'Upload Resume (PDF)', type: 'file', span: 12,
         showIf: (v) => v.resume_status === 'Received', required: true },
-      { name: 'salary_proof', label: 'Salary Slip / Bank Statement (proof of last drawn salary)', type: 'file', span: 12, required: true,
+      // 2026-12-07 — salary slip only applies to candidates with a prior
+      // salary history. Freshers skip this entirely (no payslip exists).
+      { name: 'salary_proof', label: 'Salary Slip / Bank Statement (proof of last drawn salary)', type: 'file', span: 12,
+        showIf: (v) => v.employment_status !== 'Fresher', required: true,
         help: 'You may attach multiple files — e.g. salary slip, bank statement, loan statement.' },
     ] },
     { n: 6, title: 'Offer Letter Vendor', desc: 'The third-party vendor who will email the offer letter once the candidate is fully approved.', fields: [

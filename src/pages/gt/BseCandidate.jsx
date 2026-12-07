@@ -11,9 +11,8 @@ import { encodeFilename } from '../../fileFieldLabels'
 import { useData } from '../../store'
 import {
   usePincodeDistricts, usePincodeStates,
-  useIAs, useUsersByRole, useVendors,
+  useIAs, useVendors, useVendorsDropdown,
 } from '../../queries'
-import { formatUser } from '../../apis/users'
 
 // Sub-stages an IA can sit at once it's past In-Principle (L1) approval.
 // The BSE proposal form lets GT link the candidate to any post-L1 IA
@@ -135,22 +134,21 @@ export default function BseCandidate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(iasQ.data || []).map((r) => `${r?.id}:${r?.currentStage || r?.raw?.currentStage || ''}:${r?.raw?.isSidbeApproved ? 'A' : '_'}`).join('|')])
 
-  // "Offer Letter Vendor" dropdown — now sourced from user accounts with role
-  // `MANPOWER_AGENCY` (via GET /users/by-role) rather than the standalone
-  // `vendor` table. Backend has consolidated the notion of a vendor onto the
-  // user record for BSE-assignment purposes.
+  // "Offer Letter Vendor" dropdown — sourced from GET /vendor/dropdown
+  // (2026-12-07 switch). Response rows are `{ id, vendorId, vendorName }`;
+  // `id` is the backend vendor PK (auto-decrypted by the response walker),
+  // `vendorName` is the display label. The picked value stores the vendor
+  // PK directly — no user lookup involved on the picker side.
   //
-  // Value = user.id (backend expects the linked-user id in `vendorUuid`).
-  // Label = "First Last — District, State" via `formatUser`.
-  const vendorsQ = useUsersByRole('MANPOWER_AGENCY')
+  // We still need the MPA user's `userId` for the BSE recommendation
+  // payload, so we fetch the full vendor directory in parallel and resolve
+  // the linked `vendor.userId` at submit time. Backend 2026-12-06 wants
+  // both `vendorId` AND `userId` on CreateBseRecommendationRequest.
+  const vendorsQ = useVendorsDropdown()
   const vendorOptions = useMemo(
-    () => (vendorsQ.data || []).map((u) => ({ value: String(u.id), label: formatUser(u) })),
+    () => (vendorsQ.data || []).map((v) => ({ value: String(v.id), label: v.vendorName || `Vendor #${v.id}` })),
     [vendorsQ.data],
   )
-  // Backend split 2026-12-06 — the BSE record now carries both `userId`
-  // (MPA user, picked above) and `vendorId` (the vendor company record,
-  // linked to that user). Load the vendor directory once so we can
-  // resolve `vendor.userId === picked user id` at submit time.
   const vendorsDirQ = useVendors()
 
   // State / district picker options — backed by the /pincodes master
@@ -209,20 +207,25 @@ export default function BseCandidate() {
       return
     }
 
-    // Backend 2026-12-06 — resolve the vendor record linked to the picked
-    // MPA user. If the user doesn't have a vendor row yet, surface a clear
-    // error rather than let the backend reject the payload.
+    // Backend 2026-12-07 — `values.vendor_uuid` now carries the vendor PK
+    // from GET /vendor/dropdown. Look up the full vendor record (fetched in
+    // parallel via useVendors) to extract the MPA user's `userId`, which
+    // the BSE recommendation payload also requires.
     const vendor = (vendorsDirQ.data || []).find(
-      (vv) => String(vv?.userId ?? vv?.raw?.userId ?? '') === String(values.vendor_uuid),
+      (vv) => String(vv?.id ?? vv?.raw?.id ?? '') === String(values.vendor_uuid),
     )
     if (!vendor?.id) {
-      setToast({ severity: 'error', msg: 'The selected MPA has no linked Vendor record. Ask SIDBI HO to create the vendor before proposing this BSE.' })
+      setToast({ severity: 'error', msg: 'Could not resolve the selected vendor. Refresh and try again.' })
       return
     }
+    // Overlay the resolved userId on the form values so toPayload can read
+    // it from `v.vendor_uuid` (which it currently treats as userId). This
+    // keeps the adapter signature stable while the UI picks by vendor.
+    const valuesForPayload = { ...values, vendor_uuid: vendor.userId }
 
     setBusy(true)
     try {
-      const created = await createBseRecommendation(values, ia.id, vendor.id)
+      const created = await createBseRecommendation(valuesForPayload, ia.id, vendor.id)
       const bseId = created?.id
 
       // Upload every picked file (resume, salary proof, resignation letter,
