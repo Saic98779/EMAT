@@ -3,7 +3,7 @@ import {
   Box, Card, Table, TableHead, TableBody, TableRow, TableCell, Typography, Button,
   Alert, CircularProgress, Stack, IconButton, Tooltip, TextField, InputAdornment,
   Chip, Dialog, DialogTitle, DialogContent, DialogActions, Grid, MenuItem, Switch,
-  FormControlLabel, Snackbar,
+  FormControlLabel, Snackbar, Avatar, alpha,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import RefreshIcon from '@mui/icons-material/Refresh'
@@ -11,9 +11,27 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import SearchIcon from '@mui/icons-material/Search'
 import SaveIcon from '@mui/icons-material/Save'
+import CloseIcon from '@mui/icons-material/Close'
+import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
+import ToggleOnOutlinedIcon from '@mui/icons-material/ToggleOnOutlined'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import { PageHeader, Mono } from '../../components/shared'
 import { useVendors, useCreateVendor, useUpdateVendor, useDeleteVendor } from '../../queries'
 import { STATES, districtsOf } from '../../geo'
+
+// Initials for the vendor-card avatar in the dialog header. Falls back to
+// company name if vendor name is blank, then to a dash.
+function vendorInitials(v = {}) {
+  const src = (v.vendorName || v.companyName || '').trim()
+  if (!src) return '—'
+  const words = src.split(/\s+/).filter(Boolean).slice(0, 2)
+  return words.map((w) => w[0]).join('').toUpperCase() || '—'
+}
 
 const EMPTY_VENDOR = {
   vendorName: '', companyName: '',
@@ -286,87 +304,214 @@ function VendorDialog({ open, initial, saving, onClose, onSave }) {
 
   // Use `id` (the real backend PK) — `vendorId` comes back null on every row.
   const isEdit = !!initial?.id
+  const gstOn = v.gstApplicable !== false
+
+  // Rough completeness readout so the user can see at a glance how much of
+  // the record is filled. Doesn't gate submit — the row-level validator
+  // (`firstProblem`) does — but surfaces progress on long forms.
+  const completeness = useMemo(() => {
+    const must = ['vendorName', 'email']
+    const nice = ['companyName', 'spocName', 'spocMobileNo', 'mobileNo',
+      'panNo', 'address', 'state', 'district', 'pinCode',
+      'bankName', 'accountNumber', 'ifscCode', 'branchName']
+    const gstField = gstOn ? 'gstNo' : 'gstNotApplicableReason'
+    const all = [...must, gstField, ...nice]
+    const filled = all.filter((k) => String(v[k] ?? '').trim()).length
+    return Math.round((filled / all.length) * 100)
+  }, [v, gstOn])
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-      <DialogTitle sx={{ pb: 1 }}>{isEdit ? 'Edit vendor' : 'Add new vendor'}</DialogTitle>
-      <DialogContent dividers>
-        <Section title="Company & Contact">
-          <Grid container spacing={2}>
-            <GridCell><Field name="vendorName" value={v.vendorName} onSet={set} label="Vendor Name *" disabled={saving} /></GridCell>
-            <GridCell><Field name="companyName" value={v.companyName} onSet={set} label="Company Name" disabled={saving} /></GridCell>
-            <GridCell><Field name="spocName" value={v.spocName} onSet={set} label="SPOC Name" disabled={saving} /></GridCell>
-            <GridCell><Field name="spocMobileNo" value={v.spocMobileNo} onSet={set} label="SPOC Mobile" disabled={saving} /></GridCell>
-            <GridCell><Field name="email" value={v.email} onSet={set} label="Email *" type="email" disabled={saving} /></GridCell>
-            <GridCell><Field name="mobileNo" value={v.mobileNo} onSet={set} label="Mobile" disabled={saving} /></GridCell>
-          </Grid>
-        </Section>
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth
+      PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden' } }}>
 
-        <Section title="Tax IDs">
-          <Grid container spacing={2}>
-            <Grid size={12}>
-              <FormControlLabel
-                control={<Switch
-                  checked={v.gstApplicable !== false}
-                  onChange={(e) => set('gstApplicable', e.target.checked)}
-                  disabled={saving}
-                />}
-                label={v.gstApplicable !== false
-                  ? 'GST applicable — vendor is registered'
-                  : 'GST not applicable — reason required'}
-              />
-            </Grid>
-            {v.gstApplicable !== false
-              ? <GridCell><Field name="gstNo" value={v.gstNo} onSet={set} label="GSTIN" disabled={saving} /></GridCell>
-              : <GridCell><Field name="gstNotApplicableReason" value={v.gstNotApplicableReason} onSet={set} label="Reason GST is not applicable" disabled={saving} multiline minRows={2} /></GridCell>}
-            <GridCell><Field name="panNo" value={v.panNo} onSet={set} label="PAN" disabled={saving} /></GridCell>
-          </Grid>
-        </Section>
-
-        <Section title="Address">
-          <Grid container spacing={2}>
-            <Grid size={12}>
-              <Field name="address" value={v.address} onSet={set} label="Address" multiline minRows={2} disabled={saving} />
-            </Grid>
-            <GridCell sm={4}>
-              <SelectField name="state" value={v.state} onSet={set} label="State" disabled={saving} options={STATES} />
-            </GridCell>
-            <GridCell sm={4}>
-              <SelectField name="district" value={v.district} onSet={set} label="District"
-                disabled={saving || !v.state} options={districts}
-                helperText={!v.state ? 'Pick a state first' : undefined} />
-            </GridCell>
-            <GridCell sm={4}>
-              <Field name="pinCode" value={v.pinCode} onSet={set} label="Pincode" disabled={saving} />
-            </GridCell>
-          </Grid>
-        </Section>
-
-        <Section title="Bank Details">
-          <Grid container spacing={2}>
-            <GridCell><Field name="bankName" value={v.bankName} onSet={set} label="Bank Name" disabled={saving} /></GridCell>
-            <GridCell><Field name="branchName" value={v.branchName} onSet={set} label="Branch Name" disabled={saving} /></GridCell>
-            <GridCell><Field name="accountNumber" value={v.accountNumber} onSet={set} label="Account Number" disabled={saving} /></GridCell>
-            <GridCell><Field name="ifscCode" value={v.ifscCode} onSet={set} label="IFSC Code" disabled={saving} /></GridCell>
-          </Grid>
-        </Section>
-
-        <Section title="Status">
-          <FormControlLabel
-            control={<Switch checked={!!v.active} onChange={setActive} disabled={saving} />}
-            label={v.active
-              ? 'Active (available for BSE onboarding + disbursements)'
-              : 'Inactive (hidden from dropdowns)'}
+      {/* ── Hero header ───────────────────────────────────────────────── */}
+      <Box sx={{
+        px: 3, pt: 2.5, pb: 2,
+        background: (t) => `linear-gradient(135deg, ${alpha(t.palette.primary.main, 0.08)} 0%, ${alpha(t.palette.primary.main, 0.02)} 100%)`,
+        borderBottom: (t) => `1px solid ${alpha(t.palette.primary.main, 0.12)}`,
+      }}>
+        <Stack direction="row" spacing={2} alignItems="center">
+          <Avatar sx={{
+            width: 52, height: 52,
+            bgcolor: 'primary.main',
+            color: 'primary.contrastText',
+            fontSize: '1.1rem', fontWeight: 700,
+            boxShadow: (t) => `0 6px 16px ${alpha(t.palette.primary.main, 0.3)}`,
+          }}>
+            {vendorInitials(v) === '—' ? <BusinessOutlinedIcon /> : vendorInitials(v)}
+          </Avatar>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="h6" fontWeight={700} lineHeight={1.15} noWrap>
+              {isEdit
+                ? (v.vendorName || 'Edit vendor')
+                : (v.vendorName?.trim() || 'Add new vendor')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" noWrap>
+              {isEdit
+                ? (v.companyName || 'Update company, SPOC, tax, address or bank details')
+                : 'Capture company, SPOC, tax, address and bank details'}
+            </Typography>
+          </Box>
+          <Chip
+            size="small"
+            icon={v.active
+              ? <CheckCircleIcon sx={{ fontSize: 16 }} />
+              : <RadioButtonUncheckedIcon sx={{ fontSize: 16 }} />}
+            label={v.active ? 'Active' : 'Inactive'}
+            sx={{
+              bgcolor: v.active ? alpha('#10b981', 0.12) : 'grey.200',
+              color: v.active ? '#047857' : 'text.secondary',
+              fontWeight: 600,
+              '& .MuiChip-icon': { color: 'inherit' },
+            }}
           />
-        </Section>
+          <IconButton size="small" onClick={onClose} disabled={saving}
+            sx={{ ml: 0.5 }}><CloseIcon fontSize="small" /></IconButton>
+        </Stack>
+
+        {/* Completeness bar + step markers */}
+        <Box sx={{ mt: 2 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.75 }}>
+            <Typography variant="caption" color="text.secondary"
+              sx={{ textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, fontSize: '0.68rem' }}>
+              Profile completeness
+            </Typography>
+            <Typography variant="caption" fontWeight={700} color="primary.main">
+              {completeness}%
+            </Typography>
+          </Stack>
+          <Box sx={{ height: 6, borderRadius: 3, bgcolor: (t) => alpha(t.palette.primary.main, 0.1), overflow: 'hidden' }}>
+            <Box sx={{
+              height: '100%', width: `${completeness}%`,
+              bgcolor: 'primary.main',
+              transition: 'width 220ms ease',
+              borderRadius: 3,
+            }} />
+          </Box>
+        </Box>
+      </Box>
+
+      {/* ── Form body ─────────────────────────────────────────────────── */}
+      <DialogContent sx={{ px: 3, py: 2.5, bgcolor: 'grey.50' }}>
+        <Stack spacing={2}>
+          <PanelSection icon={<BusinessOutlinedIcon />} title="Company" subtitle="Business name + registered entity">
+            <Grid container spacing={2}>
+              <GridCell><Field name="vendorName" value={v.vendorName} onSet={set} label="Vendor Name *" disabled={saving} /></GridCell>
+              <GridCell><Field name="companyName" value={v.companyName} onSet={set} label="Company Name" disabled={saving} /></GridCell>
+            </Grid>
+          </PanelSection>
+
+          <PanelSection icon={<PersonOutlineIcon />} title="Point of Contact" subtitle="SPOC + working contact numbers">
+            <Grid container spacing={2}>
+              <GridCell><Field name="spocName" value={v.spocName} onSet={set} label="SPOC Name" disabled={saving} /></GridCell>
+              <GridCell><Field name="spocMobileNo" value={v.spocMobileNo} onSet={set} label="SPOC Mobile"
+                disabled={saving} startAdornment="+91" /></GridCell>
+              <GridCell><Field name="email" value={v.email} onSet={set} label="Email *" type="email" disabled={saving} /></GridCell>
+              <GridCell><Field name="mobileNo" value={v.mobileNo} onSet={set} label="Mobile"
+                disabled={saving} startAdornment="+91" /></GridCell>
+            </Grid>
+          </PanelSection>
+
+          <PanelSection icon={<ReceiptLongOutlinedIcon />} title="Tax" subtitle="GSTIN + PAN">
+            <Grid container spacing={2}>
+              <Grid size={12}>
+                <Box sx={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  bgcolor: gstOn ? alpha('#059669', 0.06) : alpha('#b45309', 0.06),
+                  border: (t) => `1px solid ${alpha(gstOn ? '#059669' : '#b45309', 0.22)}`,
+                  borderRadius: 2, px: 2, py: 1.25,
+                }}>
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}
+                      color={gstOn ? '#047857' : '#92400e'}>
+                      {gstOn ? 'GST registered' : 'GST not applicable'}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {gstOn
+                        ? 'Provide the 15-character GSTIN below.'
+                        : 'A short reason is required instead of a GSTIN.'}
+                    </Typography>
+                  </Box>
+                  <Switch
+                    checked={gstOn}
+                    onChange={(e) => set('gstApplicable', e.target.checked)}
+                    disabled={saving}
+                    color={gstOn ? 'success' : 'warning'}
+                  />
+                </Box>
+              </Grid>
+              {gstOn
+                ? <GridCell><Field name="gstNo" value={v.gstNo} onSet={set}
+                    label="GSTIN" disabled={saving} mono
+                    placeholder="09AABCS3480N5ZS" /></GridCell>
+                : <GridCell><Field name="gstNotApplicableReason" value={v.gstNotApplicableReason}
+                    onSet={set} label="Reason GST is not applicable *"
+                    disabled={saving} multiline minRows={2}
+                    placeholder="e.g. Turnover below ₹40 lakh threshold" /></GridCell>}
+              <GridCell><Field name="panNo" value={v.panNo} onSet={set} label="PAN"
+                disabled={saving} mono placeholder="AABCS3480N" /></GridCell>
+            </Grid>
+          </PanelSection>
+
+          <PanelSection icon={<PlaceOutlinedIcon />} title="Address" subtitle="Registered office + jurisdiction">
+            <Grid container spacing={2}>
+              <Grid size={12}>
+                <Field name="address" value={v.address} onSet={set} label="Address"
+                  multiline minRows={2} disabled={saving}
+                  placeholder="Street, locality, landmark…" />
+              </Grid>
+              <GridCell sm={4}>
+                <SelectField name="state" value={v.state} onSet={set} label="State" disabled={saving} options={STATES} />
+              </GridCell>
+              <GridCell sm={4}>
+                <SelectField name="district" value={v.district} onSet={set} label="District"
+                  disabled={saving || !v.state} options={districts}
+                  helperText={!v.state ? 'Pick a state first' : undefined} />
+              </GridCell>
+              <GridCell sm={4}>
+                <Field name="pinCode" value={v.pinCode} onSet={set} label="Pincode"
+                  disabled={saving} mono placeholder="500001" />
+              </GridCell>
+            </Grid>
+          </PanelSection>
+
+          <PanelSection icon={<AccountBalanceOutlinedIcon />} title="Bank" subtitle="Payout destination for disbursements">
+            <Grid container spacing={2}>
+              <GridCell><Field name="bankName" value={v.bankName} onSet={set} label="Bank Name" disabled={saving} /></GridCell>
+              <GridCell><Field name="branchName" value={v.branchName} onSet={set} label="Branch Name" disabled={saving} /></GridCell>
+              <GridCell><Field name="accountNumber" value={v.accountNumber} onSet={set} label="Account Number"
+                disabled={saving} mono placeholder="9–18 digits" /></GridCell>
+              <GridCell><Field name="ifscCode" value={v.ifscCode} onSet={set} label="IFSC Code"
+                disabled={saving} mono placeholder="SBIN0001234" /></GridCell>
+            </Grid>
+          </PanelSection>
+
+          <PanelSection icon={<ToggleOnOutlinedIcon />} title="Visibility"
+            subtitle={v.active
+              ? 'Active vendors appear in BSE onboarding + disbursement dropdowns.'
+              : 'Inactive vendors are hidden from dropdowns but kept on record.'}>
+            <FormControlLabel
+              control={<Switch checked={!!v.active} onChange={setActive} disabled={saving} />}
+              label={<Typography variant="body2" fontWeight={500}>
+                {v.active ? 'Active — available for use' : 'Inactive — hidden from dropdowns'}
+              </Typography>}
+            />
+          </PanelSection>
+        </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} disabled={saving}>Cancel</Button>
+
+      <DialogActions sx={{ px: 3, py: 2, bgcolor: 'background.paper',
+        borderTop: (t) => `1px solid ${t.palette.divider}` }}>
+        <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+          {isEdit ? 'Changes save on submit — no draft is kept.' : 'A new vendor is created only after you click “Create vendor”.'}
+        </Typography>
+        <Button onClick={onClose} disabled={saving} color="inherit">Cancel</Button>
         <Button
           variant="contained"
           startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
           onClick={submit}
           disabled={saving}
+          sx={{ px: 2.5 }}
         >
           {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create vendor'}
         </Button>
@@ -375,13 +520,66 @@ function VendorDialog({ open, initial, saving, onClose, onSave }) {
   )
 }
 
+// ── Grouped section panel used inside the vendor dialog ─────────────────────
+// Each section is rendered as a card-like block with a soft icon tile, a
+// title, a supporting line, and then the children (grid of fields). Pulls
+// the dialog away from the "wall of inputs" feel.
+const PanelSection = memo(function PanelSection({ icon, title, subtitle, children }) {
+  return (
+    <Box sx={{
+      bgcolor: 'background.paper',
+      border: (t) => `1px solid ${t.palette.divider}`,
+      borderRadius: 2,
+      p: 2,
+    }}>
+      <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 1.75 }}>
+        <Box sx={{
+          width: 32, height: 32, borderRadius: 1.5,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
+          color: 'primary.main', flexShrink: 0,
+        }}>
+          {icon}
+        </Box>
+        <Box>
+          <Typography variant="subtitle2" fontWeight={700} lineHeight={1.2}>{title}</Typography>
+          {subtitle && (
+            <Typography variant="caption" color="text.secondary">{subtitle}</Typography>
+          )}
+        </Box>
+      </Stack>
+      {children}
+    </Box>
+  )
+})
+
 // ── Memoized field primitives ───────────────────────────────────────────────
 // Each Field re-renders only when its own `value` (or a passed-through prop)
 // changes. `onSet` and `name` are stable from the parent, so typing in one
 // input doesn't trigger a re-render of the other 14.
 
-const Field = memo(function Field({ name, value, onSet, label, ...rest }) {
+const Field = memo(function Field({ name, value, onSet, label, mono, startAdornment, InputProps, sx, ...rest }) {
   const onChange = useCallback((e) => onSet(name, e.target.value), [name, onSet])
+  const mergedInputProps = useMemo(() => {
+    const out = { ...(InputProps || {}) }
+    if (startAdornment && !out.startAdornment) {
+      out.startAdornment = (
+        <InputAdornment position="start">
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            {startAdornment}
+          </Typography>
+        </InputAdornment>
+      )
+    }
+    if (mono) {
+      out.sx = {
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: '0.88rem',
+        ...(out.sx || {}),
+      }
+    }
+    return out
+  }, [startAdornment, mono, InputProps])
   return (
     <TextField
       size="small"
@@ -389,6 +587,11 @@ const Field = memo(function Field({ name, value, onSet, label, ...rest }) {
       value={value ?? ''}
       onChange={onChange}
       label={label}
+      InputProps={mergedInputProps}
+      sx={{
+        '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: 'background.paper' },
+        ...sx,
+      }}
       {...rest}
     />
   )
@@ -406,6 +609,7 @@ const SelectField = memo(function SelectField({ name, value, onSet, label, optio
       label={label}
       helperText={helperText}
       disabled={disabled}
+      sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: 'background.paper' } }}
     >
       <MenuItem value=""><em>—</em></MenuItem>
       {options.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
