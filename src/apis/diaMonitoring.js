@@ -194,6 +194,15 @@ export const diaCapacityBuildingProgram = {
 // introduced on CB Program is now mirrored here.
 export const diaExposureVisit = {
   ...crud('/dia-exposure-visit'),
+  // GET /dia-exposure-visit/registration/{registrationId}
+  // → `[{ id, name }]` scoped to one IA. Used by the BSE Capacity Building
+  //   form so the exposure-visit picker only shows visits linked to the
+  //   logged-in BSE's own IA, not every visit in the system.
+  listByRegistration: (registrationId, { signal } = {}) =>
+    apiFetch(
+      `/dia-exposure-visit/registration/${encodeURIComponent(registrationId)}`,
+      { signal },
+    ),
   toRequest: (v = {}) => {
     const ro = unpackAuto(v.ro)
     const ia = unpackAuto(v.ia_name)

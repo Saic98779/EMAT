@@ -84,6 +84,7 @@ import {
   listDisbursementCapex, getDisbursementCapex,
   listDisbursementCapexByRegistration,
   createDisbursementCapex, updateDisbursementCapex, deleteDisbursementCapex,
+  flattenInvoiceForList as flattenCapexForList,
 } from './apis/disbursementCapex'
 import {
   listDisbursementCapacityBuilding, getDisbursementCapacityBuilding,
@@ -118,7 +119,7 @@ import {
   updateContentStatus, updateLegacyContentStatus, listContent, getContent,
 } from './apis/contentStatus'
 import { updateContent, resubmitContent } from './apis/diaContent'
-import { BY_SLUG as DIA_BY_SLUG, unwrapList as unwrapDiaList } from './apis/diaMonitoring'
+import { BY_SLUG as DIA_BY_SLUG, unwrapList as unwrapDiaList, diaExposureVisit } from './apis/diaMonitoring'
 import { listRegionalOffices, unwrapList as unwrapROs, toRoOption } from './apis/regionalOffice'
 import {
   getCapacityBuildingReport, unwrapList as unwrapCbReport,
@@ -978,7 +979,13 @@ export function useDeleteVendorDisbursement() {
 export function useDisbursementCapex() {
   return useQuery({
     queryKey: keys.capex.lists(),
-    queryFn: ({ signal }) => listDisbursementCapex({ signal }).then(unwrapList),
+    // Backend 2026-12-06 moved the flat invoice columns inside an
+    // `invoices[]` array. GT / SDE / HO reviewer screens still read the flat
+    // fields on list rows — mirror the first invoice back up + sum the
+    // money across rows so the screens keep working untouched.
+    queryFn: ({ signal }) => listDisbursementCapex({ signal })
+      .then(unwrapList)
+      .then((rows) => rows.map(flattenCapexForList)),
   })
 }
 
@@ -986,7 +993,8 @@ export function useDisbursementCapexOne(id) {
   return useQuery({
     queryKey: keys.capex.detail(id),
     enabled: !!id,
-    queryFn: ({ signal }) => getDisbursementCapex(id, { signal }),
+    queryFn: ({ signal }) => getDisbursementCapex(id, { signal })
+      .then(flattenCapexForList),
   })
 }
 
@@ -995,11 +1003,13 @@ export function useDisbursementCapexOne(id) {
 // because unwrapList would turn a plain object into `[]`. The component
 // coerces single-vs-list itself. Once backend fixes the endpoint to
 // always return a list, restore `.then(unwrapList)`.
+// `flattenCapexForList` tolerates either shape.
 export function useDisbursementCapexByRegistration(registrationId) {
   return useQuery({
     queryKey: keys.capex.byRegistration(registrationId),
     enabled: !!registrationId,
-    queryFn: ({ signal }) => listDisbursementCapexByRegistration(registrationId, { signal }),
+    queryFn: ({ signal }) => listDisbursementCapexByRegistration(registrationId, { signal })
+      .then((d) => Array.isArray(d) ? d.map(flattenCapexForList) : flattenCapexForList(d)),
   })
 }
 
@@ -1707,6 +1717,24 @@ export function useDiaMonitoringList(slug) {
     // the hub — list endpoints return 404 "table does not exist" until the
     // DB catches up, and we want the hub cards to still render with a 0.
     queryFn: ({ signal }) => mod.list({ signal }).then((d) => unwrapDiaList(d).map(mod.fromResponse ? (r) => ({ ...r, _raw: r }) : (r) => r)),
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
+// IA-scoped exposure visits — feeds the BSE Capacity Building form's
+// exposure-visit picker. Backend path:
+//   GET /dia-exposure-visit/registration/{registrationId}
+// Returns `[{ id, name }]` where `name` is composed server-side (theme / IA
+// / date) — simpler than the client-side composition the full list hook
+// used, and scoped to the BSE's own IA.
+export function useDiaExposureVisitsByRegistration(registrationId) {
+  return useQuery({
+    queryKey: ['dia-exposure-visit', 'by-registration', registrationId],
+    enabled: !!registrationId,
+    queryFn: ({ signal }) =>
+      diaExposureVisit.listByRegistration(registrationId, { signal })
+        .then((d) => unwrapDiaList(d)),
     retry: false,
     refetchOnWindowFocus: false,
   })

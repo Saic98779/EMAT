@@ -3,9 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import {
   Box, Card, CardContent, Grid, Stack, Typography, Button, Snackbar, Alert,
   Paper, CircularProgress, TextField, MenuItem, InputAdornment, Divider,
+  IconButton, Tooltip,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
+import AddIcon from '@mui/icons-material/Add'
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import { PageHeader } from '../../components/shared'
 import {
   useCreateDisbursementCapex, useDisbursementCapex,
@@ -73,10 +76,18 @@ export default function BseCapexReimbursement() {
     return rows
       .map((row) => {
         const reg = row?.registration || {}
+        const app = row?.appraisal || {}
         if (reg.id == null) return null
         return {
           id: reg.id,
           name: reg.industryAssociationName || `IA #${reg.id}`,
+          // Sanctioned-amount source for this form — the CAPEX *split* of
+          // the IA's grant from the appraisal. Mirrors the pattern the
+          // Capacity Building form uses (which reads
+          // `grantProposedCapacityBuilding`). Null until an SDE/HO fills
+          // in the appraisal split; when null the prefill effect falls
+          // back to the latest prior CAPEX note's figure.
+          grantProposedCapex: app.grantProposedCapex ?? null,
           raw: row,
         }
       })
@@ -96,15 +107,36 @@ export default function BseCapexReimbursement() {
     gstinNotApplicableReason: '',
     sanctionedAmount: '',
     disbursedTillDate: '',
-    invoiceDate: '',
-    invoiceNumber: '',
-    detailsOfItems: '',
-    valueOfServiceItems: '',
+    // 2026-12-07 — single flat invoice fields replaced with an invoices[]
+    // array (matching the Capacity Building form). A CAPEX note can carry
+    // several invoices for one disbursement claim; each row keeps its own
+    // date / number / items / value. Seed with one blank row so the UI
+    // always shows something.
+    invoices: [EMPTY_CAPEX_INVOICE()],
     tdsApplicable: '',
     tdsNotApplicableReason: '',
     preDisbursementCompliance: '',
   })
   const [toast, setToast] = useState(null)
+
+  // Invoice row helpers — mirror the Capacity Building form.
+  const addInvoice = useCallback(() => {
+    setV((prev) => ({ ...prev, invoices: [...(prev.invoices || []), EMPTY_CAPEX_INVOICE()] }))
+  }, [])
+  const removeInvoice = useCallback((idx) => {
+    setV((prev) => {
+      const next = (prev.invoices || []).filter((_, i) => i !== idx)
+      return { ...prev, invoices: next.length ? next : [EMPTY_CAPEX_INVOICE()] }
+    })
+  }, [])
+  const setInvoice = useCallback((idx, field, value) => {
+    setV((prev) => {
+      const list = [...(prev.invoices || [])]
+      if (!list[idx]) return prev
+      list[idx] = { ...list[idx], [field]: value }
+      return { ...prev, invoices: list }
+    })
+  }, [])
 
   // Adopt the single resolved IA once `/my-industry-associations` returns.
   // Preserves any in-flight picker choice (>1-mapping case).
@@ -163,27 +195,63 @@ export default function BseCapexReimbursement() {
   // Prefill once per IA switch, as soon as the by-registration query
   // settles (either resolved with data, or errored so the fallback list
   // filter has taken over).
+  //
+  // Sanctioned-amount fallthrough (mirrors the Capacity Building form):
+  //   1. Latest prior CAPEX note's `sanctionedAmount` — authoritative once
+  //      any note exists for this IA.
+  //   2. `appraisal.grantProposedCapex` — the CAPEX split of the IA's grant
+  //      from the appraisal. Not the top-level `grantProposed` (which
+  //      bundles capacity-building + salary too). Null until an SDE/HO
+  //      enters the appraisal split; when null the field stays blank for
+  //      the BSE to type.
   useEffect(() => {
     if (!v.registrationId) return
     if (iaCapexQ.isLoading) return
     if (prefilledForRef.current === v.registrationId) return
+
+    const mapped = myIas.find((m) => m.id === v.registrationId)
+    const capexSanction = mapped?.grantProposedCapex
+    const sanctioned = priorSummary.sanctionedAmount != null
+      ? priorSummary.sanctionedAmount
+      : capexSanction != null
+        ? capexSanction
+        : ''
 
     setV((prev) => ({
       ...prev,
       gstinIa: priorSummary.gstinIa ?? '',
       gstinNotApplicable: priorSummary.gstinNotApplicable ?? false,
       gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      sanctionedAmount: priorSummary.sanctionedAmount ?? '',
+      sanctionedAmount: sanctioned,
       disbursedTillDate: priorSummary.disbursedTillDate ?? '',
       tdsApplicable: priorSummary.tdsApplicable ?? '',
       tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
     }))
     prefilledForRef.current = v.registrationId
-  }, [v.registrationId, iaCapexQ.isLoading, priorSummary])
+  }, [v.registrationId, iaCapexQ.isLoading, priorSummary, myIas])
 
-  const value = num(v.valueOfServiceItems)
-  const igst = value != null ? +(value * 0.18).toFixed(2) : null
-  const total = value != null ? +(value * 1.18).toFixed(2) : null
+  // Per-row IGST + totals plus the grand total that drives Row 2's
+  // Disbursement Sought and the Nature-of-Payment preview.
+  const invoiceMetrics = useMemo(() => (v.invoices || []).map((r) => {
+    const value = num(r?.valueOfServiceItems)
+    const igst = value != null ? +(value * 0.18).toFixed(2) : null
+    const total = value != null ? +(value * 1.18).toFixed(2) : null
+    return { value, igst, total }
+  }), [v.invoices])
+  const grandTotal = useMemo(
+    () => invoiceMetrics.reduce((sum, m) => sum + (m.total || 0), 0),
+    [invoiceMetrics],
+  )
+  const total = grandTotal > 0 ? +grandTotal.toFixed(2) : null
+  // Comma-join each invoice's Details-of-Items so the Nature-of-Payment
+  // preview shows one combined string instead of only the first row's items.
+  const joinedItems = useMemo(
+    () => (v.invoices || [])
+      .map((r) => String(r?.detailsOfItems || '').trim())
+      .filter(Boolean)
+      .join(', '),
+    [v.invoices],
+  )
 
   const problem = validate(v)
 
@@ -195,8 +263,6 @@ export default function BseCapexReimbursement() {
         gstinSidbi: SIDBI_GSTIN,
         accountCode: DEFAULT_ACCOUNT_CODE,
         disbursementSought: total,
-        igstAmount: igst,
-        totalAmount: total,
       })
       setToast({ kind: 'success', msg: 'CAPEX reimbursement note submitted.' })
       setTimeout(() => navigate('/bse/disbursals'), 1200)
@@ -300,7 +366,6 @@ export default function BseCapexReimbursement() {
           {v.registrationId && (
             <PriorNotesBanner
               loading={iaLoading}
-              error={iaCapexQ.error}
               summary={priorSummary}
             />
           )}
@@ -316,7 +381,8 @@ export default function BseCapexReimbursement() {
               <ReadMoneyField
                 label="Disbursed till Date"
                 value={v.disbursedTillDate}
-                helperText="Autofilled from IA record"
+                zeroWhenEmpty
+                helperText="Autofilled from IA record — 0 means no prior disbursement"
               />
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
@@ -330,49 +396,97 @@ export default function BseCapexReimbursement() {
         </SectionCard>
 
         <SectionCard n={3} title="Invoice Details">
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <TextField
-                fullWidth size="small" type="date" required
-                label="Invoice Date"
-                InputLabelProps={{ shrink: true }}
-                value={v.invoiceDate}
-                onChange={(e) => set('invoiceDate', e.target.value)}
-                inputProps={{ max: new Date().toISOString().slice(0, 10) }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <TextField
-                fullWidth size="small" required
-                label="Invoice Number"
-                value={v.invoiceNumber}
-                onChange={(e) => set('invoiceNumber', e.target.value)}
-              />
-            </Grid>
-            <Grid size={12}>
-              <TextField
-                fullWidth size="small" required
-                label="Details of Items"
-                value={v.detailsOfItems}
-                onChange={(e) => set('detailsOfItems', e.target.value)}
-                placeholder="e.g. Printer, laptops, projector"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <MoneyField
-                label="Value of service / Items"
-                value={v.valueOfServiceItems}
-                onChange={(x) => set('valueOfServiceItems', x)}
-                required
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <MoneyField label="IGST @18%" value={igst ?? ''} readOnly helperText="Auto-calculated" />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <MoneyField label="Total Amount" value={total ?? ''} readOnly helperText="Auto-calculated" />
-            </Grid>
-          </Grid>
+          <Stack spacing={2}>
+            {(v.invoices || []).map((row, idx) => {
+              const m = invoiceMetrics[idx] || {}
+              return (
+                <Box
+                  key={idx}
+                  sx={{
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    borderRadius: 2,
+                    p: 2,
+                    position: 'relative',
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ mb: 1.5 }}
+                  >
+                    <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: '0.08em' }}>
+                      Invoice #{idx + 1}
+                    </Typography>
+                    {(v.invoices || []).length > 1 && (
+                      <Tooltip title="Remove this invoice">
+                        <IconButton size="small" color="error" onClick={() => removeInvoice(idx)}>
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, md: 3 }}>
+                      <TextField
+                        fullWidth size="small" type="date" required
+                        label="Invoice Date"
+                        InputLabelProps={{ shrink: true }}
+                        value={row.invoiceDate || ''}
+                        onChange={(e) => setInvoice(idx, 'invoiceDate', e.target.value)}
+                        inputProps={{ max: new Date().toISOString().slice(0, 10) }}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 3 }}>
+                      <TextField
+                        fullWidth size="small" required
+                        label="Invoice Number"
+                        value={row.invoiceNumber || ''}
+                        onChange={(e) => setInvoice(idx, 'invoiceNumber', e.target.value)}
+                      />
+                    </Grid>
+                    <Grid size={12}>
+                      <TextField
+                        fullWidth size="small" required
+                        label="Details of Items"
+                        value={row.detailsOfItems || ''}
+                        onChange={(e) => setInvoice(idx, 'detailsOfItems', e.target.value)}
+                        placeholder="e.g. Printer, laptops, projector"
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <MoneyField
+                        label="Value of service / Items"
+                        value={row.valueOfServiceItems || ''}
+                        onChange={(x) => setInvoice(idx, 'valueOfServiceItems', x)}
+                        required
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <MoneyField label="IGST @18%" value={m.igst ?? ''} readOnly helperText="Auto-calculated" />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <MoneyField label="Total Amount" value={m.total ?? ''} readOnly helperText="Auto-calculated" />
+                    </Grid>
+                  </Grid>
+                </Box>
+              )
+            })}
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ pt: 0.5 }}>
+              <Button size="small" startIcon={<AddIcon />} onClick={addInvoice} variant="outlined">
+                Add another invoice
+              </Button>
+              {(v.invoices || []).length > 1 && (
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography variant="caption" color="text.secondary">Grand total</Typography>
+                  <Typography fontWeight={700}>
+                    ₹{(total ?? 0).toLocaleString('en-IN')}
+                  </Typography>
+                </Box>
+              )}
+            </Stack>
+          </Stack>
         </SectionCard>
 
         <SectionCard n={4} title="Nature of Payment (reference)">
@@ -382,7 +496,7 @@ export default function BseCapexReimbursement() {
               sanctioned: v.sanctionedAmount,
               disbursed: v.disbursedTillDate,
               currentAmount: total,
-              items: v.detailsOfItems,
+              items: joinedItems,
               iaName: loginIa?.name
                 || myIas.find((m) => m.id === v.registrationId)?.name,
             })}
@@ -483,22 +597,16 @@ const SectionCard = memo(function SectionCard({ n, title, children }) {
 })
 
 // Small info strip above Grant & Disbursement Totals that explains where
-// the autofilled numbers came from — or why they're missing.
-const PriorNotesBanner = memo(function PriorNotesBanner({ loading, error, summary }) {
+// the autofilled numbers came from. The error branch was dropped 2026-12-07
+// because the backend endpoint reliably returns either the record or an
+// empty list, and the "falling back to shared list" wording leaked a
+// backend detail (uuid/endpoint path) that didn't help a BSE.
+const PriorNotesBanner = memo(function PriorNotesBanner({ loading, summary }) {
   if (loading) {
     return (
       <Alert severity="info" variant="outlined" sx={{ mb: 2 }}
         icon={<CircularProgress size={16} />}>
         Loading IA CAPEX record…
-      </Alert>
-    )
-  }
-  if (error) {
-    return (
-      <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
-        Couldn't fetch this IA's CAPEX record from the dedicated endpoint
-        (<code>GET /disbursement-capex/registration/&#123;uuid&#125;</code>).
-        Falling back to the shared list — autofilled fields still work.
       </Alert>
     )
   }
@@ -510,12 +618,7 @@ const PriorNotesBanner = memo(function PriorNotesBanner({ loading, error, summar
       </Alert>
     )
   }
-  return (
-    <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
-      No CAPEX record yet for this IA — autofilled fields will show as blank
-      until the IA record carries them.
-    </Alert>
-  )
+  return null
 })
 
 const MoneyField = memo(function MoneyField({ label, value, onChange, readOnly, required, helperText }) {
@@ -554,13 +657,14 @@ const ReadField = memo(function ReadField({ label, value, helperText }) {
   )
 })
 
-const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }) {
+const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText, zeroWhenEmpty }) {
   const n = num(value)
+  const shown = n != null ? n.toLocaleString('en-IN') : (zeroWhenEmpty ? '0' : '')
   return (
     <TextField
       fullWidth size="small"
       label={label}
-      value={n != null ? n.toLocaleString('en-IN') : ''}
+      value={shown}
       placeholder="—"
       InputProps={{
         readOnly: true,
@@ -577,24 +681,40 @@ const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }
 
 function validate(v) {
   if (!v.registrationId) return 'Pick the Industry Association.'
-  if (!v.invoiceDate) return 'Enter the invoice date.'
-  if (!v.invoiceNumber?.trim()) return 'Enter the invoice number.'
-  if (!v.detailsOfItems?.trim()) return 'Enter the details of items.'
-  if (num(v.valueOfServiceItems) == null) return 'Enter the value of service / items.'
+  const invoices = Array.isArray(v.invoices) ? v.invoices : []
+  if (invoices.length === 0) return 'Add at least one invoice.'
+  let grandTotal = 0
+  for (let i = 0; i < invoices.length; i++) {
+    const r = invoices[i] || {}
+    const label = invoices.length > 1 ? ` on Invoice #${i + 1}` : ''
+    if (!r.invoiceDate) return `Enter the invoice date${label}.`
+    if (!r.invoiceNumber?.toString().trim()) return `Enter the invoice number${label}.`
+    if (!r.detailsOfItems?.toString().trim()) return `Enter the details of items${label}.`
+    const value = num(r.valueOfServiceItems)
+    if (value == null) return `Enter the value of service / items${label}.`
+    grandTotal += +(value * 1.18).toFixed(2)
+  }
   if (!v.preDisbursementCompliance?.trim()) return 'Describe pre-disbursement compliance.'
   // Sanction / disbursed values are autofilled from the IA record — we
   // only enforce the balance check when both are present.
   const sanctioned = num(v.sanctionedAmount)
   const already = num(v.disbursedTillDate)
   if (sanctioned != null && already != null) {
-    const value = num(v.valueOfServiceItems) || 0
-    const total = +(value * 1.18).toFixed(2)
     const balance = sanctioned - already
-    if (balance > 0 && total > balance) {
-      return `Total (₹${total.toLocaleString('en-IN')}) exceeds remaining sanction balance (₹${balance.toLocaleString('en-IN')}).`
+    if (balance > 0 && grandTotal > balance) {
+      return `Total (₹${grandTotal.toLocaleString('en-IN')}) exceeds remaining sanction balance (₹${balance.toLocaleString('en-IN')}).`
     }
   }
   return null
+}
+
+function EMPTY_CAPEX_INVOICE() {
+  return {
+    invoiceDate: '',
+    invoiceNumber: '',
+    detailsOfItems: '',
+    valueOfServiceItems: '',
+  }
 }
 
 function num(v) {

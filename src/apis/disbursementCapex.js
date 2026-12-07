@@ -133,6 +133,64 @@ function shapeInvoice(r = {}) {
   }
 }
 
+// 2026-12-07 — mirror the first invoice's date/number up to the top level
+// AND sum the money fields across every invoice, so list / detail screens
+// that still read `dto.invoiceDate` / `.invoiceNumber` / `.valueOfServiceItems`
+// / `.igstAmount` / `.totalAmount` keep working after the backend's
+// 2026-12-06 refactor dropped those flat fields from the DTO. The approach
+// mirrors `flattenInvoiceForList` in `disbursementCapacityBuilding.js`.
+// Reads the new `invoices: []` array from the response; falls back to the
+// original flat shape for records written before the refactor.
+export function flattenInvoiceForList(dto = {}) {
+  if (!dto || typeof dto !== 'object') return dto
+  const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
+  const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
+  // Prefer the backend's explicit `disbursementSought` header total, else
+  // sum of every invoice's totalAmount.
+  const liveTotal =
+    Number.isFinite(dto.disbursementSought) ? dto.disbursementSought
+    : Array.isArray(dto.invoices)
+        ? dto.invoices.reduce((s, r) => s + (Number(r?.totalAmount) || 0), 0)
+        : 0
+  // Disbursed-till-date defaults to 0 when the IA record doesn't carry one
+  // yet (backend dropped the column — "no prior disbursement" is the
+  // correct interpretation). Review surfaces render ₹ 0 instead of —.
+  const disbursedTillDate = (dto.disbursedTillDate != null && dto.disbursedTillDate !== '')
+    ? dto.disbursedTillDate
+    : 0
+  const base = { ...dto, disbursedTillDate, invoiceCount }
+  if (!first) return base
+  // Comma-join each invoice's details-of-items so list cards get one
+  // descriptive line even with multiple rows.
+  const joinedItems = dto.invoices
+    .map((r) => String(r?.detailsOfItems || r?.eventOrExposureVisitName || '').trim())
+    .filter(Boolean)
+    .join(', ') || null
+  // Sum across every invoice for the three money mirrors.
+  const sumAcross = (key) => dto.invoices.reduce(
+    (s, r) => s + (Number(r?.[key]) || 0),
+    0,
+  )
+  const summedValue = sumAcross('valueOfServiceItemsSupplied')
+  const summedIgst  = sumAcross('igstAt18Percent')
+  const summedTotal = liveTotal > 0 ? liveTotal : sumAcross('totalAmount')
+  return {
+    ...base,
+    // Date / number — stable identifiers from the first row.
+    invoiceDate: dto.invoiceDate ?? first.invoiceDate ?? null,
+    invoiceNumber: dto.invoiceNumber ?? first.invoiceNumber ?? null,
+    detailsOfItems: dto.detailsOfItems ?? joinedItems ?? null,
+    // Money totals — sum across every invoice so multi-invoice notes show
+    // the full disbursement figure in the review table, not just row 1.
+    valueOfServiceItems:
+      dto.valueOfServiceItems ?? (summedValue > 0 ? summedValue : first.valueOfServiceItemsSupplied) ?? null,
+    igstAmount:
+      dto.igstAmount ?? (summedIgst > 0 ? summedIgst : first.igstAt18Percent) ?? null,
+    totalAmount:
+      dto.totalAmount ?? (summedTotal > 0 ? summedTotal : first.totalAmount) ?? null,
+  }
+}
+
 // Backend DTO → form values. Used by the GT + SDE review screens to prefill
 // their drafts with what BSE (and any prior reviewer) submitted.
 //

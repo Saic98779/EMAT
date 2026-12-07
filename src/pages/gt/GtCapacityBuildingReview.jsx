@@ -53,7 +53,7 @@ export default function GtCapacityBuildingReview() {
   return (
     <Box>
       <PageHeader
-        title="Capacity Building — Event Review"
+        title="Disbursement for Capacity Building — Event Review"
         subtitle={initialLoading ? 'Loading…'
           : `${sorted.length} disbursement note${sorted.length === 1 ? '' : 's'} to comment on`}
         action={

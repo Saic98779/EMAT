@@ -47,8 +47,8 @@ export const NAV = {
     { icon: 'inbox', label: 'Salary Requests', path: '/gt/salary-requests', badge: 1, overline: 'Disbursement', title: 'BSE Salary Requests' },
     { icon: 'calendar', label: 'Attendance', path: '/gt/attendance', overline: 'Field ops', title: 'Attendance' },
     { icon: 'payments', label: 'Disbursals', path: '/gt/disbursals', badge: 2, overline: 'Field ops', title: 'Disbursals' },
-    { icon: 'doc', label: 'CAPEX Verification', path: '/gt/capex', overline: 'Field ops', title: 'CAPEX — Field Verification' },
-    { icon: 'doc', label: 'Capacity Building', path: '/gt/capacity-building', overline: 'Field ops', title: 'Capacity Building — Event Review' },
+    { icon: 'doc', label: 'Disb.CAPEX', path: '/gt/capex', overline: 'Field ops', title: 'Disbursement for CAPEX — Field Verification' },
+    { icon: 'doc', label: 'Disb.CB', path: '/gt/capacity-building', overline: 'Field ops', title: 'Disbursement for Capacity Building — Event Review' },
     { icon: 'doc', label: 'Action Plan', path: '/gt/action-plans', overline: 'Industry Association', title: 'Action Plan' },
     // Collapsible group — each Annexure XVI form shows up as a sub-item so
     // GT can jump straight to the form they need. Clicking the parent only
@@ -85,8 +85,8 @@ export const NAV = {
     { icon: 'route', label: 'My Field Visits', path: '/bse/visits', overline: 'Field ops', title: 'My field visits' },
     { icon: 'calendar', label: 'Attendance', path: '/bse/attendance', overline: 'Field ops', title: 'Attendance' },
     { icon: 'payments', label: 'Disbursals', path: '/bse/disbursals', overline: 'Field ops', title: 'Disbursals' },
-    { icon: 'doc', label: 'CAPEX Reimbursement', path: '/bse/capex/new', overline: 'Disbursement', title: 'Reimbursement of CAPEX to IA' },
-    { icon: 'doc', label: 'Capacity Building', path: '/bse/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Members' },
+    { icon: 'doc', label: 'Disb.CAPEX', path: '/bse/capex/new', overline: 'Disbursement', title: 'Disbursement Note Format for Reimbursement of CAPEX to IA' },
+    { icon: 'doc', label: 'Disb.CB', path: '/bse/capacity-building/new', overline: 'Disbursement', title: 'Disbursement Note Format for Capacity Building of IA members' },
   ],
   // CLUSTER_EXPERT rides the SDE routes (same read paths) but its job is only
   // to review applications and leave comments — no approval queue, no

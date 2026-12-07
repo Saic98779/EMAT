@@ -13,7 +13,7 @@ import {
   useCreateDisbursementCapacityBuilding, useDisbursementCapacityBuilding,
   useDisbursementCapacityBuildingByRegistration,
   useBseMyIndustryAssociations,
-  useCapacityBuildingEventNames, useDiaMonitoringList,
+  useCapacityBuildingEventNames, useDiaExposureVisitsByRegistration,
 } from '../../queries'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -110,17 +110,16 @@ export default function BseCapacityBuilding() {
   // `eventType` is local-only form state; the backend only takes a
   // single string per row in `InvoiceDto.eventOrExposureVisitName`.
   const eventNamesQ = useCapacityBuildingEventNames()
-  const exposureVisitQ = useDiaMonitoringList('exposure-visit')
+  // 2026-12-07 — exposure-visit picker now uses the IA-scoped endpoint
+  // `GET /dia-exposure-visit/registration/{registrationId}` so a BSE only
+  // sees exposure visits linked to their own IA. Response rows are already
+  // `{ id, name }` where `name` is the composed label from the backend —
+  // no more client-side theme/IA/date assembly needed.
+  const exposureVisitQ = useDiaExposureVisitsByRegistration(v.registrationId)
   const eventOptions = useMemo(() => (eventNamesQ.data || [])
     .map((n) => ({ value: n, label: n })), [eventNamesQ.data])
   const exposureVisitOptions = useMemo(() => (exposureVisitQ.data || [])
-    .map((r) => {
-      const raw = r._raw || r
-      const parts = [raw.theme, raw.industryAssociationName, raw.visitDate]
-        .filter(Boolean)
-      const label = parts.length ? parts.join(' — ') : `Exposure Visit #${raw.id}`
-      return { value: label, label }
-    })
+    .map((r) => ({ value: r.name || `Exposure Visit #${r.id}`, label: r.name || `Exposure Visit #${r.id}` }))
     .filter((o) => o.label),
   [exposureVisitQ.data])
 
@@ -825,14 +824,19 @@ function natureOfPaymentTemplate({ sanctioned, disbursed, currentAmount, iaName,
   // Disbursed-till-date defaults to 0 when the IA record doesn't carry
   // one yet — "no prior disbursement" is the correct interpretation, and
   // a bare "____" placeholder reads as a pending blank the BSE has to
-  // hand-fill, which isn't the intent.
+  // hand-fill, which isn't the intent. When the figure is 0 there's
+  // nothing for the "towards ____" trailing phrase to describe, so the
+  // whole clause collapses to "…has already been disbursed."
   const disbursedN = num(disbursed)
   const disbursedText = disbursedN != null
     ? disbursedN.toLocaleString('en-IN')
     : '0'
+  const disbursedClause = (disbursedN == null || disbursedN === 0)
+    ? `Out of this Rs.0/- has already been disbursed.`
+    : `Out of this Rs.${disbursedText}/- has already been disbursed towards ____________.`
   return `Payment towards Capacity building of IA members.
 
-${ia} has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. Out of this Rs.${disbursedText}/- has already been disbursed towards ____________. The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ${ev}. The event impact assessment report has been submitted and is placed below.`
+${ia} has been sanctioned Rs.${fmt(sanctioned)}/- towards the capacity building of its members. ${disbursedClause} The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ${ev}. The event impact assessment report has been submitted and is placed below.`
 }
 
 function validate(v) {

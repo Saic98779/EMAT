@@ -270,9 +270,19 @@ export function flattenInvoiceForList(dto = {}) {
     : Array.isArray(dto.invoices)
         ? dto.invoices.reduce((sum, r) => sum + (Number(r?.totalAmount) || 0), 0)
         : 0
+  // 2026-12-07 — reviewer screens were showing "—" when `disbursedTillDate`
+  // was absent, which read as "data missing". The correct interpretation
+  // (per backend's post-refactor contract — the column was dropped from
+  // the DTO) is "no prior disbursement". Default it to 0 on the way out so
+  // every review surface (GT / SDE / HO / PMU) renders "₹ 0" instead of a
+  // dash without each page having to opt in.
+  const disbursedTillDate = (dto.disbursedTillDate != null && dto.disbursedTillDate !== '')
+    ? dto.disbursedTillDate
+    : 0
   const base = {
     ...dto,
     industryAssociationName,
+    disbursedTillDate,
     // Rewrite the pre-fix literal "IA has been sanctioned …" / "organisation
     // of ____" / stale "present disbursement" figure stored on older records
     // so reviewers see live totals instead of placeholders / stale numbers.
@@ -283,6 +293,7 @@ export function flattenInvoiceForList(dto = {}) {
       industryAssociationName,
       eventOrExposureVisitName,
       liveTotal,
+      disbursedTillDate,
     ),
     invoiceCount,
   }
@@ -324,7 +335,7 @@ export function flattenInvoiceForList(dto = {}) {
 // Only the three exact literals above are rewritten — any custom paragraph
 // the BSE / SDE has since typed by hand passes through untouched because
 // the regex no longer matches.
-function patchNatureOfPayment(text, iaName, eventName, liveTotal) {
+function patchNatureOfPayment(text, iaName, eventName, liveTotal, disbursedTillDate) {
   if (typeof text !== 'string' || !text) return text
   let out = text
   const ia = typeof iaName === 'string' && iaName.trim() ? iaName.trim() : null
@@ -343,6 +354,17 @@ function patchNatureOfPayment(text, iaName, eventName, liveTotal) {
     /Rs\._{2,}\/- has already been disbursed/,
     'Rs.0/- has already been disbursed',
   )
+  // When the disbursed figure resolves to 0, there's nothing meaningful for
+  // the trailing "towards ____________" to describe — strip the dangling
+  // phrase + its blank underscores so reviewers don't read it as a pending
+  // fill. The sentence collapses to "…has already been disbursed."
+  const disbursedN = Number(disbursedTillDate)
+  if (Number.isFinite(disbursedN) && disbursedN === 0) {
+    out = out.replace(
+      /Rs\.0\/- has already been disbursed(?: towards _{2,}\.?)?/g,
+      'Rs.0/- has already been disbursed.',
+    )
+  }
   if (Number.isFinite(liveTotal) && liveTotal > 0) {
     // Rupee-amount token: "Rs.<digits/commas/.>/-" OR the placeholder
     // "Rs.____/-" that older templates leave for an unfilled total. Only
