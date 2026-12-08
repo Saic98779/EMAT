@@ -15,7 +15,11 @@ export default function BseSalary() {
   const [toast, setToast] = useState(false)
   const setValue = useCallback((name, v) => setValues((p) => ({ ...p, [name]: v })), [])
 
-  const submit = () => { addSalary(values); setToast(true); setTimeout(() => navigate('/gt/disbursals'), 1200) }
+  const submit = () => {
+    addSalary(values); setToast(true)
+    // Disbursals page hidden 2026-12-08 (static mock) — return to GT dashboard.
+    setTimeout(() => navigate('/gt'), 1200)
+  }
 
   return (
     <Box sx={{ maxWidth: 940, mx: 'auto', pb: 9 }}>

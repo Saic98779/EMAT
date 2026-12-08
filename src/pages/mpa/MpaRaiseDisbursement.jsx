@@ -12,7 +12,10 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import { PageHeader, Mono } from '../../components/shared'
 import { useAuth } from '../../auth'
-import { useMyVendor, useBseByUserSelected, useBseAttendanceForRecommendations } from '../../queries'
+import {
+  useMyVendor, useBseByVendorSelected, useBseAttendanceForRecommendations,
+  useVendorDisbursedTillDate, useAppraisalGrantProposals,
+} from '../../queries'
 import { createVendorDisbursement, netSalOf } from '../../apis/vendorDisbursements'
 import { workingDaysInMonth } from '../../apis/bseAttendance'
 
@@ -63,8 +66,21 @@ export default function MpaRaiseDisbursement() {
   // no dependency on the vendor lookup succeeding.
   const vendorQ = useMyVendor(user?.userId)
   const vendor = vendorQ.data
+  // 2026-12-08 — dedicated running-total endpoint
+  //   GET /bse-salary/vendor/{vendorId}/disbursed-till-date
+  // is the authoritative source for the agency's "Disbursed till date"
+  // figure now that the backend dropped the column from the vendor DTO.
+  // Returns a bare number (0 when nothing's been disbursed yet).
+  const disbursedTillDateQ = useVendorDisbursedTillDate(vendor?.id)
+  const disbursedTillDate = disbursedTillDateQ.data
 
-  const bsesQ = useBseByUserSelected(user?.userId)
+  // 2026-12-08 — switched from user-anchored `/bse-recommendations/user/{userId}/selected`
+  // to vendor-anchored `/bse-recommendations/vendor/{vendorId}/selected`.
+  // `vendorId` is now the canonical FK on CreateBseRecommendationRequest
+  // (backend 2026-12-06), so scoping the roster by vendor is both more
+  // accurate (the MPA may share a user id across vendors) and matches the
+  // same anchor as the disbursed-till-date endpoint above.
+  const bsesQ = useBseByVendorSelected(vendor?.id)
   // `useMemo` gives the fallback a stable reference — otherwise every parent
   // render would recreate `[]` and re-trigger the resource-sync effect below.
   const resources = useMemo(() => bsesQ.data || EMPTY_RESOURCES, [bsesQ.data])
@@ -154,6 +170,25 @@ export default function MpaRaiseDisbursement() {
     () => annexureRows.reduce((sum, r) => sum + netSalOf(r), 0),
     [annexureRows],
   )
+
+  // 2026-12-08 — the vendor-level "Sanctioned Amount" doesn't make sense
+  // for a salary note that spans multiple BSEs from potentially different
+  // IAs. Instead, pull `grantProposedSalary` per unique IA across the
+  // selected roster and surface it as a column in the Annexure I table.
+  // One fetch per unique registrationId, cached under the same key the
+  // single-IA hook uses so there's no double-fetching across the page.
+  const iaIdsForRoster = useMemo(
+    () => annexureRows.map((r) => r.iaId).filter(Boolean),
+    [annexureRows],
+  )
+  const grantBulk = useAppraisalGrantProposals(iaIdsForRoster)
+  const iaSanctionedById = useMemo(() => {
+    const m = new Map()
+    for (const [id, data] of grantBulk.byId) {
+      m.set(id, data?.grantProposedSalary ?? null)
+    }
+    return m
+  }, [grantBulk.byId])
 
   // Invoice section state.
   //
@@ -296,6 +331,7 @@ export default function MpaRaiseDisbursement() {
         <VendorDetails
           step={1}
           vendor={vendor}
+          disbursedTillDate={disbursedTillDate}
           reasonForNoGstin={reasonForNoGstin}
           onReasonForNoGstin={setReasonForNoGstin}
           tdsApplicable={tdsApplicable}
@@ -327,6 +363,7 @@ export default function MpaRaiseDisbursement() {
           attendanceLoading={attendance.isLoading && selectedIds.size > 0}
           month={month}
           year={year}
+          iaSanctionedById={iaSanctionedById}
           error={showAllErrors ? errors.rows : ''}
         />
 
@@ -400,6 +437,7 @@ export default function MpaRaiseDisbursement() {
 const VendorDetails = memo(function VendorDetails({
   step,
   vendor,
+  disbursedTillDate: disbursedTillDateProp,
   reasonForNoGstin, onReasonForNoGstin,
   tdsApplicable, onTdsApplicable,
   tdsNotApplicableReason, onTdsNotApplicableReason,
@@ -410,8 +448,14 @@ const VendorDetails = memo(function VendorDetails({
   const onChangeTdsReason = useCallback((e) => onTdsNotApplicableReason(e.target.value), [onTdsNotApplicableReason])
   const onChangeTdsApplicable = useCallback((e) => onTdsApplicable(e.target.value === 'yes'), [onTdsApplicable])
 
-  const sanctionedAmount = vendor?.sanctionedAmount
-  const disbursedTillDate = vendor?.disbursedTillDate
+  // Authoritative running total from
+  //   GET /bse-salary/vendor/{vendorId}/disbursed-till-date
+  // falls through to the vendor record only for legacy records written
+  // before the 2026-12-06 refactor. Defaults to 0 when the endpoint reports
+  // no prior disbursement so the UI doesn't show a blank.
+  const disbursedTillDate = disbursedTillDateProp != null
+    ? disbursedTillDateProp
+    : (vendor?.disbursedTillDate ?? 0)
 
   const hasError = !!errorGstinReason || !!errorTdsReason
 
@@ -437,18 +481,15 @@ const VendorDetails = memo(function VendorDetails({
           <Grid size={{ xs: 12, sm: 3 }}>
             <ReadOnlyInput label="GSTIN of SIDBI" value={SIDBI_GSTIN} mono />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <ReadOnlyInput
-              label="Sanctioned Amount (₹)"
-              value={sanctionedAmount != null ? formatMoney(sanctionedAmount) : ''}
-              placeholder="—" prefix="₹"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
+          {/* Sanctioned Amount removed 2026-12-08 — a salary note can span
+              multiple BSEs from different IAs, each with its own
+              `grantProposedSalary`. The per-IA figure now shows as a column
+              in the Annexure I table below. */}
+          <Grid size={{ xs: 12, sm: 12 }}>
             <ReadOnlyInput
               label="Disbursed till date (₹)"
-              value={disbursedTillDate != null ? formatMoney(disbursedTillDate) : ''}
-              placeholder="—" prefix="₹"
+              value={disbursedTillDate != null ? formatMoney(disbursedTillDate) : '0'}
+              prefix="₹"
             />
           </Grid>
         </Grid>
@@ -674,9 +715,11 @@ const ResourceRow = memo(function ResourceRow({ resource, checked, onToggle }) {
 const AnnexureTable = memo(function AnnexureTable({
   step, rows, onSet, total, showTds,
   attendanceDays = 0, attendanceLoading = false, month, year,
+  iaSanctionedById,
   error = '',
 }) {
-  const colSpan = showTds ? 10 : 9  // total row spans everything before Net Sal
+  // +1 for the new "IA Sanctioned" column between IA Name and Resource.
+  const colSpan = showTds ? 11 : 10  // total row spans everything before Net Sal
   return (
     <Card>
       <CardContent>
@@ -714,6 +757,7 @@ const AnnexureTable = memo(function AnnexureTable({
                 <TableRow>
                   <TableCell width={48}>#</TableCell>
                   <TableCell>IA Name</TableCell>
+                  <TableCell align="right">IA Sanctioned (₹)</TableCell>
                   <TableCell>Resource</TableCell>
                   <TableCell align="right">Working Days</TableCell>
                   <TableCell align="right">Gross Sal (₹)</TableCell>
@@ -727,7 +771,14 @@ const AnnexureTable = memo(function AnnexureTable({
               </TableHead>
               <TableBody>
                 {rows.map((r, i) => (
-                  <AnnexureRow key={r.bseId} row={r} index={i + 1} onSet={onSet} showTds={showTds} />
+                  <AnnexureRow
+                    key={r.bseId}
+                    row={r}
+                    index={i + 1}
+                    onSet={onSet}
+                    showTds={showTds}
+                    iaSanctioned={iaSanctionedById?.get(r.iaId) ?? null}
+                  />
                 ))}
                 <TableRow>
                   <TableCell colSpan={colSpan} align="right" sx={{ fontWeight: 700 }}>
@@ -746,7 +797,7 @@ const AnnexureTable = memo(function AnnexureTable({
   )
 })
 
-const AnnexureRow = memo(function AnnexureRow({ row, index, onSet, showTds }) {
+const AnnexureRow = memo(function AnnexureRow({ row, index, onSet, showTds, iaSanctioned }) {
   const bseId = row.bseId
   // `onCommit` handlers take the raw value from the cell (not an event) so
   // the cell can debounce / stage its local state and only push upstream
@@ -765,6 +816,9 @@ const AnnexureRow = memo(function AnnexureRow({ row, index, onSet, showTds }) {
     <TableRow>
       <TableCell><Mono>{index}</Mono></TableCell>
       <TableCell>{row.iaName || '—'}</TableCell>
+      <TableCell align="right">
+        <Mono>{iaSanctioned != null ? formatMoney(iaSanctioned) : '—'}</Mono>
+      </TableCell>
       <TableCell>{row.bseName || '—'}</TableCell>
       <TableCell align="right"><Mono>{row.workingDays ?? '—'}</Mono></TableCell>
       <TableCell align="right"><Mono>{formatMoney(row.grossSalary)}</Mono></TableCell>

@@ -30,6 +30,7 @@ import {
   listAppraisals,
   getAppraisal,
   getAppraisalByRegistration,
+  getAppraisalGrantProposal,
   createAppraisal,
   updateAppraisal,
   approveAppraisal,
@@ -45,6 +46,7 @@ import {
   listBseRecommendationsByMappedStatus,
   listBseRecommendationsByRegistration,
   listBseByUserSelected,
+  listBseByVendorSelected,
   listMyIndustryAssociations,
   createBseRecommendation,
   updateBseRecommendation,
@@ -66,6 +68,8 @@ import {
   listVendorDisbursements, getVendorDisbursement,
   updateVendorDisbursement, reviewerUpdateVendorDisbursement,
   deleteVendorDisbursement,
+  flattenInvoiceForList as flattenSalaryForList,
+  getVendorDisbursedTillDate,
 } from './apis/vendorDisbursements'
 import {
   listBseAttendance, getBseAttendance, createBseAttendance,
@@ -85,6 +89,7 @@ import {
   listDisbursementCapexByRegistration,
   createDisbursementCapex, updateDisbursementCapex, deleteDisbursementCapex,
   flattenInvoiceForList as flattenCapexForList,
+  getDisbursementCapexDisbursedTillDate,
 } from './apis/disbursementCapex'
 import {
   listDisbursementCapacityBuilding, getDisbursementCapacityBuilding,
@@ -92,6 +97,7 @@ import {
   createDisbursementCapacityBuilding, updateDisbursementCapacityBuilding,
   deleteDisbursementCapacityBuilding,
   flattenInvoiceForList,
+  getDisbursementCapacityBuildingDisbursedTillDate,
 } from './apis/disbursementCapacityBuilding'
 import {
   listCapacityBuildingOfficials, getCapacityBuildingOfficials,
@@ -505,6 +511,61 @@ export function useAppraisalByRegistration(regId) {
   })
 }
 
+// Dedicated grant-split endpoint — 2026-12-08.
+// `GET /industry-association-appraisals/registration/{registrationId}/grant-proposal`
+// returns `{ grantProposedSalary, grantProposedCapex, grantProposedCapacityBuilding }`.
+// Used as the authoritative "Sanctioned Amount" source on every disbursement
+// form (BSE CB, BSE CAPEX, MPA salary). The `.catch(() => null)` keeps the
+// form usable on IAs that have no appraisal yet (the controller 404s there)
+// — callers show the field as blank + fall through to the prior-note
+// fallback as a secondary source.
+export function useAppraisalGrantProposal(regId) {
+  return useQuery({
+    queryKey: ['appraisals', 'grant-proposal', regId],
+    enabled: !!regId,
+    queryFn: ({ signal }) => getAppraisalGrantProposal(regId, { signal }).catch(() => null),
+    staleTime: 5 * 60_000,
+  })
+}
+
+// Bulk variant — one fetch per unique registrationId in the input list,
+// cached under the same keys as the single-registration hook so a page
+// that uses both doesn't double-fetch. Returns a Map keyed by
+// registrationId so consumers can look the three grant splits up per row
+// (used by the MPA salary form to show each selected BSE's IA sanctioned
+// salary alongside the deductions table).
+export function useAppraisalGrantProposals(regIds) {
+  const uniqueIds = useMemo(() => {
+    const seen = new Set()
+    const out = []
+    for (const id of (regIds || [])) {
+      if (id == null || id === '' || seen.has(id)) continue
+      seen.add(id)
+      out.push(id)
+    }
+    return out
+  }, [JSON.stringify(regIds || [])])
+
+  const results = useQueries({
+    queries: uniqueIds.map((id) => ({
+      queryKey: ['appraisals', 'grant-proposal', id],
+      enabled: !!id,
+      queryFn: ({ signal }) => getAppraisalGrantProposal(id, { signal }).catch(() => null),
+      staleTime: 5 * 60_000,
+    })),
+  })
+
+  // Map<registrationId, { grantProposedSalary, grantProposedCapex, grantProposedCapacityBuilding } | null>
+  const byId = useMemo(() => {
+    const m = new Map()
+    uniqueIds.forEach((id, i) => m.set(id, results[i]?.data ?? null))
+    return m
+  }, [uniqueIds, results])
+
+  const isLoading = results.some((r) => r.isLoading)
+  return { byId, isLoading }
+}
+
 // GT submits the detailed appraisal for the first time. On success we
 // invalidate the parent IA (status flips to "Final Review (L2)") + lists.
 // registrationId is read from the *request* body — we can't rely on the
@@ -651,6 +712,19 @@ export function useBseByUserSelected(userId) {
     queryKey: keys.bse.byUserSelected(userId),
     enabled: userId != null,
     queryFn: ({ signal }) => listBseByUserSelected(userId, { signal }).then(unwrapList),
+  })
+}
+
+// Vendor-scoped selected BSEs — 2026-12-08 preferred source.
+// GET /bse-recommendations/vendor/{vendorId}/selected returns every BSE
+// whose `vendorId` points at this vendor AND whose `iaSelected` flag is
+// true. Mirrors `useBseByUserSelected` but keyed by the vendor's own PK
+// so the MPA form no longer depends on the (now-fragile) user-id anchor.
+export function useBseByVendorSelected(vendorId) {
+  return useQuery({
+    queryKey: ['bse-recommendations', 'vendor-selected', vendorId],
+    enabled: vendorId != null,
+    queryFn: ({ signal }) => listBseByVendorSelected(vendorId, { signal }).then(unwrapList),
   })
 }
 
@@ -912,7 +986,13 @@ export function useFilesByIa(iaId) {
 export function useVendorDisbursements() {
   return useQuery({
     queryKey: keys.vendorDisbursements.lists(),
-    queryFn: ({ signal }) => listVendorDisbursements({ signal }).then(unwrapList),
+    // Backend 2026-12-06 moved the flat invoice columns inside an
+    // `invoices[]` array. MPA + HO Maker review screens still read the flat
+    // fields on list rows — mirror the first invoice back up + sum the money
+    // across rows so the screens keep working untouched.
+    queryFn: ({ signal }) => listVendorDisbursements({ signal })
+      .then(unwrapList)
+      .then((rows) => rows.map(flattenSalaryForList)),
   })
 }
 
@@ -938,7 +1018,11 @@ export function useVendorDisbursement(id) {
   return useQuery({
     queryKey: keys.vendorDisbursements.detail(id),
     enabled: id != null,
-    queryFn: ({ signal }) => getVendorDisbursement(id, { signal }),
+    // Same flat-field mirror as the list hook so detail screens that still
+    // read `dto.invoiceDate` / `.invoiceValue` / `.gstAmount` / `.totalAmount`
+    // keep working after the backend's invoices[]-only refactor.
+    queryFn: ({ signal }) => getVendorDisbursement(id, { signal })
+      .then(flattenSalaryForList),
   })
 }
 
@@ -950,6 +1034,21 @@ export function useUpdateVendorDisbursement() {
       if (updated) qc.setQueryData(keys.vendorDisbursements.detail(id), updated)
       qc.invalidateQueries({ queryKey: keys.vendorDisbursements.all })
     },
+  })
+}
+
+// Running "disbursed till date" figure for one vendor — backend 2026-12-06
+// moved this out of the BSE salary DTO and into a dedicated endpoint.
+// Response payload is a bare number (0 when nothing has been disbursed yet).
+// Hook returns the number directly; the apiFetch envelope unwrap already
+// strips `{ status, message, data }`. Used by the MPA raise-disbursement
+// form so the agency sees their cumulative payout for this vendor.
+export function useVendorDisbursedTillDate(vendorId) {
+  return useQuery({
+    queryKey: ['bse-salary', 'vendor-disbursed-till-date', vendorId],
+    enabled: !!vendorId,
+    queryFn: ({ signal }) => getVendorDisbursedTillDate(vendorId, { signal }),
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -1010,6 +1109,21 @@ export function useDisbursementCapexByRegistration(registrationId) {
     enabled: !!registrationId,
     queryFn: ({ signal }) => listDisbursementCapexByRegistration(registrationId, { signal })
       .then((d) => Array.isArray(d) ? d.map(flattenCapexForList) : flattenCapexForList(d)),
+  })
+}
+
+// Running "disbursed till date" figure for one IA — backend 2026-12-06 moved
+// this out of the CAPEX DTO and into a dedicated endpoint. Response payload
+// is a bare number (0 when nothing has been disbursed yet). Hook returns the
+// number directly; the apiFetch envelope unwrap already strips `{ status,
+// message, data }`.
+export function useDisbursementCapexDisbursedTillDate(registrationId) {
+  return useQuery({
+    queryKey: ['disbursement-capex', 'disbursed-till-date', registrationId],
+    enabled: !!registrationId,
+    queryFn: ({ signal }) => getDisbursementCapexDisbursedTillDate(registrationId, { signal }),
+    // Running total doesn't change often; cache hard between navigations.
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -1078,6 +1192,20 @@ export function useDisbursementCapacityBuildingByRegistration(registrationId) {
     enabled: !!registrationId,
     queryFn: ({ signal }) => listDisbursementCapacityBuildingByRegistration(registrationId, { signal })
       .then((d) => Array.isArray(d) ? d.map(flattenInvoiceForList) : flattenInvoiceForList(d)),
+  })
+}
+
+// Running "disbursed till date" figure for one IA — backend 2026-12-06 moved
+// this out of the CB IA DTO and into a dedicated endpoint. Response payload
+// is a bare number (0 when nothing has been disbursed yet). Hook returns the
+// number directly; the apiFetch envelope unwrap already strips `{ status,
+// message, data }`.
+export function useDisbursementCapacityBuildingDisbursedTillDate(registrationId) {
+  return useQuery({
+    queryKey: ['disbursement-capacity-building', 'disbursed-till-date', registrationId],
+    enabled: !!registrationId,
+    queryFn: ({ signal }) => getDisbursementCapacityBuildingDisbursedTillDate(registrationId, { signal }),
+    staleTime: 5 * 60_000,
   })
 }
 

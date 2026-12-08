@@ -136,8 +136,8 @@ export const gtStats = {
   attention: [
     { title: 'Enter detailed appraisal — Pune Auto Components Cluster', meta: 'IA-2047 · basic approved by SDE', badge: 'Action', icon: 'proposal', to: '/gt/ias/IA-2047/appraisal' },
     { title: 'Revise & resubmit — Rajkot Engineering Cluster', meta: 'IA-2044 · changes requested', badge: 'Revise', icon: 'proposal', to: '/gt/ias/IA-2044/appraisal' },
-    { title: 'Approve disbursal — ₹6,200', meta: 'DSB-344 · Arjun Nair · Travel & Per-diem', badge: 'L1', icon: 'money', to: '/gt/disbursals' },
-    { title: 'Approve disbursal — ₹8,450', meta: 'DSB-341 · Ravi Kumar · Travel & Per-diem', badge: 'L1', icon: 'money', to: '/gt/disbursals' },
+    // Disbursals page hidden 2026-12-08 (static mock). Two entries below
+    // dropped from the GT dashboard activity feed to avoid dead links.
     { title: 'Approve attendance — Ravi Kumar', meta: 'ATT-216 · Tirupur Knitwear Cluster', badge: 'L1', icon: 'calendar', to: '/gt/attendance' },
     { title: 'Approve attendance — Meena Joshi', meta: 'ATT-218 · Bhosari MIDC, Pune', badge: 'L1', icon: 'calendar', to: '/gt/attendance' },
   ],

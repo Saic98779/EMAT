@@ -13,6 +13,8 @@ import {
   useCreateCapacityBuildingOfficials, useCapacityBuildingOfficials,
   useCapacityBuildingOfficialsByRegistration, useIAs,
   useMyVendor,
+  useAppraisalGrantProposal,
+  useDisbursementCapacityBuildingDisbursedTillDate,
 } from '../../queries'
 import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE } from '../../apis/disbursementCapacityBuildingOfficials'
 
@@ -82,6 +84,15 @@ export default function MpaCapacityBuildingOfficials() {
   const priorSummary = useMemo(() => summarisePriorNotes(priorNotes), [priorNotes])
   const regLoading = regQ.isLoading && !regQ.error
 
+  // 2026-12-08 — authoritative "Sanctioned Amount" + "Disbursed till Date"
+  // sources. Backend split the IA grant into three columns + exposes a
+  // running-total endpoint for Capacity Building disbursements. The
+  // officials variant draws on the same `grantProposedCapacityBuilding`
+  // budget as the IA-members variant, and the same running-total endpoint
+  // is scoped per registration so it covers both halves of the CB pool.
+  const grantProposalQ = useAppraisalGrantProposal(v.registrationId)
+  const disbursedTillDateQ = useDisbursementCapacityBuildingDisbursedTillDate(v.registrationId)
+
   const prefilledForRef = useRef(null)
 
   const onIaChange = useCallback((id) => {
@@ -108,13 +119,37 @@ export default function MpaCapacityBuildingOfficials() {
       ...prev,
       gstinOfAgency: priorSummary.gstinOfAgency ?? '',
       gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      sanctionedAmount: priorSummary.sanctionedAmount ?? '',
-      disbursedTillDate: priorSummary.disbursedTillDate ?? '',
+      // sanctionedAmount + disbursedTillDate intentionally not set here —
+      // 2026-12-08 they come from dedicated endpoints (grantProposal +
+      // disbursed-till-date), overlaid by the two effects below. Mixing
+      // the two sources caused a race: the overlay fired first with the
+      // real number, then this effect overwrote it with `priorSummary`'s
+      // (empty) value a tick later.
       tdsApplicable: priorSummary.tdsApplicable ?? '',
       tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
     }))
     prefilledForRef.current = v.registrationId
   }, [v.registrationId, regQ.isLoading, priorSummary])
+
+  // Authoritative sanctioned amount — overlays once the grant-proposal
+  // endpoint resolves. Returns null on IAs with no appraisal yet; the main
+  // prefill above stays in place for those.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (grantProposalQ.isLoading) return
+    const next = grantProposalQ.data?.grantProposedCapacityBuilding
+    if (next == null) return
+    setV((prev) => (prev.sanctionedAmount === next ? prev : { ...prev, sanctionedAmount: next }))
+  }, [v.registrationId, grantProposalQ.isLoading, grantProposalQ.data])
+
+  // Authoritative running-total disbursed-till-date.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (disbursedTillDateQ.isLoading) return
+    const next = disbursedTillDateQ.data
+    if (next == null) return
+    setV((prev) => (prev.disbursedTillDate === next ? prev : { ...prev, disbursedTillDate: next }))
+  }, [v.registrationId, disbursedTillDateQ.isLoading, disbursedTillDateQ.data])
 
   const value = num(v.valueOfServiceItemsSupplied)
   const igst = value != null ? +(value * 0.18).toFixed(2) : null
@@ -238,7 +273,7 @@ export default function MpaCapacityBuildingOfficials() {
 
         <SectionCard n={2} title="Grant & Disbursement Totals">
           {v.registrationId && (
-            <PriorNotesBanner loading={regLoading} error={regQ.error} summary={priorSummary} />
+            <PriorNotesBanner loading={regLoading} summary={priorSummary} />
           )}
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 4 }}>
@@ -252,7 +287,8 @@ export default function MpaCapacityBuildingOfficials() {
               <ReadMoneyField
                 label="Disbursed till Date"
                 value={v.disbursedTillDate}
-                helperText="Autofilled from the IA record"
+                zeroWhenEmpty
+                helperText="Autofilled from IA record — 0 means no prior disbursement"
               />
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
@@ -408,19 +444,17 @@ const SectionCard = memo(function SectionCard({ n, title, children }) {
   )
 })
 
-const PriorNotesBanner = memo(function PriorNotesBanner({ loading, error, summary }) {
+// 2026-12-08 — error + empty-state branches dropped on request. The
+// dedicated-endpoint 4xx/5xx warning leaked a backend detail that didn't
+// help the agency, and the "no officials note yet" copy is noise now that
+// sanctioned + disbursed come from their own authoritative endpoints
+// (grant-proposal + /disbursed-till-date) rather than the prior-note
+// summary. Only the loading + success states remain.
+const PriorNotesBanner = memo(function PriorNotesBanner({ loading, summary }) {
   if (loading) {
     return (
       <Alert severity="info" variant="outlined" sx={{ mb: 2 }} icon={<CircularProgress size={16} />}>
         Loading this IA's capacity building record…
-      </Alert>
-    )
-  }
-  if (error) {
-    return (
-      <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
-        Couldn't fetch this IA's record from the dedicated endpoint. Falling
-        back to the shared list — autofilled fields still work.
       </Alert>
     )
   }
@@ -432,12 +466,7 @@ const PriorNotesBanner = memo(function PriorNotesBanner({ loading, error, summar
       </Alert>
     )
   }
-  return (
-    <Alert severity="warning" variant="outlined" sx={{ mb: 2 }}>
-      No officials note yet for this IA — autofilled fields will show as blank
-      until the record carries them.
-    </Alert>
-  )
+  return null
 })
 
 const MoneyField = memo(function MoneyField({ label, value, onChange, readOnly, required, helperText }) {
@@ -473,13 +502,14 @@ const ReadField = memo(function ReadField({ label, value, helperText }) {
   )
 })
 
-const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText }) {
+const ReadMoneyField = memo(function ReadMoneyField({ label, value, helperText, zeroWhenEmpty }) {
   const n = num(value)
+  const shown = n != null ? n.toLocaleString('en-IN') : (zeroWhenEmpty ? '0' : '')
   return (
     <TextField
       fullWidth size="small"
       label={label}
-      value={n != null ? n.toLocaleString('en-IN') : ''}
+      value={shown}
       placeholder="—"
       InputProps={{
         readOnly: true,

@@ -13,6 +13,8 @@ import { PageHeader } from '../../components/shared'
 import {
   useCreateDisbursementCapex, useDisbursementCapex,
   useDisbursementCapexByRegistration, useBseMyIndustryAssociations,
+  useDisbursementCapexDisbursedTillDate,
+  useAppraisalGrantProposal,
 } from '../../queries'
 
 // BSE workspace — Reimbursement of CAPEX to IA.
@@ -150,6 +152,19 @@ export default function BseCapexReimbursement() {
   // current backend 500 when the IA has 2+ notes), we fall back to
   // filtering the full list so the form still works.
   const iaCapexQ = useDisbursementCapexByRegistration(v.registrationId)
+  // 2026-12-08 — dedicated running-total endpoint
+  //   GET /disbursement-capex/registration/{registrationId}/disbursed-till-date
+  // is the authoritative source for Row 5 "Disbursed till Date" now that
+  // the backend dropped the column from the CAPEX DTO. Returns a bare
+  // number (0 when no disbursement has happened yet). The hook's response
+  // overrides whatever the `priorSummary` fallback produces.
+  const disbursedTillDateQ = useDisbursementCapexDisbursedTillDate(v.registrationId)
+  // 2026-12-08 — dedicated grant-split endpoint (same one the CB form
+  // uses). We read `grantProposedCapex` out of it and overlay the
+  // sanctioned-amount field. Returns null on IAs with no appraisal yet;
+  // form falls back to the main prefill's appraisal snapshot + prior-note
+  // chain in that case.
+  const grantProposalQ = useAppraisalGrantProposal(v.registrationId)
   const priorNotes = useMemo(() => {
     if (!v.registrationId) return []
     // Prefer the dedicated endpoint's response — coerce single-object to
@@ -209,26 +224,44 @@ export default function BseCapexReimbursement() {
     if (iaCapexQ.isLoading) return
     if (prefilledForRef.current === v.registrationId) return
 
-    const mapped = myIas.find((m) => m.id === v.registrationId)
-    const capexSanction = mapped?.grantProposedCapex
-    const sanctioned = priorSummary.sanctionedAmount != null
-      ? priorSummary.sanctionedAmount
-      : capexSanction != null
-        ? capexSanction
-        : ''
+    // sanctionedAmount + disbursedTillDate intentionally not set here —
+    // 2026-12-08 they come from dedicated endpoints (grantProposal +
+    // /disbursed-till-date), overlaid by the two effects below. Setting
+    // them here raced with the overlays and clobbered the authoritative
+    // values back to '' when `iaCapexQ` resolved second.
 
     setV((prev) => ({
       ...prev,
       gstinIa: priorSummary.gstinIa ?? '',
       gstinNotApplicable: priorSummary.gstinNotApplicable ?? false,
       gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      sanctionedAmount: sanctioned,
-      disbursedTillDate: priorSummary.disbursedTillDate ?? '',
       tdsApplicable: priorSummary.tdsApplicable ?? '',
       tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
     }))
     prefilledForRef.current = v.registrationId
   }, [v.registrationId, iaCapexQ.isLoading, priorSummary, myIas])
+
+  // Authoritative disbursed-till-date — overlay the dedicated endpoint's
+  // number onto state whenever it resolves. Runs independently of the main
+  // prefill effect (which fires once per IA switch) so re-fetches /
+  // invalidations after a disbursement still refresh the figure.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (disbursedTillDateQ.isLoading) return
+    const next = disbursedTillDateQ.data
+    if (next == null) return
+    setV((prev) => (prev.disbursedTillDate === next ? prev : { ...prev, disbursedTillDate: next }))
+  }, [v.registrationId, disbursedTillDateQ.isLoading, disbursedTillDateQ.data])
+
+  // Authoritative sanctioned amount — overlay `grantProposedCapex` from the
+  // grant-proposal endpoint whenever it resolves non-null.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (grantProposalQ.isLoading) return
+    const next = grantProposalQ.data?.grantProposedCapex
+    if (next == null) return
+    setV((prev) => (prev.sanctionedAmount === next ? prev : { ...prev, sanctionedAmount: next }))
+  }, [v.registrationId, grantProposalQ.isLoading, grantProposalQ.data])
 
   // Per-row IGST + totals plus the grand total that drives Row 2's
   // Disbursement Sought and the Nature-of-Payment preview.
@@ -265,7 +298,8 @@ export default function BseCapexReimbursement() {
         disbursementSought: total,
       })
       setToast({ kind: 'success', msg: 'CAPEX reimbursement note submitted.' })
-      setTimeout(() => navigate('/bse/disbursals'), 1200)
+      // Disbursals page hidden 2026-12-08 (static mock) — return to dashboard.
+      setTimeout(() => navigate('/bse'), 1200)
     } catch (e) {
       setToast({ kind: 'error', msg: e?.message || 'Failed to submit CAPEX note.' })
     }

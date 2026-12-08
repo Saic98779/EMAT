@@ -58,6 +58,19 @@ export function listApprovedIndustryAssociations({ signal } = {}) {
   return apiFetch(`${PATH}/approved-industry-associations`, { signal })
 }
 
+// GET /bse-salary/vendor/{vendorId}/disbursed-till-date
+//   → bare number (e.g. `0` or `48500`) wrapped in the standard
+//     `{ status, message, data }` envelope. Backend 2026-12-06 moved the
+//     running total out of the DTO; this endpoint is the authoritative
+//     source going forward. MPA raise-disbursement form calls it so the
+//     agency sees their cumulative payout for this vendor.
+export function getVendorDisbursedTillDate(vendorId, { signal } = {}) {
+  return apiFetch(
+    `${PATH}/vendor/${encodeURIComponent(vendorId)}/disbursed-till-date`,
+    { signal },
+  )
+}
+
 // ── Payload adapter ────────────────────────────────────────────────────────
 // Frontend values → backend `BseSalaryRequest`.
 //
@@ -271,6 +284,55 @@ export function netSalOf(row = {}) {
   const ded = numOr(row.deductions, 0)
   const add = numOr(row.additionalAmount, 0)
   return Math.max(0, +(gross - pf - tds - ded + add).toFixed(2))
+}
+
+// ── Response mirror ────────────────────────────────────────────────────────
+// 2026-12-08 — backend 2026-12-06 refactor moved the flat invoice columns
+// (invoiceDate, invoiceNumber, invoiceValue, gstAmount, totalAmount) into
+// an `invoices[]` array on the response, so every reviewer / MPA list +
+// detail screen that still reads the flat fields was rendering "—".
+// `flattenInvoiceForList` mirrors the first row's date + number up as
+// stable identifiers, sums the money across every invoice, and leaves a
+// `invoiceCount` on the row so UIs can show "+N more". Mirrors the same
+// helpers in disbursementCapacityBuilding.js + disbursementCapex.js.
+//
+// Field mapping (backend InvoiceDto → FE flat names used by MyDisbursements
+// / reviewer snippets):
+//   invoices[].invoiceDate                 → invoiceDate
+//   invoices[].invoiceNumber               → invoiceNumber
+//   invoices[].valueOfServiceItemsSupplied → invoiceValue     (sum)
+//   invoices[].igstAt18Percent             → gstAmount        (sum)
+//   invoices[].totalAmount                 → totalAmount      (sum)
+export function flattenInvoiceForList(dto = {}) {
+  if (!dto || typeof dto !== 'object') return dto
+  const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
+  const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
+  const sumAcross = (key) => (dto.invoices || []).reduce(
+    (s, r) => s + (Number(r?.[key]) || 0),
+    0,
+  )
+  // Prefer the backend's explicit `disbursementSoughtIn` header total, else
+  // sum every invoice's totalAmount. Note: salary DTO uses `disbursementSoughtIn`
+  // (with "In") whereas CB IA / CAPEX use `disbursementSought`.
+  const liveTotal =
+    Number.isFinite(dto.disbursementSoughtIn) ? dto.disbursementSoughtIn
+    : Number.isFinite(dto.disbursementSought) ? dto.disbursementSought
+    : sumAcross('totalAmount')
+  const summedValue = sumAcross('valueOfServiceItemsSupplied')
+  const summedIgst  = sumAcross('igstAt18Percent')
+  const base = { ...dto, invoiceCount }
+  if (!first) return base
+  return {
+    ...base,
+    invoiceDate:  dto.invoiceDate  ?? first.invoiceDate  ?? null,
+    invoiceNumber: dto.invoiceNumber ?? first.invoiceNumber ?? null,
+    invoiceValue:
+      dto.invoiceValue ?? (summedValue > 0 ? summedValue : first.valueOfServiceItemsSupplied) ?? null,
+    gstAmount:
+      dto.gstAmount ?? (summedIgst > 0 ? summedIgst : first.igstAt18Percent) ?? null,
+    totalAmount:
+      dto.totalAmount ?? (liveTotal > 0 ? liveTotal : first.totalAmount) ?? null,
+  }
 }
 
 // ── Coercion helpers ──────────────────────────────────────────────────────

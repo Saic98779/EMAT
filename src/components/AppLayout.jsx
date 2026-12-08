@@ -46,9 +46,13 @@ export const NAV = {
     { icon: 'personAdd', label: 'BSE Onboarding', path: '/gt/team/candidate/new', overline: 'Team', title: 'Propose BSE Candidate' },
     { icon: 'inbox', label: 'Salary Requests', path: '/gt/salary-requests', badge: 1, overline: 'Disbursement', title: 'BSE Salary Requests' },
     { icon: 'calendar', label: 'Attendance', path: '/gt/attendance', overline: 'Field ops', title: 'Attendance' },
-    { icon: 'payments', label: 'Disbursals', path: '/gt/disbursals', badge: 2, overline: 'Field ops', title: 'Disbursals' },
-    { icon: 'doc', label: 'Disb.CAPEX', path: '/gt/capex', overline: 'Field ops', title: 'Disbursement for CAPEX — Field Verification' },
-    { icon: 'doc', label: 'Disb.CB', path: '/gt/capacity-building', overline: 'Field ops', title: 'Disbursement for Capacity Building — Event Review' },
+    // 2026-12-08 — "Disbursals" hidden from GT sidebar. The page is 100%
+    // static mock data (src/data.js) with no backend integration. Route
+    // still registered in App.jsx so bookmarks resolve, just not linked
+    // from the nav.
+    // { icon: 'payments', label: 'Disbursals', path: '/gt/disbursals', badge: 2, overline: 'Field ops', title: 'Disbursals' },
+    { icon: 'doc', label: 'Disb.CAPEX', path: '/gt/capex', overline: 'Field ops', title: 'Disbursement Note Format for Reimbursement of CAPEX to IA — Field Verification' },
+    { icon: 'doc', label: 'Disb.CB', path: '/gt/capacity-building', overline: 'Field ops', title: 'Disbursement Note Format for Capacity Building of IA members — Event Review' },
     { icon: 'doc', label: 'Action Plan', path: '/gt/action-plans', overline: 'Industry Association', title: 'Action Plan' },
     // Collapsible group — each Annexure XVI form shows up as a sub-item so
     // GT can jump straight to the form they need. Clicking the parent only
@@ -74,8 +78,13 @@ export const NAV = {
     { icon: 'home', label: 'Dashboard', path: '/sde', overline: 'Overview', title: 'Dashboard' },
     { icon: 'inbox', label: 'Approval Queue', path: '/sde/queue', overline: 'Approvals', title: 'Approval queue' },
     { icon: 'doc', label: 'Industry Associations', path: '/sde/ias', overline: 'Industry Associations', title: 'Industry Associations' },
-    { icon: 'personAdd', label: 'Vendors', path: '/sde/vendors', overline: 'Vendors', title: 'Vendor Management' },
-    { icon: 'payments', label: 'Disbursals', path: '/sde/disbursals', overline: 'Field ops', title: 'Disbursals' },
+    // Vendors removed from SIDBI SDE sidebar 2026-12-08 — vendor management
+    // now lives on the Administrator workspace (/admin/vendors). Route still
+    // registered in App.jsx for bookmarks + the existing SDE flows that
+    // deep-link into a specific vendor.
+    // { icon: 'personAdd', label: 'Vendors', path: '/sde/vendors', overline: 'Vendors', title: 'Vendor Management' },
+    // Hidden 2026-12-08 — static mock data, no live backend. See GT entry above.
+    // { icon: 'payments', label: 'Disbursals', path: '/sde/disbursals', overline: 'Field ops', title: 'Disbursals' },
     { icon: 'doc', label: 'CAPEX Approvals', path: '/sde/capex', overline: 'Approvals', title: 'CAPEX Approvals' },
     { icon: 'doc', label: 'Capacity Building', path: '/sde/capacity-building', overline: 'Approvals', title: 'Capacity Building Approvals' },
     { icon: 'doc', label: 'Action Plan', path: '/sde/action-plan', overline: 'Industry Association', title: 'Action Plan' },
@@ -84,7 +93,8 @@ export const NAV = {
     { icon: 'home', label: 'Dashboard', path: '/bse', overline: 'Overview', title: 'Dashboard' },
     { icon: 'route', label: 'My Field Visits', path: '/bse/visits', overline: 'Field ops', title: 'My field visits' },
     { icon: 'calendar', label: 'Attendance', path: '/bse/attendance', overline: 'Field ops', title: 'Attendance' },
-    { icon: 'payments', label: 'Disbursals', path: '/bse/disbursals', overline: 'Field ops', title: 'Disbursals' },
+    // Hidden 2026-12-08 — static mock data, no live backend. See GT entry above.
+    // { icon: 'payments', label: 'Disbursals', path: '/bse/disbursals', overline: 'Field ops', title: 'Disbursals' },
     { icon: 'doc', label: 'Disb.CAPEX', path: '/bse/capex/new', overline: 'Disbursement', title: 'Disbursement Note Format for Reimbursement of CAPEX to IA' },
     { icon: 'doc', label: 'Disb.CB', path: '/bse/capacity-building/new', overline: 'Disbursement', title: 'Disbursement Note Format for Capacity Building of IA members' },
   ],
@@ -143,7 +153,9 @@ export const NAV = {
   mpa: [
     { icon: 'payments', label: 'Raise Disbursement Note', path: '/mpa/disburse', overline: 'Disbursement', title: 'Salary Disbursement Request' },
     { icon: 'inbox', label: 'Disbursement Notes', path: '/mpa/disbursements', overline: 'Disbursement', title: 'My Disbursement Notes' },
-    { icon: 'doc', label: 'Capacity Building', path: '/mpa/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Officials' },
+    // Hidden from MPA sidebar 2026-12-08. Route still registered in
+    // App.jsx so existing deep-links keep working.
+    // { icon: 'doc', label: 'Capacity Building', path: '/mpa/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Officials' },
     { icon: 'groups', label: 'View My Resources', path: '/mpa/resources', overline: 'Resources', title: 'My Resources' },
     { icon: 'calendar', label: 'View Attendance', path: '/mpa/attendance', overline: 'Resources', title: 'Attendance of My Resources' },
     { icon: 'personAdd', label: 'Profile', path: '/mpa/profile', overline: 'Account', title: 'Vendor Profile' },

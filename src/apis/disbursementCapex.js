@@ -25,6 +25,19 @@ export function listDisbursementCapexByRegistration(registrationId, { signal } =
   )
 }
 
+// GET /disbursement-capex/registration/{registrationId}/disbursed-till-date
+//   → bare number (e.g. `0` or `48500`) wrapped in the standard
+//     `{ status, message, data }` envelope. Backend 2026-12-06 moved the
+//     running total out of the DTO; this endpoint is the authoritative
+//     source going forward. BSE CAPEX form calls it to autofill Row-5's
+//     "Disbursed till Date" field.
+export function getDisbursementCapexDisbursedTillDate(registrationId, { signal } = {}) {
+  return apiFetch(
+    `${PATH}/registration/${encodeURIComponent(registrationId)}/disbursed-till-date`,
+    { signal },
+  )
+}
+
 // POST /disbursement-capex — feeds `BseCapexReimbursement.jsx`.
 export function createDisbursementCapex(values, { signal } = {}) {
   return apiFetch(PATH, { method: 'POST', body: toPayload(values), signal })

@@ -22,14 +22,8 @@ export default function BseDashboard() {
       <GreetingBanner
         date="Monday, 22 June 2026"
         greeting={`Hi, ${roleInfo.user.name.split(' ')[0]}`}
-        subtitle="Log field visits, raise attendance for off-site days, and claim field expenses."
+        subtitle="Log field visits, raise attendance for off-site days, and track your IA disbursements."
         badge="🔥 16-day streak"
-        action={
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/bse/disbursals/new')}
-            sx={{ bgcolor: 'common.white', color: 'primary.dark', '&:hover': { bgcolor: 'grey.100' } }}>
-            Raise Disbursal
-          </Button>
-        }
       />
 
       <Grid container spacing={2.5}>
@@ -40,7 +34,7 @@ export default function BseDashboard() {
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="My recent requests" action={<Button size="small" endIcon={<EastIcon />} onClick={() => navigate('/bse/disbursals')}>All disbursals</Button>}>
+          <SectionCard title="My recent requests">
             <Stack divider={<Divider />}>
               {s.recent.map((r) => (
                 <Stack key={r.title} direction="row" alignItems="center" spacing={2} sx={{ py: 1.5, px: 1, mx: -1, borderRadius: 2, '&:hover': { bgcolor: 'action.hover' } }}>

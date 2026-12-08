@@ -45,6 +45,20 @@ export function listDisbursementCapacityBuildingByRegistration(registrationId, {
   )
 }
 
+// GET /disbursement-note-capacity-building-ia/registration/{registrationId}
+//      /disbursed-till-date
+//   → bare number (e.g. `0` or `48500`) wrapped in the standard
+//     `{ status, message, data }` envelope. Backend 2026-12-06 moved the
+//     running total out of the DTO; this endpoint is the authoritative
+//     source going forward. BSE CB form calls it to autofill Row-5's
+//     "Disbursed till Date" field.
+export function getDisbursementCapacityBuildingDisbursedTillDate(registrationId, { signal } = {}) {
+  return apiFetch(
+    `${PATH}/registration/${encodeURIComponent(registrationId)}/disbursed-till-date`,
+    { signal },
+  )
+}
+
 // POST /disbursement-note-capacity-building-ia — feeds `BseCapacityBuilding.jsx`.
 export function createDisbursementCapacityBuilding(values, { signal } = {}) {
   return apiFetch(PATH, { method: 'POST', body: toPayload(values), signal })
@@ -228,6 +242,21 @@ export function toFormValues(dto = {}) {
     disbursementSought: dto.disbursementSought ?? '',
     natureOfPayment: dto.natureOfPayment ?? '',
     invoices,
+    // Flat mirrors of the first invoice — 2026-12-08 fix. Reviewer screens
+    // (SDE amendment form, HO/PMU detail panels) still edit the legacy flat
+    // fields: `invoiceDate`, `invoiceNumber`, `valueOfServiceItemsSupplied`,
+    // `igstAt18Percent`, `totalAmount`, `eventOrExposureVisitName`. The
+    // backend 2026-12-06 refactor moved these into `invoices[]` on write,
+    // so every record now has the data only inside the array. Mirror the
+    // first row's values up so those screens keep working without a
+    // per-screen refactor. Caller's submit path still uses the `invoices`
+    // array as the source of truth.
+    invoiceDate: invoices[0]?.invoiceDate ?? '',
+    invoiceNumber: invoices[0]?.invoiceNumber ?? '',
+    valueOfServiceItemsSupplied: invoices[0]?.valueOfServiceItemsSupplied ?? '',
+    igstAt18Percent: invoices[0]?.igstAt18Percent ?? '',
+    totalAmount: invoices[0]?.totalAmount ?? '',
+    eventOrExposureVisitName: invoices[0]?.eventOrExposureVisitName ?? '',
     tdsApplicable: dto.tdsApplicable,
     tdsNotApplicableReason: dto.tdsNotApplicableReason ?? '',
     compliancePreDisbursementTerms: dto.compliancePreDisbursementTerms ?? '',

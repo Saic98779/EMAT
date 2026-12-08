@@ -12,8 +12,10 @@ import { PageHeader } from '../../components/shared'
 import {
   useCreateDisbursementCapacityBuilding, useDisbursementCapacityBuilding,
   useDisbursementCapacityBuildingByRegistration,
+  useDisbursementCapacityBuildingDisbursedTillDate,
   useBseMyIndustryAssociations,
   useCapacityBuildingEventNames, useDiaExposureVisitsByRegistration,
+  useAppraisalGrantProposal,
 } from '../../queries'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -154,6 +156,21 @@ export default function BseCapacityBuilding() {
   }, [loginIa])
 
   const iaQ = useDisbursementCapacityBuildingByRegistration(v.registrationId)
+  // 2026-12-08 — dedicated running-total endpoint
+  //   GET /disbursement-note-capacity-building-ia/registration/{registrationId}/disbursed-till-date
+  // is the authoritative source for Row 5 "Disbursed till Date" now that
+  // the backend dropped the column from the CB IA DTO. Returns a bare
+  // number (0 when nothing's been disbursed yet). The hook's response
+  // overrides whatever the `priorSummary` fallback produces.
+  const disbursedTillDateQ = useDisbursementCapacityBuildingDisbursedTillDate(v.registrationId)
+  // 2026-12-08 — dedicated grant-split endpoint
+  //   GET /industry-association-appraisals/registration/{registrationId}/grant-proposal
+  // is the authoritative sanctioned-amount source. Takes precedence over
+  // the appraisal snapshot from `useBseMyIndustryAssociations` + the prior
+  // note's `sanctionedAmount`. Returns null when the IA has no appraisal
+  // yet (controller 404s → hook catches) — form falls through to the older
+  // sources in that case.
+  const grantProposalQ = useAppraisalGrantProposal(v.registrationId)
   const priorNotes = useMemo(() => {
     if (!v.registrationId) return []
     if (iaQ.error) {
@@ -197,25 +214,47 @@ export default function BseCapacityBuilding() {
     if (iaQ.isLoading) return
     if (prefilledForRef.current === v.registrationId) return
 
-    const mapped = myIas.find((m) => m.id === v.registrationId)
-    const cbSanction = mapped?.grantProposedCapacityBuilding
-    const sanctioned = priorSummary.sanctionedAmount != null
-      ? priorSummary.sanctionedAmount
-      : cbSanction != null
-        ? cbSanction
-        : ''
+    // sanctionedAmount intentionally sourced only from the authoritative
+    // grant-proposal overlay below (2026-12-08). Setting it here from
+    // `priorSummary.sanctionedAmount` raced with the overlay effect and
+    // clobbered the real value back to '' when `regQ` resolved after the
+    // grant-proposal endpoint. Same for `disbursedTillDate` — the
+    // disbursed-till-date endpoint is the source of truth now.
 
     setV((prev) => ({
       ...prev,
       gstinOfIa: priorSummary.gstinOfIa ?? '',
       gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      sanctionedAmount: sanctioned,
-      disbursedTillDate: priorSummary.disbursedTillDate ?? '',
       tdsApplicable: priorSummary.tdsApplicable ?? '',
       tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
     }))
     prefilledForRef.current = v.registrationId
   }, [v.registrationId, iaQ.isLoading, priorSummary, myIas])
+
+  // Authoritative disbursed-till-date — overlay the dedicated endpoint's
+  // number onto state whenever it resolves. Runs independently of the main
+  // prefill effect (which fires once per IA switch) so re-fetches /
+  // invalidations after a disbursement still refresh the figure.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (disbursedTillDateQ.isLoading) return
+    const next = disbursedTillDateQ.data
+    if (next == null) return
+    setV((prev) => (prev.disbursedTillDate === next ? prev : { ...prev, disbursedTillDate: next }))
+  }, [v.registrationId, disbursedTillDateQ.isLoading, disbursedTillDateQ.data])
+
+  // Authoritative sanctioned amount — same pattern. Overlays whenever the
+  // grant-proposal endpoint resolves with a non-null CB split. If the IA
+  // has no appraisal yet the hook returns null and the main prefill
+  // effect's fallback (appraisal snapshot → prior-note summary) stays in
+  // place.
+  useEffect(() => {
+    if (!v.registrationId) return
+    if (grantProposalQ.isLoading) return
+    const next = grantProposalQ.data?.grantProposedCapacityBuilding
+    if (next == null) return
+    setV((prev) => (prev.sanctionedAmount === next ? prev : { ...prev, sanctionedAmount: next }))
+  }, [v.registrationId, grantProposalQ.isLoading, grantProposalQ.data])
 
   // Per-row IGST + totals plus a grand total driving Row 6 ("Disbursement
   // Sought") and the Row-7 nature-of-payment template.
@@ -281,7 +320,8 @@ export default function BseCapacityBuilding() {
         disbursementSought: total,
       })
       setToast({ kind: 'success', msg: 'Capacity building disbursement note submitted.' })
-      setTimeout(() => navigate('/bse/disbursals'), 1200)
+      // Disbursals page hidden 2026-12-08 (static mock) — return to dashboard.
+      setTimeout(() => navigate('/bse'), 1200)
     } catch (e) {
       setToast({ kind: 'error', msg: e?.message || 'Failed to submit the note.' })
     }

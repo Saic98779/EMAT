@@ -50,7 +50,7 @@ export default function GtCapexReview() {
   return (
     <Box>
       <PageHeader
-        title="CAPEX — Field Verification"
+        title="Disbursement Note Format for Reimbursement of CAPEX to IA — Field Verification"
         subtitle={initialLoading ? 'Loading…'
           : `${sorted.length} CAPEX request${sorted.length === 1 ? '' : 's'} to verify`}
         action={

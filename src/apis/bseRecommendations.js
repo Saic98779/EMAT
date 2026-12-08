@@ -96,6 +96,19 @@ export function listBseByUserSelected(userId, { signal } = {}) {
   )
 }
 
+// GET /bse-recommendations/vendor/{vendorId}/selected
+// Active BSE recommendations mapped to a specific vendor (via the
+// `vendorId` FK added on CreateBseRecommendationRequest 2026-12-06) where
+// the recommendation is marked `iaSelected = true`. Preferred over the
+// by-user variant above because the MPA's vendor record is the single
+// authoritative anchor for the roster in the salary-disbursement note.
+export function listBseByVendorSelected(vendorId, { signal } = {}) {
+  return apiFetch(
+    `${PATH}/vendor/${encodeURIComponent(vendorId)}/selected`,
+    { signal },
+  )
+}
+
 // GET /bse-recommendations/gt-recommendation/{status}
 export function listBseRecommendationsByGtStatus(status, { signal } = {}) {
   return apiFetch(

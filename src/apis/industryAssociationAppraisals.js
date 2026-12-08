@@ -25,6 +25,27 @@ export function getAppraisalByRegistration(registrationId, { signal } = {}) {
   )
 }
 
+// GET /industry-association-appraisals/registration/{registrationId}/grant-proposal
+//   → `{ grantProposedSalary, grantProposedCapex, grantProposedCapacityBuilding }`
+//     wrapped in the standard `{ status, message, data }` envelope.
+//
+// Backend 2026-12-08 — dedicated endpoint for the three grant splits used
+// as the "Sanctioned Amount" source on every disbursement form:
+//   • grantProposedCapacityBuilding → BSE CB form Row 2 sanctioned
+//   • grantProposedCapex            → BSE CAPEX form Row 2 sanctioned
+//   • grantProposedSalary           → MPA salary form sanctioned
+//
+// Returns `{ grantProposed*: null }` when no appraisal has entered the
+// split yet; the controller 404s when the registration has no appraisal at
+// all. Callers must handle both ("no appraisal" / "no split yet") as "no
+// sanctioned figure available".
+export function getAppraisalGrantProposal(registrationId, { signal } = {}) {
+  return apiFetch(
+    `${PATH}/registration/${encodeURIComponent(registrationId)}/grant-proposal`,
+    { signal },
+  )
+}
+
 // POST /industry-association-appraisals — GT submits the detailed appraisal.
 // Body is the full appraisal payload; caller is responsible for shape.
 export function createAppraisal(body, { signal } = {}) {
