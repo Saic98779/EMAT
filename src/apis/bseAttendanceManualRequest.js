@@ -69,28 +69,26 @@ export function deleteBseAttendanceManualRequest(id, { signal } = {}) {
 // PATCH /bse-attendance-manual-request/{id}/approve?approvedBy=<UUID>
 // PATCH /bse-attendance-manual-request/{id}/approve?approvedBy=<userId>
 // Backend contract (swagger 2026-12-18): both `id` (path) and `approvedBy`
-// (query) are typed `integer int64`. `approvedBy` is a plain Long on the
-// wire — no @PiiEncrypted decoder on it — so we send the raw numeric
-// userId and set `skipPathCrypto: true` on `apiFetch` to prevent the
-// default all-digit query encryption from wrapping it in ciphertext the
-// backend can't parse. `id` in the input is already the encrypted form
-// returned by the list endpoint, so it passes through the path untouched.
+// (query) are typed `integer int64`. Swagger lies about `approvedBy` — the
+// controller runs the standard PII-decrypt on it, so plain "16" returns
+// 400 "Failed to decrypt PII value: malformed payload". We send the raw
+// numeric userId and rely on apiFetch's default `encryptPath` to wrap it
+// in ciphertext (same convention every other Long FK in the codebase uses).
 //
-// Pre-2026-12-18 the backend wanted this as a UUID string; we used
-// `userIdToUuid()` to produce "00000000-0000-0000-0000-000000000016".
-// After the Long migration that format returns 400 "For input string".
+// Live-probed 2026-12-18 — raw Long yields the PII-decrypt error; sending
+// `approvedBy=<AES-encrypted Long>` succeeds and finalises the approval.
+//
+// Pre-2026-12-18 backend contract wanted this as a UUID string — the old
+// `userIdToUuid()` helper is deprecated to a pass-through (returns the
+// raw Long) because the UUID form now returns 400 "For input string".
 export function approveBseAttendanceManualRequest(id, { approvedBy, signal } = {}) {
   const q = new URLSearchParams({ approvedBy: String(approvedBy ?? '') }).toString()
-  return apiFetch(`${PATH}/${encodeURIComponent(id)}/approve?${q}`, {
-    method: 'PATCH', signal, skipPathCrypto: true,
-  })
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/approve?${q}`, { method: 'PATCH', signal })
 }
 
 export function rejectBseAttendanceManualRequest(id, { approvedBy, signal } = {}) {
   const q = new URLSearchParams({ approvedBy: String(approvedBy ?? '') }).toString()
-  return apiFetch(`${PATH}/${encodeURIComponent(id)}/reject?${q}`, {
-    method: 'PATCH', signal, skipPathCrypto: true,
-  })
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/reject?${q}`, { method: 'PATCH', signal })
 }
 
 // 2026-12-18 — deprecated. Kept exported for any caller still importing
