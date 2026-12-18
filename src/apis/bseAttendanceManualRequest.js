@@ -67,31 +67,38 @@ export function deleteBseAttendanceManualRequest(id, { signal } = {}) {
 }
 
 // PATCH /bse-attendance-manual-request/{id}/approve?approvedBy=<UUID>
-// PATCH /bse-attendance-manual-request/{id}/reject?approvedBy=<UUID>
-// Backend requires `approvedBy` as a query parameter typed as UUID
-// (returns 400 without it) — it does NOT derive the approver from the
-// JWT. Users don't have UUIDs on this backend (just integer userIds),
-// so we encode the userId into a UUID-shaped string via
-// `userIdToUuid()` before sending. Once backend either derives approver
-// from JWT or exposes user UUIDs, we can swap this over.
+// PATCH /bse-attendance-manual-request/{id}/approve?approvedBy=<userId>
+// Backend contract (swagger 2026-12-18): both `id` (path) and `approvedBy`
+// (query) are typed `integer int64`. `approvedBy` is a plain Long on the
+// wire — no @PiiEncrypted decoder on it — so we send the raw numeric
+// userId and set `skipPathCrypto: true` on `apiFetch` to prevent the
+// default all-digit query encryption from wrapping it in ciphertext the
+// backend can't parse. `id` in the input is already the encrypted form
+// returned by the list endpoint, so it passes through the path untouched.
+//
+// Pre-2026-12-18 the backend wanted this as a UUID string; we used
+// `userIdToUuid()` to produce "00000000-0000-0000-0000-000000000016".
+// After the Long migration that format returns 400 "For input string".
 export function approveBseAttendanceManualRequest(id, { approvedBy, signal } = {}) {
-  const q = new URLSearchParams({ approvedBy: approvedBy || '' }).toString()
-  return apiFetch(`${PATH}/${encodeURIComponent(id)}/approve?${q}`, { method: 'PATCH', signal })
+  const q = new URLSearchParams({ approvedBy: String(approvedBy ?? '') }).toString()
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/approve?${q}`, {
+    method: 'PATCH', signal, skipPathCrypto: true,
+  })
 }
 
 export function rejectBseAttendanceManualRequest(id, { approvedBy, signal } = {}) {
-  const q = new URLSearchParams({ approvedBy: approvedBy || '' }).toString()
-  return apiFetch(`${PATH}/${encodeURIComponent(id)}/reject?${q}`, { method: 'PATCH', signal })
+  const q = new URLSearchParams({ approvedBy: String(approvedBy ?? '') }).toString()
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/reject?${q}`, {
+    method: 'PATCH', signal, skipPathCrypto: true,
+  })
 }
 
-// Encode an integer userId into a UUID-shaped string so it satisfies the
-// backend's UUID type check while still carrying the approver's identity
-// in the last group of the UUID. E.g. userId=22 → 00000000-0000-0000-
-// 0000-000000000022.
+// 2026-12-18 — deprecated. Kept exported for any caller still importing
+// it, but the function is now a no-op pass-through. Backend expects a
+// plain Long for `approvedBy`; the UUID wrapping is what broke it.
+// Callers should just pass `user.userId` directly.
 export function userIdToUuid(userId) {
-  const n = Math.max(0, Number(userId) || 0)
-  const hex = n.toString(16).padStart(12, '0').slice(-12)
-  return `00000000-0000-0000-0000-${hex}`
+  return Math.max(0, Number(userId) || 0)
 }
 
 // ── Payload adapter ────────────────────────────────────────────────────────

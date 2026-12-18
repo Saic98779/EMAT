@@ -34,7 +34,7 @@ function getStoredToken() {
 // fallback — the two are disambiguated by looking for the three envelope
 // keys together. Error responses still surface `message` through the
 // thrown Error the same way, whether wrapped or not.
-export async function apiFetch(path, { method = 'GET', body, token, headers = {}, signal } = {}) {
+export async function apiFetch(path, { method = 'GET', body, token, headers = {}, signal, skipPathCrypto = false } = {}) {
   const bearer = token === undefined ? getStoredToken() : token
   const skipCrypto = shouldSkipCrypto(path)
 
@@ -54,7 +54,11 @@ export async function apiFetch(path, { method = 'GET', body, token, headers = {}
   //     now returned as `ENC:...` and needs to be decrypted for the
   //     UI to display the numeric id.
   const isFiles = !skipCrypto && isFilesPath(path)
-  const skipPath = skipCrypto || isFiles
+  // `skipPathCrypto` (per-call opt-out) lets a specific call keep body +
+  // response crypto on while sending the path + query untouched. Needed
+  // for endpoints whose Long query params are plain on the backend side
+  // (e.g. `PATCH /bse-attendance-manual-request/{id}/approve?approvedBy=16`).
+  const skipPath = skipCrypto || isFiles || skipPathCrypto
   const skipRequestBody = skipCrypto || isFiles
   const skipResponseDecrypt = skipCrypto // /files responses still decrypt
   const finalPath = skipPath ? path : await encryptPath(path)

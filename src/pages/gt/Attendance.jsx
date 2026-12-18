@@ -19,7 +19,6 @@ import {
   useRejectBseAttendanceManualRequest,
   useBseList,
 } from '../../queries'
-import { userIdToUuid } from '../../apis/bseAttendanceManualRequest'
 import { useAuth } from '../../auth'
 
 // GT Field Team — manual attendance approvals.
@@ -47,11 +46,10 @@ const TABS = [
 
 export default function Attendance() {
   const { user } = useAuth()
-  // Backend `/approve` + `/reject` require an `approvedBy` UUID query
-  // param but users don't have UUIDs on this backend (userId is an int).
-  // Encode the current approver's userId into a UUID-shaped placeholder
-  // so the backend at least records who acted.
-  const approvedBy = userIdToUuid(user?.userId)
+  // Backend `/approve` + `/reject` take `approvedBy` as a plain Long
+  // query param (swagger 2026-12-18). The old UUID-wrapped format now
+  // returns 400 "For input string: '00000000-…'". Pass the raw userId.
+  const approvedBy = Number(user?.userId) || 0
   const [tab, setTab] = useState('pending')
   const [toast, setToast] = useState({ severity: '', msg: '' })
   const [confirm, setConfirm] = useState(null) // { row, action }
