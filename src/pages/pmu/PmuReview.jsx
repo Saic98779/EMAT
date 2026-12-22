@@ -143,7 +143,7 @@ export default function PmuReview() {
 
 const CandidateProfile = memo(function CandidateProfile({ view }) {
   return (
-    <SectionCard title="Candidate profile" subtitle="Captured by GT Field Manager.">
+    <SectionCard title="Candidate profile" subtitle="Captured by the Field Manager.">
       <Grid container spacing={2}>
         <ReadField label="Mobile" value={view.mobile} />
         <ReadField label="Email" value={view.email} />
@@ -162,8 +162,8 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
 
 const GtRecommendationCard = memo(function GtRecommendationCard({ dto }) {
   return (
-    <SectionCard title="GT recommendation" subtitle="Recorded by the GT Field Manager.">
-      <StageRow label="GT Field" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
+    <SectionCard title="Field Manager recommendation" subtitle="Recorded by the Field Manager.">
+      <StageRow label="Field Manager" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
     </SectionCard>
   )
 })
@@ -171,9 +171,12 @@ const GtRecommendationCard = memo(function GtRecommendationCard({ dto }) {
 // ── Editable block ──────────────────────────────────────────────────────────
 
 const PmuBlock = memo(function PmuBlock({ initial, onSave }) {
+  // UAT 2026-12-17 — Date auto-fills with today for TAT reporting and is
+  // no longer editable. Also ensures PMU date ≥ GT date (since PMU can
+  // only be acting after GT has already submitted).
   const [d, setD] = useState({
     recommendation: initial.pmuRecommendation || '',
-    date: (initial.pmuRecommendationDate || '').slice(0, 10),
+    date: (initial.pmuRecommendationDate || '').slice(0, 10) || todayIso(),
     remarks: initial.pmuRemarks || '',
   })
   const [saving, setSaving] = useState(false)
@@ -185,7 +188,7 @@ const PmuBlock = memo(function PmuBlock({ initial, onSave }) {
   }, [onSave, d])
 
   return (
-    <SectionCard title="PMU recommendation" subtitle="Your review at the GT PMU stage.">
+    <SectionCard title="PMU recommendation" subtitle="Your review at the PMU stage.">
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 4 }}>
           <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} />
@@ -226,18 +229,19 @@ const RecommendationSelect = memo(function RecommendationSelect({ value, onChang
   )
 })
 
-// UAT 2026-09-30 — a reviewer's own decision date can never be in the
-// future (they can't say "I recommended this next month"). Cap the
-// native picker at today via `max`. `todayIso` is defined at the top
-// of this file (line 22).
-const DateField = memo(function DateField({ value, onChange }) {
+// UAT 2026-12-17 — reviewer date is always "today" (anchored for TAT
+// reporting + ordering guarantee). Rendered read-only so the reviewer
+// sees what will be submitted but can't backdate or forward-date.
+// `onChange` is kept in the signature to avoid callers breaking.
+const DateField = memo(function DateField({ value /*, onChange */ }) {
   return (
     <TextField
       fullWidth size="small" type="date" label="Date"
       InputLabelProps={{ shrink: true }}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      InputProps={{ readOnly: true }}
       inputProps={{ max: todayIso() }}
+      helperText="Auto-filled with today's date"
     />
   )
 })

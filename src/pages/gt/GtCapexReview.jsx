@@ -11,7 +11,10 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
 import SaveIcon from '@mui/icons-material/Save'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { PageHeader, Mono } from '../../components/shared'
-import { useDisbursementCapex, useUpdateDisbursementCapex } from '../../queries'
+import {
+  useDisbursementCapex, useUpdateDisbursementCapex,
+  useAppraisalGrantProposal, useDisbursementCapexDisbursedTillDate,
+} from '../../queries'
 import { toFormValues, stageOf } from '../../apis/disbursementCapex'
 
 // GT Field Manager — CAPEX verification queue.
@@ -175,6 +178,18 @@ function ReviewPanel({ dto, onDone }) {
   const [comments, setComments] = useState(initial.gtCapexVerificationComments || '')
   const update = useUpdateDisbursementCapex()
 
+  // UAT 2026-12-17 #20 — sanctioned amount + running total weren't
+  // visible to GT. Authoritative sources are the appraisal's
+  // `grantProposedCapex` and the dedicated disbursed-till-date endpoint,
+  // same as the BSE CAPEX form uses them.
+  const grantProposalQ = useAppraisalGrantProposal(dto.registrationId)
+  const disbursedTillDateQ = useDisbursementCapexDisbursedTillDate(dto.registrationId)
+  const sanctionedAmount = grantProposalQ.data?.grantProposedCapex ?? dto.sanctionedAmount
+  const disbursedTillDate = disbursedTillDateQ.data ?? dto.disbursedTillDate ?? 0
+  // Overlay onto the dto so the Snippets below render the authoritative
+  // values without each one needing a separate ternary.
+  dto = { ...dto, sanctionedAmount, disbursedTillDate }
+
   const dirty = (comments || '') !== (initial.gtCapexVerificationComments || '')
   const canSave = dirty && !!comments.trim()
 
@@ -184,7 +199,9 @@ function ReviewPanel({ dto, onDone }) {
         id: dto.id,
         values: { ...initial, gtCapexVerificationComments: comments },
       })
-      onDone?.({ kind: 'success', msg: 'CAPEX verification comment saved.' })
+      // UAT 2026-12-17 #22 — tell the reviewer which desk the entry moves to
+      // next, not just "saved".
+      onDone?.({ kind: 'success', msg: 'Verification saved — entry moved to SIDBI SDE for recommendation.' })
     } catch (e) {
       onDone?.({ kind: 'error', msg: e?.message || 'Failed to save comment.' })
     }
@@ -193,17 +210,51 @@ function ReviewPanel({ dto, onDone }) {
   return (
     <Box sx={{ p: 2.5 }}>
       <Stack spacing={2}>
-        <SubCard title="Invoice & Item Details">
+        {/* UAT 2026-12-17 #18 — previously this section showed only the
+            first invoice with summed totals, making multi-invoice CAPEX
+            notes look like single invoices with inflated values. Now each
+            invoice renders as its own card with its own date / number /
+            amounts; the grand total + sanction / disbursed figures stay
+            on the summary card below. */}
+        {Array.isArray(dto.invoices) && dto.invoices.length > 0 ? (
+          <Stack spacing={1.5}>
+            {dto.invoices.map((inv, idx) => (
+              <SubCard key={idx} title={`Invoice #${idx + 1}${dto.invoices.length > 1 ? ` of ${dto.invoices.length}` : ''}`}>
+                <Grid container spacing={2.5}>
+                  <Snippet label="Invoice Date" value={formatDate(inv.invoiceDate)} />
+                  <Snippet label="Invoice Number" value={inv.invoiceNumber} mono />
+                  <Snippet label="Value of Service" value={formatMoney(inv.valueOfServiceItemsSupplied)} prefix="₹" />
+                  <Snippet label="IGST @18%" value={formatMoney(inv.igstAt18Percent)} prefix="₹" />
+                  <Snippet label="Total" value={formatMoney(inv.totalAmount)} prefix="₹" strong />
+                  <Snippet label="Details of Items" value={inv.detailsOfItems || inv.eventOrExposureVisitName} span={{ xs: 12 }} />
+                </Grid>
+              </SubCard>
+            ))}
+          </Stack>
+        ) : (
+          // Legacy single-invoice records written before the 2026-12-06
+          // backend refactor had the flat invoice columns on the DTO. Keep
+          // the old flat display so those rows don't go blank.
+          <SubCard title="Invoice & Item Details">
+            <Grid container spacing={2.5}>
+              <Snippet label="Invoice Date" value={formatDate(dto.invoiceDate)} />
+              <Snippet label="Invoice Number" value={dto.invoiceNumber} mono />
+              <Snippet label="Value of Service" value={formatMoney(dto.valueOfServiceItems)} prefix="₹" />
+              <Snippet label="IGST @18%" value={formatMoney(dto.igstAmount)} prefix="₹" />
+              <Snippet label="Total" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
+              <Snippet label="Details of Items" value={dto.detailsOfItems} span={{ xs: 12 }} />
+            </Grid>
+          </SubCard>
+        )}
+
+        {/* Grand total + grant / disbursed context — one card regardless of
+            how many invoices. This is where #20 lands (sanctioned column). */}
+        <SubCard title="CAPEX Summary">
           <Grid container spacing={2.5}>
-            <Snippet label="Invoice Date" value={formatDate(dto.invoiceDate)} />
-            <Snippet label="Invoice Number" value={dto.invoiceNumber} mono />
-            <Snippet label="Value of Service" value={formatMoney(dto.valueOfServiceItems)} prefix="₹" />
-            <Snippet label="IGST @18%" value={formatMoney(dto.igstAmount)} prefix="₹" />
-            <Snippet label="Total" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
-            <Snippet label="Sanctioned" value={formatMoney(dto.sanctionedAmount)} prefix="₹" />
+            <Snippet label="Grand Total (Σ Invoice Totals)" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
+            <Snippet label="Sanctioned (CAPEX split)" value={formatMoney(dto.sanctionedAmount)} prefix="₹" />
             <Snippet label="Disbursed till Date" value={formatMoney(dto.disbursedTillDate)} prefix="₹" />
-            <Snippet label="Compliance" value={dto.preDisbursementCompliance} span={{ xs: 12, md: 12, lg: 8 }} />
-            <Snippet label="Details of Items" value={dto.detailsOfItems} span={{ xs: 12 }} />
+            <Snippet label="Compliance" value={dto.preDisbursementCompliance} span={{ xs: 12 }} />
           </Grid>
         </SubCard>
 

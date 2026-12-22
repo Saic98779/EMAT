@@ -241,13 +241,33 @@ const INLINE_TYPES = {
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   webp: 'image/webp',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
   txt: 'text/plain',
+  csv: 'text/csv',
+  json: 'application/json',
+  xml: 'application/xml',
+  html: 'text/html',
+  htm: 'text/html',
 }
 
 function inlineTypeFor(filename, blobType) {
   const ext = String(filename || '').split('.').pop().toLowerCase()
   if (INLINE_TYPES[ext]) return INLINE_TYPES[ext]
   return Object.values(INLINE_TYPES).includes(blobType) ? blobType : null
+}
+
+// UAT 2026-12-17 #5 — surfaced from `showBlob` when the file isn't
+// previewable in-browser. Callers catch this, close the pending tab,
+// and show a toast like "Word documents can't be previewed — download
+// instead". Previously showBlob would silently call saveBlob, which
+// made View + Download look identical for every Office file.
+export class UnsupportedPreviewError extends Error {
+  constructor(filename) {
+    super(`"${filename}" cannot be previewed in the browser — use Download.`)
+    this.name = 'UnsupportedPreviewError'
+    this.filename = filename
+  }
 }
 
 function openPendingWindow() {
@@ -262,9 +282,17 @@ function openPendingWindow() {
 
 function showBlob(blob, filename, win) {
   const type = inlineTypeFor(filename, blob.type)
-  // Not previewable, or the popup was blocked — download instead.
-  if (!type || !win) {
+  // UAT 2026-12-17 #5 — View previously fell through to saveBlob (same as
+  // Download) for every non-previewable type, making the two buttons look
+  // identical. Instead throw so the caller can surface a specific "use
+  // Download" message. Popup blocked (win null) still falls through to
+  // save as the lesser-of-two-evils — the user clicked View intending to
+  // see the file.
+  if (!type) {
     win?.close()
+    throw new UnsupportedPreviewError(filename)
+  }
+  if (!win) {
     saveBlob(blob, filename)
     return
   }

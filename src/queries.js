@@ -92,6 +92,12 @@ import {
   getDisbursementCapexDisbursedTillDate,
 } from './apis/disbursementCapex'
 import {
+  patchCapexStage,
+  patchCapacityBuildingIaStage,
+  patchBseSalaryStage,
+  listStages,
+} from './apis/stageTransitions'
+import {
   listDisbursementCapacityBuilding, getDisbursementCapacityBuilding,
   listDisbursementCapacityBuildingByRegistration,
   createDisbursementCapacityBuilding, updateDisbursementCapacityBuilding,
@@ -1151,6 +1157,62 @@ export function useDeleteDisbursementCapex() {
   return useMutation({
     mutationFn: (id) => deleteDisbursementCapex(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.capex.all }),
+  })
+}
+
+// Stage registry — one fetch, cached forever (stages are a slowly-changing
+// dimension; the FE invalidates only on manual refetch). Returns the raw
+// array of { id, stage, subStage } so `findStageId(stages, key)` can map
+// a semantic SUBSTAGE_KEY entry → backend numeric id.
+export function useStages() {
+  return useQuery({
+    queryKey: ['stages', 'all'],
+    queryFn: ({ signal }) => listStages({ signal }),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  })
+}
+
+// ── Stage transitions (backend 2026-12-21) ────────────────────────────────
+// Shared PATCH /{endpoint}/{id}/stage across five modules. Each hook below
+// invalidates the right cache on success. Pattern:
+//   mutate({ id, stageId, stageRemark })
+// `stageId` is auto-PII-encrypted by `apiFetch` via the matching entry in
+// ENDPOINT_PII_MAP (src/api.js). `stageRemark` goes plaintext (max 255).
+
+export function usePatchCapexStage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, stageId, stageRemark }) =>
+      patchCapexStage(id, { stageId, stageRemark }),
+    onSuccess: (updated, { id }) => {
+      if (updated) qc.setQueryData(keys.capex.detail(id), updated)
+      qc.invalidateQueries({ queryKey: keys.capex.all })
+    },
+  })
+}
+
+export function usePatchCapacityBuildingIaStage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, stageId, stageRemark }) =>
+      patchCapacityBuildingIaStage(id, { stageId, stageRemark }),
+    onSuccess: (updated, { id }) => {
+      if (updated) qc.setQueryData(keys.capacityBuilding.detail(id), updated)
+      qc.invalidateQueries({ queryKey: keys.capacityBuilding.all })
+    },
+  })
+}
+
+export function usePatchBseSalaryStage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, stageId, stageRemark }) =>
+      patchBseSalaryStage(id, { stageId, stageRemark }),
+    onSuccess: (updated, { id }) => {
+      if (updated) qc.setQueryData(keys.vendorDisbursements.detail(id), updated)
+      qc.invalidateQueries({ queryKey: keys.vendorDisbursements.all })
+    },
   })
 }
 

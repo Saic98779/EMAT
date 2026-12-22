@@ -255,7 +255,10 @@ export default function MpaRaiseDisbursement() {
         invoiceDate, invoiceNumber, invoiceValue,
         accountCode: DEFAULT_ACCOUNT_CODE,
         complianceTerms: compliance ? 'Yes' : 'No',
-        salaryMonth,
+        // 2026-12-21 — backend now wants explicit `salaryMonth` + `salaryYear`
+        // at the top level (previously one composite "YYYY-MM" string).
+        salaryMonth: month,
+        year,
         rows: annexureRows,
       })
       setToast({ severity: 'success', msg: 'Disbursement request sent to GT Field Team for verification.' })

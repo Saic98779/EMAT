@@ -499,7 +499,20 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
         options: ['Under Graduate', 'Graduate', 'Post Graduate'] },
     ] },
     { n: 3, title: 'Experience', fields: [
-      { name: 'experience_status', label: 'Prior Experience', type: 'select', options: ['Yes', 'No'], span: 12, required: true },
+      // UAT 2026-12-17 — cross-field constraint with Employment Status:
+      //   experience=Yes  → employment_status must be Working | Resigned
+      //   experience=No   → employment_status must be Fresher
+      // Error surfaces on the Prior Experience field so the Field Manager
+      // sees the fix next to the field they just changed.
+      { name: 'experience_status', label: 'Prior Experience', type: 'select', options: ['Yes', 'No'], span: 12, required: true,
+        validate: (v, values) => {
+          const emp = values?.employment_status
+          if (v === 'Yes' && emp === 'Fresher')
+            return 'Someone with prior experience cannot be marked Fresher — change Employment Status to Working or Resigned.'
+          if (v === 'No' && (emp === 'Working' || emp === 'Resigned'))
+            return 'Someone with no prior experience cannot be Working / Resigned — change Employment Status to Fresher.'
+          return ''
+        } },
       // UAT 2026-09-30 item 37 — when Prior Experience = Yes, at least
       // one of Years or Months must be > 0 (0y/0m is meaningless).
       // Cross-field guard lives on both fields so whichever the user
@@ -533,12 +546,26 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       // visibility is already gated via `showIf: employment_status === …`
       // below. Expected-salary's base-comparison guard also skips for
       // freshers (no baseline to compare against).
-      { name: 'employment_status', label: 'Employment Status', type: 'select', options: ['Working', 'Resigned', 'Fresher'], span: 12, required: true },
+      { name: 'employment_status', label: 'Employment Status', type: 'select', options: ['Working', 'Resigned', 'Fresher'], span: 12, required: true,
+        // Same cross-check as Prior Experience but anchored on this field,
+        // so whichever the user touches last gets the hint.
+        validate: (v, values) => {
+          const exp = values?.experience_status
+          if (v === 'Fresher' && exp === 'Yes')
+            return 'A candidate with prior experience cannot be Fresher — pick Working or Resigned.'
+          if ((v === 'Working' || v === 'Resigned') && exp === 'No')
+            return 'A candidate with no prior experience cannot be Working / Resigned — pick Fresher.'
+          return ''
+        } },
       // UAT 2026-09-30 item 38 — Working candidates must have a real
       // current salary + a real notice period. Zero was slipping past
       // the plain `required: true` guard because "0" is technically a
       // filled numeric value.
-      { name: 'current_salary', label: 'Current Salary (₹ / month)', type: 'number', span: 6, prefix: '₹',
+      // UAT 2026-12-17 — Current Salary / Last Drawn Salary are mutually
+      // exclusive and depend on Employment Status. Shared label groups
+      // them visually; each field stays distinct underneath so the data
+      // keeps its semantic home.
+      { name: 'current_salary', label: 'Current Salary (₹ / month)', type: 'number', span: 12, prefix: '₹',
         showIf: (v) => v.employment_status === 'Working', required: true,
         validate: (v) => {
           if (v === '' || v == null) return ''
@@ -547,7 +574,7 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
           if (n <= 0) return 'Current salary must be greater than 0.'
           return ''
         } },
-      { name: 'notice_period', label: 'Minimum Notice Period (Days)', type: 'number', span: 6,
+      { name: 'notice_period', label: 'Minimum Notice Period (Days)', type: 'number', span: 12,
         showIf: (v) => v.employment_status === 'Working', required: true,
         validate: (v) => {
           if (v === '' || v == null) return ''
@@ -581,22 +608,32 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       { name: 'resume_status', label: 'Resume Status', type: 'select', options: ['Received', 'Not Received'], span: 12, required: true },
       { name: 'resume_file', label: 'Upload Resume (PDF)', type: 'file', span: 12,
         showIf: (v) => v.resume_status === 'Received', required: true },
-      // 2026-12-07 — salary slip only applies to candidates with a prior
-      // salary history. Freshers skip this entirely (no payslip exists).
-      { name: 'salary_proof', label: 'Salary Slip / Bank Statement (proof of last drawn salary)', type: 'file', span: 12,
-        showIf: (v) => v.employment_status !== 'Fresher', required: true,
-        help: 'You may attach multiple files — e.g. salary slip, bank statement, loan statement.' },
+      // UAT 2026-12-17 — Salary Slip / Bank Statement is OPTIONAL even
+      // for Working / Resigned candidates (previously it was required).
+      // Freshers still don't see the field at all.
+      { name: 'salary_proof', label: 'Salary Slip / Bank Statement (proof of last drawn salary — optional)', type: 'file', span: 12,
+        showIf: (v) => v.employment_status !== 'Fresher',
+        help: 'Optional. You may attach multiple files — e.g. salary slip, bank statement, loan statement.' },
     ] },
     { n: 6, title: 'Offer Letter Vendor', desc: 'The third-party vendor who will email the offer letter once the candidate is fully approved.', fields: [
       { name: 'vendor_uuid', label: 'Vendor', type: 'select', span: 12, required: true,
         options: vendorOptions.length ? vendorOptions : [{ value: '', label: 'No vendors configured yet' }],
         help: vendorOptions.length ? undefined : 'Ask SIDBI HO to onboard a vendor before proposing candidates.' },
     ] },
-    { n: 7, title: 'GT Field Manager Recommendation', fields: [
+    // UAT 2026-12-17 — section title drops the "GT" prefix (use role
+    // designation instead per reviewer feedback). The whole BSE onboarding
+    // flow is authored by the Field Manager so that's what the header reads.
+    { n: 7, title: 'Field Manager Recommendation', fields: [
       { name: 'recommendation', label: 'Recommendation Status', type: 'radio',
         options: ['Recommended', 'Not Recommended'], span: 6, required: true },
-      // UAT 2026-09-28 — future dates disallowed on BSE onboarding.
-      { name: 'recommendation_date', label: 'Recommendation Date', type: 'date', span: 6, required: true, maxDate: 'today' },
+      // UAT 2026-12-17 — Recommendation Date is always "today" so reviewers
+      // have an accurate TAT anchor. Field renders read-only so the user
+      // sees exactly what will be submitted but can't backdate.
+      // `default: 'today'` is a sentinel expanded by `defaultsFor` in
+      // FormRenderer.jsx into the current ISO date on mount.
+      { name: 'recommendation_date', label: 'Recommendation Date', type: 'date', span: 6, required: true,
+        maxDate: 'today', readOnly: true, default: 'today',
+        help: 'Auto-filled with today\'s date — kept consistent so TAT reporting stays reliable.' },
     ] },
   ],
 })

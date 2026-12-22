@@ -12,7 +12,10 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
 import SaveIcon from '@mui/icons-material/Save'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { PageHeader } from '../../components/shared'
-import { useDisbursementCapex, useUpdateDisbursementCapex } from '../../queries'
+import {
+  useDisbursementCapex, useUpdateDisbursementCapex,
+  useAppraisalGrantProposal, useDisbursementCapexDisbursedTillDate,
+} from '../../queries'
 import { toFormValues, stageOf } from '../../apis/disbursementCapex'
 
 // SIDBI SDE — CAPEX approval queue.
@@ -185,6 +188,14 @@ function ReviewPanel({ dto, onDone }) {
 
   const update = useUpdateDisbursementCapex()
 
+  // UAT 2026-12-17 #23 — same authoritative sources we wired on the GT
+  // page so SDE sees the sanctioned amount + running total.
+  const grantProposalQ = useAppraisalGrantProposal(dto.registrationId)
+  const disbursedTillDateQ = useDisbursementCapexDisbursedTillDate(dto.registrationId)
+  const sanctionedAmount = grantProposalQ.data?.grantProposedCapex ?? dto.sanctionedAmount
+  const disbursedTillDate = disbursedTillDateQ.data ?? dto.disbursedTillDate ?? 0
+  dto = { ...dto, sanctionedAmount, disbursedTillDate }
+
   const dirty =
     String(amount ?? '') !== String(initial.amountRecommendedForDisbursement ?? '') ||
     (accountCode || '') !== (initial.accountCode || 'EX1909010') ||
@@ -217,7 +228,13 @@ function ReviewPanel({ dto, onDone }) {
           recommendation,
         },
       })
-      onDone?.({ kind: 'success', msg: 'Recommendation saved.' })
+      // UAT 2026-12-17 #23 — status-specific message so SDE sees where
+      // the entry moves next (SIDBI HO Maker when recommended,
+      // Field Manager when sent back).
+      const msg = recommendation === true
+        ? 'Recommendation saved — entry moved to SIDBI HO Maker for approval.'
+        : 'Recommendation saved — entry moved back to the Field Manager for rework.'
+      onDone?.({ kind: 'success', msg })
     } catch (e) {
       onDone?.({ kind: 'error', msg: e?.message || 'Failed to save recommendation.' })
     }
@@ -226,17 +243,42 @@ function ReviewPanel({ dto, onDone }) {
   return (
     <Box sx={{ p: 2.5 }}>
       <Stack spacing={2}>
-        <SubCard title="Invoice & Grant">
+        {/* UAT 2026-12-17 #23 — mirrors #18 on the GT page. Per-invoice
+            display instead of single-row with summed values. */}
+        {Array.isArray(dto.invoices) && dto.invoices.length > 0 ? (
+          <Stack spacing={1.5}>
+            {dto.invoices.map((inv, idx) => (
+              <SubCard key={idx} title={`Invoice #${idx + 1}${dto.invoices.length > 1 ? ` of ${dto.invoices.length}` : ''}`}>
+                <Grid container spacing={2.5}>
+                  <Snippet label="Invoice Date" value={formatDate(inv.invoiceDate)} />
+                  <Snippet label="Invoice Number" value={inv.invoiceNumber} mono />
+                  <Snippet label="Value of Service" value={formatMoney(inv.valueOfServiceItemsSupplied)} prefix="₹" />
+                  <Snippet label="IGST @18%" value={formatMoney(inv.igstAt18Percent)} prefix="₹" />
+                  <Snippet label="Total" value={formatMoney(inv.totalAmount)} prefix="₹" strong />
+                  <Snippet label="Details of Items" value={inv.detailsOfItems || inv.eventOrExposureVisitName} span={{ xs: 12 }} />
+                </Grid>
+              </SubCard>
+            ))}
+          </Stack>
+        ) : (
+          <SubCard title="Invoice & Grant">
+            <Grid container spacing={2.5}>
+              <Snippet label="Invoice Date" value={formatDate(dto.invoiceDate)} />
+              <Snippet label="Invoice Number" value={dto.invoiceNumber} mono />
+              <Snippet label="Value of Service" value={formatMoney(dto.valueOfServiceItems)} prefix="₹" />
+              <Snippet label="IGST @18%" value={formatMoney(dto.igstAmount)} prefix="₹" />
+              <Snippet label="Total" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
+              <Snippet label="Details of Items" value={dto.detailsOfItems} span={{ xs: 12 }} />
+            </Grid>
+          </SubCard>
+        )}
+
+        <SubCard title="CAPEX Summary">
           <Grid container spacing={2.5}>
-            <Snippet label="Invoice Date" value={formatDate(dto.invoiceDate)} />
-            <Snippet label="Invoice Number" value={dto.invoiceNumber} mono />
-            <Snippet label="Value of Service" value={formatMoney(dto.valueOfServiceItems)} prefix="₹" />
-            <Snippet label="IGST @18%" value={formatMoney(dto.igstAmount)} prefix="₹" />
-            <Snippet label="Total" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
-            <Snippet label="Sanctioned" value={formatMoney(dto.sanctionedAmount)} prefix="₹" />
+            <Snippet label="Grand Total (Σ Invoice Totals)" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
+            <Snippet label="Sanctioned (CAPEX split)" value={formatMoney(dto.sanctionedAmount)} prefix="₹" />
             <Snippet label="Disbursed till Date" value={formatMoney(dto.disbursedTillDate)} prefix="₹" />
             <Snippet label="TDS" value={dto.tdsApplicable === true ? 'Yes' : dto.tdsApplicable === false ? 'No' : null} />
-            <Snippet label="Details of Items" value={dto.detailsOfItems} span={{ xs: 12 }} />
           </Grid>
         </SubCard>
 

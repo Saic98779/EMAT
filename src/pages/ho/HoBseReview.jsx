@@ -141,7 +141,13 @@ export default function HoBseReview() {
             <CandidateProfile view={view} />
             <UpstreamRecommendations dto={dto} />
             <HoBlock initial={dto} onSave={saveHo} />
-            <CommitteeBlock initial={dto} onSave={saveCommittee} bseId={uuid} />
+            <CommitteeBlock
+              initial={dto}
+              onSave={saveCommittee}
+              bseId={uuid}
+              // UAT 2026-12-17 — gate committee section on HO save.
+              hoRecommendationSaved={!!dto.hoRecommendation}
+            />
             {committeeApproved && <OnboardingBlock initial={dto} onSave={saveOnboarding} />}
           </Stack>
         </Grid>
@@ -174,7 +180,7 @@ export default function HoBseReview() {
 
 const CandidateProfile = memo(function CandidateProfile({ view }) {
   return (
-    <SectionCard title="Candidate profile" subtitle="Captured by GT Field Manager.">
+    <SectionCard title="Candidate profile" subtitle="Captured by the Field Manager.">
       <Grid container spacing={2}>
         <ReadField label="Mobile" value={view.mobile} />
         <ReadField label="Email" value={view.email} />
@@ -195,8 +201,8 @@ const UpstreamRecommendations = memo(function UpstreamRecommendations({ dto }) {
   return (
     <SectionCard title="Upstream recommendations" subtitle="GT and PMU have already reviewed this candidate.">
       <Stack divider={<Divider flexItem />} spacing={2}>
-        <StageRow label="GT Field" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
-        <StageRow label="GT PMU" status={dto.pmuRecommendation} date={dto.pmuRecommendationDate} remarks={dto.pmuRemarks} />
+        <StageRow label="Field Manager" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
+        <StageRow label="PMU" status={dto.pmuRecommendation} date={dto.pmuRecommendationDate} remarks={dto.pmuRemarks} />
       </Stack>
     </SectionCard>
   )
@@ -211,9 +217,12 @@ const HO_MAPPING = [
 ]
 
 const HoBlock = memo(function HoBlock({ initial, onSave }) {
+  // UAT 2026-12-17 — date auto-fills with today (TAT reporting + no
+  // backdating). HO can only be acting after PMU has submitted, so the
+  // `HO date ≥ PMU date` ordering is guaranteed by the time axis.
   const [d, setD] = useState({
     recommendation: initial.hoRecommendation || '',
-    date: (initial.hoRecommendationDate || '').slice(0, 10),
+    date: (initial.hoRecommendationDate || '').slice(0, 10) || todayIso(),
     remarks: initial.hoRemarks || '',
   })
   const [saving, setSaving] = useState(false)
@@ -270,10 +279,13 @@ const COMMITTEE_MAPPING = [
   ['committeeMom', 'committeeMom', false],
 ]
 
-const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId }) {
+const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, hoRecommendationSaved = false }) {
+  // UAT 2026-12-17 — Committee date auto-fills with today and is
+  // read-only. Combined with `hoRecommendationSaved` gate below, this
+  // guarantees committee date ≥ HO date automatically.
   const [d, setD] = useState({
     recommendation: initial.committeeRecommendation || '',
-    date: (initial.committeeDate || '').slice(0, 10),
+    date: (initial.committeeDate || '').slice(0, 10) || todayIso(),
     remarks: initial.committeeRemarks || '',
     // UAT 2026-10-01 — committee MoM filename (goes into backend
     // `committeeMom` column). Pre-seed from the DTO so an existing file
@@ -293,13 +305,17 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId }) 
   // committee can't record a decision dated in the future.
   const todayIsoStr = todayIso()
   const save = useCallback(async () => {
+    if (!hoRecommendationSaved) {
+      setError('Save the HO recommendation first.')
+      return
+    }
     if (d.date && d.date > todayIsoStr) {
       setError('Committee date cannot be in the future.')
       return
     }
     setSaving(true)
     try { await onSave(d) } finally { setSaving(false) }
-  }, [onSave, d, todayIsoStr])
+  }, [onSave, d, todayIsoStr, hoRecommendationSaved])
 
   // MoM upload — same pattern used by `PanelSubmissionUpload`. The file
   // goes to the server immediately against this BSE record's id; the
@@ -332,9 +348,23 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId }) 
       subtitle="Recorded by SIDBI HO Maker on behalf of the committee."
       action={<SavedChip status={initial.committeeRecommendation} date={initial.committeeDate} />}
     >
+      {/* UAT 2026-12-17 — committee cannot be captured until HO Maker
+          has saved their recommendation. Shows a banner instead of the
+          form controls so the reviewer isn't guessing why fields are
+          locked. */}
+      {!hoRecommendationSaved && (
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
+          Save the HO recommendation above before recording the committee decision.
+        </Alert>
+      )}
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 4 }}>
-          <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} label="Committee status" />
+          <RecommendationSelect
+            value={d.recommendation} onChange={set('recommendation')}
+            label="Committee decision"
+            options={COMMITTEE_DECISION_OPTIONS}
+            disabled={!hoRecommendationSaved}
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 8 }}>
           <DateField value={d.date} onChange={set('date')} label="Committee date" inputProps={{ max: todayIsoStr }} />
@@ -538,28 +568,39 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
 
 // ── Small reusable inputs (each takes primitive value + setter) ─────────────
 
-const RecommendationSelect = memo(function RecommendationSelect({ value, onChange, label }) {
+const RecommendationSelect = memo(function RecommendationSelect({ value, onChange, label, options, disabled }) {
+  const opts = options || RECOMMENDATION_OPTIONS
   return (
     <TextField
       select fullWidth size="small" label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
     >
       <MenuItem value=""><em>None</em></MenuItem>
-      {RECOMMENDATION_OPTIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
+      {opts.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
     </TextField>
   )
 })
 
-const DateField = memo(function DateField({ value, onChange, label, inputProps, disabled }) {
+// UAT 2026-12-17 — Committee uses "Selected" (not "Recommended") in its
+// decision dropdown because the committee's call is terminal selection
+// of the candidate, not a next-stage recommendation.
+const COMMITTEE_DECISION_OPTIONS = ['Selected', 'Not Recommended', 'Hold']
+
+// UAT 2026-12-17 — all reviewer dates are now "today" anchored +
+// read-only. `onChange` stays in the signature so callers don't need
+// to rewrite; it's just never invoked.
+const DateField = memo(function DateField({ value, label, inputProps, disabled }) {
   return (
     <TextField
       fullWidth size="small" type="date" label={label}
       InputLabelProps={{ shrink: true }}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      InputProps={{ readOnly: true }}
       inputProps={inputProps}
       disabled={disabled}
+      helperText="Auto-filled with today's date"
     />
   )
 })

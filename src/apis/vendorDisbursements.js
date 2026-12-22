@@ -90,25 +90,40 @@ export function getVendorDisbursedTillDate(vendorId, { signal } = {}) {
 //                                                 // invoice, projected into
 //                                                 // `invoices[]` here
 //     accountCode, complianceTerms,
-//     rows: [{ bseId, bseName, iaName, salaryMonth, workingDays,
-//              grossSalary, pf, tds, deductions, additionalAmount,
-//              additionalReason }],
 //     salaryMonth,                                // header-level month tag
+//     year,                                       // NEW 2026-12-21 — salary year
+//     rows: [{ bseId, bseName, iaName,
+//              workingDays, grossSalary, pf, tds, deductions,
+//              additionalAmount, additionalReason }],
 //   }
 //
 // Reviewer-owned fields (`recommendedDisbursementAmount`, `recommendation`,
 // `status`, `verifiedBy`, `approvedBy`) are sent as null on create — the
 // review PUT populates them.
+//
+// Backend 2026-12-21 (STAGE_AND_ENTITY_CHANGES.md):
+//   • Top-level added:   `salaryMonth`, `salaryYear`, `selectedBseIds`
+//   • Monthly detail: paidDays → workingDays; added `salaryYear`, `pf`,
+//     `deductionAmount`, `monthlySalary`, `stageRemark`; dropped
+//     `salaryDays`, `gtAttendanceComments`, `gtAdditionalComments`.
 export function toPayload(v = {}) {
   const rows = Array.isArray(v.rows) ? v.rows : []
 
   // Disbursement sought = sum of Net Sal across the Annexure I table.
   const disbursementSought = rows.reduce((sum, r) => sum + netSalOf(r), 0)
+  const salaryYear = int(v.year ?? v.salaryYear)
+  const selectedBseIds = rows.map((r) => int(r.bseId)).filter((x) => x != null)
 
   return {
     vendorId: int(v.vendorId),
     disbursementSoughtIn: disbursementSought > 0 ? +disbursementSought.toFixed(2) : null,
     natureOfPayment: str(v.natureOfPayment),
+
+    // NEW 2026-12-21 — explicit month/year at the top level (backend used
+    // to derive these from each detail row; now carried once on the note).
+    salaryMonth: str(v.salaryMonth),
+    salaryYear,
+    selectedBseIds,
 
     invoices: buildInvoiceRows(v),
 
@@ -130,22 +145,25 @@ export function toPayload(v = {}) {
     // backend can match existing rows without needing bseId. `id` is
     // omitted when null so POST payloads stay clean.
     //
-    // 2026-12-06 — `bseId` is PII-encrypted inside `details[]` (see
-    // `ENDPOINT_PII_MAP` in src/api.js). Stringified here so the walker
-    // picks it up.
+    // 2026-12-21 schema (per STAGE_AND_ENTITY_CHANGES.md):
+    //   • paidDays → workingDays
+    //   • pf, deductionAmount split out (was folded into Net Sal before)
+    //   • stageRemark for future per-row routing
+    //   • dropped salaryDays, gtAttendanceComments, gtAdditionalComments
     details: rows.map((r) => {
       const detailId = int(r.id)
       const row = {
         bseId: str(r.bseId),
         salaryMonth: str(r.salaryMonth || v.salaryMonth),
-        salaryDays: int(r.workingDays),
-        paidDays: int(r.workingDays),
+        salaryYear: int(r.salaryYear ?? salaryYear),
+        workingDays: int(r.workingDays),
+        pf: num(r.pf),
+        deductionAmount: num(r.deductions),
         additionalAmount: num(r.additionalAmount),
         additionalAmountReason: str(r.additionalReason),
         paymentToBse: netSalOf(r),
-        gtAttendanceComments: str(r.gtAttendanceComments),
-        gtAdditionalComments: str(r.gtAdditionalComments),
         monthlySalary: num(r.grossSalary),
+        stageRemark: str(r.stageRemark),
       }
       if (detailId != null) row.id = detailId
       return row

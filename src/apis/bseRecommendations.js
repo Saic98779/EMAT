@@ -213,6 +213,12 @@ export function toPayload(v = {}, registrationId = null, vendorId = null) {
     dateOfJoining: null,
     iaMapped: null,
     offerLetter: null,
+    // Backend 2026-12-21 (STAGE_AND_ENTITY_CHANGES.md) added
+    // `contractStartDate` / `contractEndDate` to Create + Update DTOs and
+    // fixed the column typo on the backing table. Null on create — HR
+    // / HO populates them once the candidate is onboarded.
+    contractStartDate: toIsoDate(v.contract_start_date),
+    contractEndDate:   toIsoDate(v.contract_end_date),
   }
 }
 
@@ -242,6 +248,8 @@ export function toUpdatePayload(patch = {}) {
     'gtRecommendation', 'gtRemarks',
     'resumeStatus',
     'resumeFile', 'salarySlip', 'candidateCv', 'relievingLetter', 'offerLetter',
+    // Backend 2026-12-21 — momFile is round-trippable on the record now.
+    'momFile',
   ]
   for (const k of passthrough) if (patch[k] !== undefined) out[k] = str(patch[k])
 
@@ -249,6 +257,9 @@ export function toUpdatePayload(patch = {}) {
     'pmuRecommendationDate', 'hoRecommendationDate',
     'committeeDate', 'gtRecommendationDate',
     'dateOfJoining',
+    // Backend 2026-12-21 — contract window captured once HR issues the
+    // appointment letter; HO Maker can revise these later if needed.
+    'contractStartDate', 'contractEndDate',
   ]
   for (const k of dateKeys) if (patch[k] !== undefined) out[k] = toIsoDate(patch[k])
 

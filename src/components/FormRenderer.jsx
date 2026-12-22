@@ -1471,6 +1471,13 @@ export default function FormRenderer({
 
 export function defaultsFor(schema) {
   const out = {}
-  schema.sections.forEach((s) => s.fields.forEach((f) => { if (f.default != null) out[f.name] = f.default }))
+  const today = new Date().toISOString().slice(0, 10)
+  schema.sections.forEach((s) => s.fields.forEach((f) => {
+    if (f.default == null) return
+    // Sentinel 'today' expands to the current ISO date at the moment the
+    // form mounts — used by review-date fields so TAT reporting always
+    // anchors on the day the reviewer actually submitted.
+    out[f.name] = f.default === 'today' ? today : f.default
+  }))
   return out
 }

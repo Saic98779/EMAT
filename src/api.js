@@ -275,6 +275,14 @@ const ENDPOINT_PII_MAP = [
   { matchPath: (p) => p.startsWith('/action-plans'),
     fields: ['id', 'registrationId'] },
 
+  // 14d. StageUpdateRequest — backend 2026-12-21 added PATCH
+  //      /{endpoint}/{id}/stage on five modules. Body `{ stageId, stageRemark }`
+  //      where `stageId` is the usual PII-encrypted Long (swagger lies and
+  //      types it `int64`, same pattern as every other FK on these modules).
+  { method: 'PATCH',
+    matchPath: (p) => /\/(bse-salary|disbursement-capex|disbursement-note-capacity-building-ia|dia-enhancement|dia-exposure-visit)\/[^/]+\/stage$/.test(p),
+    fields: ['stageId'] },
+
   // 15. EligibilityMatrixDto — doc lists only `registrationId`, but per
   //     the "stageId encrypted everywhere" rule we also encrypt `stageId`.
   { matchPath: (p) => p.startsWith('/eligibility-matrix'),
