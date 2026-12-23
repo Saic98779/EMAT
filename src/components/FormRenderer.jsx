@@ -1471,7 +1471,9 @@ export default function FormRenderer({
 
 export function defaultsFor(schema) {
   const out = {}
-  const today = new Date().toISOString().slice(0, 10)
+  // Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   schema.sections.forEach((s) => s.fields.forEach((f) => {
     if (f.default == null) return
     // Sentinel 'today' expands to the current ISO date at the moment the

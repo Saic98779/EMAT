@@ -49,7 +49,7 @@ const TRANSITIONS = [
     decisions: [
       { kind: DECISION.APPROVE, to: 'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_APPROVAL', label: 'Approve L1' },
       { kind: DECISION.REJECT,  to: 'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REJECTED', label: 'Reject' },
-      { kind: DECISION.REVERT,  to: 'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REVERTED', label: 'Send back to GT' },
+      { kind: DECISION.REVERT,  to: 'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REVERTED', label: 'Send back to Field Manager' },
     ],
   },
 
@@ -63,7 +63,7 @@ const TRANSITIONS = [
     role: REVIEWER_ROLES.CLUSTER_EXPERT,
     decisions: [
       { kind: DECISION.APPROVE, to: 'SUSTAINABILITY_MATRIX_APPROVED', label: 'Approve sustainability' },
-      { kind: DECISION.REVERT,  to: 'SUSTAINABILITY_MATRIX_REVERTED', label: 'Send back to GT' },
+      { kind: DECISION.REVERT,  to: 'SUSTAINABILITY_MATRIX_REVERTED', label: 'Send back to Field Manager' },
       { kind: DECISION.REJECT,  to: 'SUSTAINABILITY_MATRIX_REJECTED', label: 'Reject' },
     ],
   },
@@ -74,7 +74,7 @@ const TRANSITIONS = [
     role: REVIEWER_ROLES.CLUSTER_EXPERT,
     decisions: [
       { kind: DECISION.APPROVE, to: 'CLUSTER_EXPERT_APPROVED', label: 'Approve action plan' },
-      { kind: DECISION.REVERT,  to: 'CLUSTER_EXPERT_REVERTED', label: 'Send back to GT' },
+      { kind: DECISION.REVERT,  to: 'CLUSTER_EXPERT_REVERTED', label: 'Send back to Field Manager' },
     ],
   },
 
@@ -85,7 +85,7 @@ const TRANSITIONS = [
     decisions: [
       { kind: DECISION.APPROVE, to: 'DETAILED_APPRAISAL_APPROVAL_BY_SDE', label: 'Approve L2' },
       { kind: DECISION.REJECT,  to: 'DETAILED_APPRAISAL_REJECTED_BY_SDE', label: 'Reject' },
-      { kind: DECISION.REVERT,  to: 'DETAILED_APPRAISAL_REVERTED_BY_SDE', label: 'Send back to GT' },
+      { kind: DECISION.REVERT,  to: 'DETAILED_APPRAISAL_REVERTED_BY_SDE', label: 'Send back to Field Manager' },
     ],
   },
 

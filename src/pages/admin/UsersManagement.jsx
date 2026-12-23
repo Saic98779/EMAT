@@ -30,8 +30,8 @@ import { STATES, districtsOf } from '../../geo'
 // persists.
 const ROLE_OPTIONS = [
   { value: ROLES.ADMINISTRATOR,    label: 'Administrator' },
-  { value: ROLES.GT_FIELD_TEAM,    label: 'GT Field Team' },
-  { value: ROLES.GT_PMU,           label: 'GT PMU' },
+  { value: ROLES.GT_FIELD_TEAM,    label: 'Field Manager' },
+  { value: ROLES.GT_PMU,           label: 'PMU' },
   { value: ROLES.BSE,              label: 'BSE (Field Officer)' },
   { value: ROLES.MANPOWER_AGENCY,  label: 'Manpower Agency' },
   { value: ROLES.CLUSTER_EXPERT,   label: 'Cluster Expert' },
@@ -57,7 +57,7 @@ const ROLE_THEME = {
   [ROLES.SIDBI_RO]:         { color: '#4338ca', bg: '#eef2ff', short: 'RO' },
   [ROLES.SIDBI_HO_MAKER]:   { color: '#4338ca', bg: '#eef2ff', short: 'HO·M' },
   [ROLES.SIDBI_HO_CHECKER]: { color: '#4338ca', bg: '#eef2ff', short: 'HO·C' },
-  [ROLES.GT_FIELD_TEAM]:    { color: '#7c3aed', bg: '#f3e8ff', short: 'GT·FT' },
+  [ROLES.GT_FIELD_TEAM]:    { color: '#7c3aed', bg: '#f3e8ff', short: 'FM' },
   [ROLES.GT_PMU]:           { color: '#7c3aed', bg: '#f3e8ff', short: 'PMU' },
   [ROLES.BSE]:              { color: '#059669', bg: '#ecfdf5', short: 'BSE' },
   [ROLES.MANPOWER_AGENCY]:  { color: '#b45309', bg: '#fffbeb', short: 'MPA' },

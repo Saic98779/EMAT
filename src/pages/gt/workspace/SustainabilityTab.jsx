@@ -112,7 +112,7 @@ export default function SustainabilityTab() {
     }
     return [
       build('SUSTAINABILITY_MATRIX_APPROVED', DECISION.APPROVE, 'Approve sustainability'),
-      build('SUSTAINABILITY_MATRIX_REVERTED', DECISION.REVERT,  'Send back to GT'),
+      build('SUSTAINABILITY_MATRIX_REVERTED', DECISION.REVERT,  'Send back to Field Manager'),
       build('SUSTAINABILITY_MATRIX_REJECTED', DECISION.REJECT,  'Reject'),
     ].filter(Boolean)
   }, [sustainabilityNeedsCe, stagesQ.data])
@@ -457,7 +457,7 @@ const CeSustainabilityDecisionBar = memo(function CeSustainabilityDecisionBar({ 
         stageComments: trimmed || (
           shouldComposite ? 'Both tracks approved by Cluster Expert · Detailed Appraisal unlocked'
           : d.kind === DECISION.APPROVE ? 'Sustainability matrix approved by Cluster Expert'
-          : d.kind === DECISION.REVERT ? 'Sustainability matrix sent back to GT'
+          : d.kind === DECISION.REVERT ? 'Sustainability matrix sent back to Field Manager'
           : 'Sustainability matrix rejected by Cluster Expert'
         ),
       })

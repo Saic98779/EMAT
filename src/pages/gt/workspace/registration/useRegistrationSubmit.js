@@ -86,7 +86,7 @@ export function useRegistrationSubmit({ iaId, basePath = '/gt' }) {
       if (stageId != null) {
         await advanceIndustryAssociationStage(iaId, {
           stageId,
-          stageComments: 'GT submitting for L1 review',
+          stageComments: 'Field Manager submitting for L1 review',
         })
       }
       const autoApproved = updated?.isSidbeApproved === true

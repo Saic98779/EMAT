@@ -282,10 +282,10 @@ function ReviewPanel({ dto, onDone }) {
           </Grid>
         </SubCard>
 
-        <SubCard title="GT — CAPEX Verification">
+        <SubCard title="Field Manager — CAPEX Verification">
           {dto.gtCapexVerificationComments
             ? <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{dto.gtCapexVerificationComments}</Typography>
-            : <Typography variant="body2" color="text.disabled">GT hasn't recorded verification comments yet.</Typography>}
+            : <Typography variant="body2" color="text.disabled">Field Manager hasn't recorded verification comments yet.</Typography>}
         </SubCard>
 
         <SubCard title="SDE — Recommendation" accent="primary">
@@ -408,7 +408,7 @@ function Snippet({ label, value, prefix, mono, strong, span }) {
 function StageChip({ stage }) {
   const color = stage === 'Recommended' ? 'success'
     : stage === 'Not Recommended' ? 'error'
-    : stage === 'GT Verified' ? 'info'
+    : stage === 'Field Manager Verified' ? 'info'
     : 'warning'
   return <Chip size="small" color={color} label={stage} sx={{ fontWeight: 700 }} />
 }

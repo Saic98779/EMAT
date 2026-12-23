@@ -13,8 +13,8 @@ export default function Disbursals({ role = 'gt' }) {
   const [toast, setToast] = useState('')
 
   const subtitle = role === 'sde'
-    ? 'Field expense claims cleared at GT (L1) — authorise Level 2 release.'
-    : 'Field expense claims — two-level approval: GT (L1) then SIDBI SDE (L2).'
+    ? 'Field expense claims cleared at Field Manager (L1) — authorise Level 2 release.'
+    : 'Field expense claims — two-level approval: Field Manager (L1) then SIDBI SDE (L2).'
 
   // Which items this role can currently act on.
   const actionable = (d) =>

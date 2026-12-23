@@ -234,7 +234,7 @@ export default function BseAttendance() {
                     Missed a day?
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    File a manual request for a past day. Your GT supervisor
+                    File a manual request for a past day. Your Field Manager
                     reviews and approves it before it counts.
                   </Typography>
                 </Box>

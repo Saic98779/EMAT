@@ -119,7 +119,7 @@ function ActionPlanBody({ ws }) {
     }
     return [
       build('CLUSTER_EXPERT_APPROVED', DECISION.APPROVE, 'Approve action plan'),
-      build('CLUSTER_EXPERT_REVERTED', DECISION.REVERT,  'Send back to GT'),
+      build('CLUSTER_EXPERT_REVERTED', DECISION.REVERT,  'Send back to Field Manager'),
     ].filter(Boolean)
   }, [actionPlanNeedsCe, stagesQ.data])
   const isCeReviewer = decisions.length > 0
@@ -317,7 +317,7 @@ function GtEditForm({ matrixId, registrationId, dto, seeded, allStages, submitM 
         dto, // echoed so backend REPLACE-PUT doesn't null the 22 booleans
         actionPlans: packActionPlans(selected, othersText),
         stageId,
-        stageComments: 'GT submitting action plan for Cluster Expert review',
+        stageComments: 'Field Manager submitting action plan for Cluster Expert review',
       })
       setToast({ severity: 'success', msg: 'Action Plan submitted — now with Cluster Expert.' })
       setDirty(false)
@@ -714,7 +714,7 @@ const CeDecisionBar = memo(function CeDecisionBar({ matrixId, registrationId, dt
   const decide = useCallback(async (d) => {
     const trimmed = comment.trim()
     if (d.kind === DECISION.REVERT && !trimmed) {
-      setToast({ severity: 'warning', msg: 'Please add a comment telling GT what to change.' })
+      setToast({ severity: 'warning', msg: 'Please add a comment telling the Field Manager what to change.' })
       return
     }
     // Composite advancement: if sustainability is already CE-approved
@@ -739,7 +739,7 @@ const CeDecisionBar = memo(function CeDecisionBar({ matrixId, registrationId, dt
         stageComments: trimmed || (
           shouldComposite ? 'Both tracks approved by Cluster Expert · Detailed Appraisal unlocked'
           : d.kind === DECISION.APPROVE ? 'Action Plan approved by Cluster Expert'
-          : 'Action Plan sent back to GT for revisions'
+          : 'Action Plan sent back to Field Manager for revisions'
         ),
       })
       setToast({ severity: 'success', msg: `${d.label} · recorded.` })
@@ -800,7 +800,7 @@ const CeDecisionBar = memo(function CeDecisionBar({ matrixId, registrationId, dt
             <TextField
               value={comment}
               onChange={(e) => setComment(e.target.value.slice(0, 500))}
-              placeholder="Required if sending back to GT · optional on approval"
+              placeholder="Required if sending back to Field Manager · optional on approval"
               fullWidth
               size="small"
               multiline

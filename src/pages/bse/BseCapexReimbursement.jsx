@@ -311,7 +311,7 @@ export default function BseCapexReimbursement() {
 
       <PageHeader
         title="Disbursement Note Format for Reimbursement of CAPEX to IA"
-        subtitle="Raise the CAPEX reimbursement note. Routes to GT Field Manager (verification) → SIDBI SDE (recommendation)."
+        subtitle="Raise the CAPEX reimbursement note. Routes to Field Manager (verification) → SIDBI SDE (recommendation)."
       />
 
       <Stack spacing={2.5}>

@@ -14,7 +14,7 @@ export default function BseDisbursals() {
     <Box>
       <PageHeader
         title="Disbursals"
-        subtitle="Your field expense claims. Approved by GT (L1) then SIDBI SDE (L2) before release."
+        subtitle="Your field expense claims. Approved by Field Manager (L1) then SIDBI SDE (L2) before release."
         action={<Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/bse/disbursals/new')}>Raise Disbursal</Button>}
       />
       <Stack spacing={2}>

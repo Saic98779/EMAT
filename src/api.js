@@ -606,7 +606,7 @@ const COLUMN_LABELS = {
   REMARK:                   'Reviewer remark',
   HO_REMARKS:               'HO Maker remarks',
   PMU_REMARKS:              'PMU remarks',
-  GT_REMARKS:               'GT Field Manager remarks',
+  GT_REMARKS:               'Field Manager remarks',
   COMMITTEE_REMARKS:        'Committee remarks',
 }
 

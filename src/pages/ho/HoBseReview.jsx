@@ -11,7 +11,9 @@ import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
 import { SectionCard } from '../../components/shared'
 import DocUpload from '../../components/DocUpload'
 import { useBse, useUpdateBse } from '../../queries'
-import { toUpdatePayload, fromDto } from '../../apis/bseRecommendations'
+import {
+  toUpdatePayload, fromDto, committeeDecisionOf, isCommitteeSelected,
+} from '../../apis/bseRecommendations'
 import { uploadFile, viewFile } from '../../apis/files'
 
 // SIDBI HO Maker workspace for a single BSE recommendation.
@@ -26,12 +28,16 @@ import { uploadFile, viewFile } from '../../apis/files'
 //   ② Upstream recommendations (GT, PMU — read-only)
 //   ③ HO recommendation  (editable)
 //   ④ Committee decision (editable — with MoM filename)
-//   ⑤ Onboarding block   (revealed after Committee = "Recommended")
+//   ⑤ Onboarding block   (revealed after Committee = "Selected")
 //   + Supporting documents sidebar
 
 const RECOMMENDATION_OPTIONS = ['Recommended', 'Not Recommended', 'Hold']
 
-const todayIso = () => new Date().toISOString().slice(0, 10)
+// Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 function statusColor(status) {
   switch (status) {
@@ -39,7 +45,7 @@ function statusColor(status) {
     case 'Committee reviewed':
     case 'HO reviewed': return 'info'
     case 'PMU reviewed': return 'warning'
-    case 'Proposed by GT': return 'primary'
+    case 'Proposed by Field Manager': return 'primary'
     default: return 'default'
   }
 }
@@ -100,6 +106,8 @@ export default function HoBseReview() {
     // endpoint filters on `iaSelected`, so without this the MPA disbursement
     // resource list stays empty even after a candidate is onboarded.
     iaSelected: d.iaMapped,
+    contractStartDate: d.contractStartDate,
+    contractEndDate: d.contractEndDate,
   }), [doSave])
 
   if (bseQ.isLoading) {
@@ -115,8 +123,11 @@ export default function HoBseReview() {
   }
   if (!view) return null
 
-  // Onboarding is only meaningful after Committee has recommended the candidate.
-  const committeeApproved = dto.committeeRecommendation === 'Recommended'
+  // UAT 2026-12-17 — once the committee selects the candidate and the MoM is
+  // uploaded, HO Maker records approved salary + TA. Candidates onboarded
+  // before the MoM became a prerequisite keep their section.
+  const committeeSelected = isCommitteeSelected(dto)
+  const onboardingOpen = committeeSelected && (!!dto.committeeMom || isOnboarded(dto))
 
   return (
     <Box>
@@ -129,7 +140,7 @@ export default function HoBseReview() {
             <Chip size="small" color={statusColor(view.status)} label={view.status} />
             <Box sx={{ flexGrow: 1 }} />
             <Typography variant="body2" color="text.secondary">
-              Submitted {view.submitted} · {view.ia}
+              Submitted {view.submitted} · Industry Association: {view.ia}
             </Typography>
           </Stack>
         </CardContent>
@@ -148,7 +159,13 @@ export default function HoBseReview() {
               // UAT 2026-12-17 — gate committee section on HO save.
               hoRecommendationSaved={!!dto.hoRecommendation}
             />
-            {committeeApproved && <OnboardingBlock initial={dto} onSave={saveOnboarding} />}
+            {onboardingOpen && <OnboardingBlock initial={dto} onSave={saveOnboarding} />}
+            {committeeSelected && !onboardingOpen && (
+              <Alert severity="info">
+                Attach the Minutes of Meeting above and save the committee decision to enter the
+                approved salary, travel allowance and joining date.
+              </Alert>
+            )}
           </Stack>
         </Grid>
 
@@ -187,9 +204,8 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
         <ReadField label="Qualification" value={view.qualification} />
         <ReadField label="Experience" value={view.experience} />
         <ReadField label="Employment status" value={view.employmentStatus} />
-        <ReadField label="Current salary" value={view.currentSalary != null ? `₹${view.currentSalary}` : '—'} />
+        <ReadField label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
         <ReadField label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-        <ReadField label="Last drawn salary" value={view.lastDrawnSalary != null ? `₹${view.lastDrawnSalary}` : '—'} />
         <ReadField label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
         <ReadField label="Resume status" value={view.resumeStatus} />
       </Grid>
@@ -199,7 +215,7 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
 
 const UpstreamRecommendations = memo(function UpstreamRecommendations({ dto }) {
   return (
-    <SectionCard title="Upstream recommendations" subtitle="GT and PMU have already reviewed this candidate.">
+    <SectionCard title="Upstream recommendations" subtitle="Field Manager and PMU have already reviewed this candidate.">
       <Stack divider={<Divider flexItem />} spacing={2}>
         <StageRow label="Field Manager" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
         <StageRow label="PMU" status={dto.pmuRecommendation} date={dto.pmuRecommendationDate} remarks={dto.pmuRemarks} />
@@ -284,7 +300,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
   // read-only. Combined with `hoRecommendationSaved` gate below, this
   // guarantees committee date ≥ HO date automatically.
   const [d, setD] = useState({
-    recommendation: initial.committeeRecommendation || '',
+    recommendation: committeeDecisionOf(initial),
     date: (initial.committeeDate || '').slice(0, 10) || todayIso(),
     remarks: initial.committeeRemarks || '',
     // UAT 2026-10-01 — committee MoM filename (goes into backend
@@ -317,8 +333,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
     try { await onSave(d) } finally { setSaving(false) }
   }, [onSave, d, todayIsoStr, hoRecommendationSaved])
 
-  // MoM upload — same pattern used by `PanelSubmissionUpload`. The file
-  // goes to the server immediately against this BSE record's id; the
+  // MoM upload — the file goes to the server immediately against this BSE record's id; the
   // returned filename sits in `d.committeeMom` and gets persisted on the
   // next "Save committee decision" click.
   const pickMom = () => momInputRef.current?.click()
@@ -340,13 +355,17 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
   }, [bseId])
   const viewMom = () => d.committeeMom && bseId && viewFile(bseId, 'bse', bseId, d.committeeMom)
 
-  const dirty = isDirty(d, initial, COMMITTEE_MAPPING)
+  const dirty = isDirty(
+    d,
+    { ...initial, committeeRecommendation: committeeDecisionOf(initial) },
+    COMMITTEE_MAPPING,
+  )
 
   return (
     <SectionCard
       title="Committee decision"
       subtitle="Recorded by SIDBI HO Maker on behalf of the committee."
-      action={<SavedChip status={initial.committeeRecommendation} date={initial.committeeDate} />}
+      action={<SavedChip status={committeeDecisionOf(initial)} date={initial.committeeDate} />}
     >
       {/* UAT 2026-12-17 — committee cannot be captured until HO Maker
           has saved their recommendation. Shows a banner instead of the
@@ -372,8 +391,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
         <Grid size={12}>
           <TextInput value={d.remarks} onChange={set('remarks')} label="Committee remarks" multiline />
         </Grid>
-        {/* MoM upload row — UAT 2026-10-01. Pattern mirrors the panel
-            approval letter uploader on PanelSubmissionUpload. */}
+        {/* MoM upload row — UAT 2026-10-01. */}
         <Grid size={12}>
           <Box
             sx={{
@@ -427,12 +445,9 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
 })
 
 
-const ONBOARDING_MAPPING = [
-  ['approvedSalary', 'approvedSalary', false],
-  ['approvedTravelAllowance', 'approvedTravelAllowance', false],
-  ['dateOfJoining', 'dateOfJoining', true],
-  ['iaMapped', 'iaMapped', false],
-]
+function isOnboarded(dto) {
+  return !!dto.dateOfJoining || dto.approvedSalary != null || !!dto.iaMapped
+}
 
 const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
   const [d, setD] = useState({
@@ -440,6 +455,8 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
     approvedTravelAllowance: initial.approvedTravelAllowance ?? '',
     dateOfJoining: (initial.dateOfJoining || '').slice(0, 10),
     iaMapped: !!initial.iaMapped,
+    contractStartDate: (initial.contractStartDate || '').slice(0, 10),
+    contractEndDate: (initial.contractEndDate || '').slice(0, 10),
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -457,9 +474,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
   //          Date of Joining becomes read-only so the joining date can't
   //          be silently rewritten post-hoc.
   const committeeApprovalIso = (initial.committeeDate || '').slice(0, 10)
-  const onboarded = !!initial.dateOfJoining
-    || initial.approvedSalary != null
-    || !!initial.iaMapped
+  const onboarded = isOnboarded(initial)
   const dojLocked = !!initial.dateOfJoining
   const todayIsoStr = todayIso()
 
@@ -468,7 +483,9 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
     String(d.approvedSalary ?? '') !== String(initial.approvedSalary ?? '') ||
     String(d.approvedTravelAllowance ?? '') !== String(initial.approvedTravelAllowance ?? '') ||
     (d.dateOfJoining || '') !== (initial.dateOfJoining || '').slice(0, 10) ||
-    !!d.iaMapped !== !!initial.iaMapped
+    !!d.iaMapped !== !!initial.iaMapped ||
+    d.contractStartDate !== (initial.contractStartDate || '').slice(0, 10) ||
+    d.contractEndDate !== (initial.contractEndDate || '').slice(0, 10)
 
   const validate = useCallback(() => {
     const salary = Number(d.approvedSalary)
@@ -490,6 +507,9 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
       if (committeeApprovalIso && d.dateOfJoining < committeeApprovalIso) {
         return 'Date of joining cannot be earlier than the committee approval date.'
       }
+    }
+    if (d.contractStartDate && d.contractEndDate && d.contractEndDate <= d.contractStartDate) {
+      return 'Contract end date must be after the contract start date.'
     }
     return ''
   }, [d, dojLocked, todayIsoStr, committeeApprovalIso])
@@ -517,7 +537,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
         : 'Confirm salary, travel allowance, joining date and IA mapping.'}
       action={
         <Stack direction="row" spacing={1} alignItems="center">
-          <Chip size="small" color="success" icon={<CheckCircleOutlineIcon />} label="Committee approved" />
+          <Chip size="small" color="success" icon={<CheckCircleOutlineIcon />} label="Committee selected" />
           {onboarded && (
             <Chip
               size="small" color="success" variant="outlined"
@@ -540,6 +560,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
           <DateField
+            editable
             value={d.dateOfJoining}
             onChange={set('dateOfJoining')}
             label={dojLocked ? 'Date of joining (locked)' : 'Date of joining *'}
@@ -556,6 +577,23 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
             <MenuItem value="no">No</MenuItem>
             <MenuItem value="yes">Yes</MenuItem>
           </TextField>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 3 }}>
+          <DateField
+            editable
+            value={d.contractStartDate}
+            onChange={set('contractStartDate')}
+            label="Contract start date"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 3 }}>
+          <DateField
+            editable
+            value={d.contractEndDate}
+            onChange={set('contractEndDate')}
+            label="Contract end date"
+            inputProps={d.contractStartDate ? { min: d.contractStartDate } : undefined}
+          />
         </Grid>
       </Grid>
       {error && (
@@ -588,19 +626,20 @@ const RecommendationSelect = memo(function RecommendationSelect({ value, onChang
 // of the candidate, not a next-stage recommendation.
 const COMMITTEE_DECISION_OPTIONS = ['Selected', 'Not Recommended', 'Hold']
 
-// UAT 2026-12-17 — all reviewer dates are now "today" anchored +
-// read-only. `onChange` stays in the signature so callers don't need
-// to rewrite; it's just never invoked.
-const DateField = memo(function DateField({ value, label, inputProps, disabled }) {
+// UAT 2026-12-17 — reviewer decision dates are "today" anchored and
+// read-only. Dates HO Maker actually chooses (joining, contract) pass
+// `editable`.
+const DateField = memo(function DateField({ value, onChange, label, inputProps, disabled, editable }) {
   return (
     <TextField
       fullWidth size="small" type="date" label={label}
       InputLabelProps={{ shrink: true }}
       value={value}
-      InputProps={{ readOnly: true }}
+      onChange={editable ? (e) => onChange(e.target.value) : undefined}
+      InputProps={{ readOnly: !editable }}
       inputProps={inputProps}
       disabled={disabled}
-      helperText="Auto-filled with today's date"
+      helperText={editable ? undefined : "Auto-filled with today's date"}
     />
   )
 })
@@ -661,7 +700,7 @@ function SaveRow({ onSave, saving, label, color = 'primary', dirty = true }) {
 // glance that the stage is done.
 function SavedChip({ status, date }) {
   if (!status) return null
-  const color = status === 'Recommended' ? 'success'
+  const color = status === 'Recommended' || status === 'Selected' ? 'success'
     : status === 'Not Recommended' ? 'error' : 'warning'
   const dateLabel = date ? new Date(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : null
   return (

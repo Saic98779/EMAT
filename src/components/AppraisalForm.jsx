@@ -450,7 +450,7 @@ export default function AppraisalForm({
       } else if (!isClusterExpert && !isSde) {
         await createM.mutateAsync(toCreatePayload(withStage, registrationId))
       } else {
-        onSaved?.('No appraisal exists yet — GT must submit one first.', 'warning')
+        onSaved?.('No appraisal exists yet — the Field Manager must submit one first.', 'warning')
         return
       }
 

@@ -60,7 +60,7 @@ export default function CheckerQueue({ mode = 'checker' } = {}) {
     ? {
         overline: 'Approvals',
         title: 'Content Approvals (HO Maker)',
-        subtitle: 'Review submissions from GT PMU. Approving forwards the record to HO Checker for final sign-off; rejecting or reverting ends the chain here.',
+        subtitle: 'Review submissions from PMU. Approving forwards the record to HO Checker for final sign-off; rejecting or reverting ends the chain here.',
       }
     : {
         overline: 'Approvals',
@@ -387,7 +387,7 @@ function EmptyState({ filter, typeLabel, totalCount }) {
   const copy = (() => {
     if (totalCount === 0) return {
       title: `No ${typeLabel.toLowerCase()} submissions yet`,
-      body: 'When GT PMU submits one, it will appear here for your review.',
+      body: 'When PMU submits one, it will appear here for your review.',
     }
     if (filter === 'pending') return {
       title: 'Inbox zero — nothing pending',

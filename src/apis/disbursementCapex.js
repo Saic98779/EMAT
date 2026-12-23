@@ -142,7 +142,10 @@ function shapeInvoice(r = {}) {
     valueOfServiceItemsSupplied: value,
     igstAt18Percent: igst,
     totalAmount: total,
-    eventOrExposureVisitName: str(r.eventOrExposureVisitName),
+    // InvoiceDto has no `detailsOfItems` column yet, so the item list rides
+    // in `eventOrExposureVisitName` (unused for CAPEX). The review screens
+    // already read it back from there. Move it once backend adds the field.
+    eventOrExposureVisitName: str(r.detailsOfItems) || str(r.eventOrExposureVisitName),
   }
 }
 
@@ -264,7 +267,7 @@ export function toFormValues(dto = {}) {
 export function stageOf(dto = {}) {
   if (dto.recommendation === true) return 'Recommended'
   if (dto.recommendation === false) return 'Not Recommended'
-  if (dto.gtCapexVerificationComments) return 'GT Verified'
+  if (dto.gtCapexVerificationComments) return 'Field Manager Verified'
   return 'BSE Submitted'
 }
 

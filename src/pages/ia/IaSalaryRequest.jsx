@@ -33,7 +33,7 @@ export default function IaSalaryRequest() {
         <Chip label="New Request · BSE Salary" sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }} />
         <Typography variant="h4">Raise BSE Salary Disbursement</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 640, mx: 'auto' }}>
-          Submit the salary claim with the Invoice attached. It goes to the GT field team for verification and approval.
+          Submit the salary claim with the Invoice attached. It goes to the Field Manager for verification and approval.
         </Typography>
       </Box>
 
@@ -44,12 +44,12 @@ export default function IaSalaryRequest() {
 
       <Paper elevation={3} sx={{ position: 'sticky', bottom: 16, mt: 3, p: 1.5, borderRadius: 3, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
         <Button color="inherit" onClick={() => navigate('/ia/requests')}>Cancel</Button>
-        <Button variant="contained" startIcon={<SendIcon />} onClick={submit}>Submit to GT</Button>
+        <Button variant="contained" startIcon={<SendIcon />} onClick={submit}>Submit to Field Manager</Button>
       </Paper>
 
       <Snackbar open={!!toast} autoHideDuration={7000} onClose={() => setToast('')} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         <Alert severity={toast === 'done' ? 'success' : 'warning'} variant="filled">
-          {toast === 'done' ? 'Request submitted to GT for approval.' : toast}
+          {toast === 'done' ? 'Request submitted to Field Manager for approval.' : toast}
         </Alert>
       </Snackbar>
     </Box>

@@ -126,7 +126,7 @@ const SdeDecisionBar = memo(function SdeDecisionBar({
       return
     }
     if (d.kind === DECISION.REVERT && !trimmed) {
-      onDone?.({ severity: 'warning', msg: 'Please add remarks telling GT what needs to change.' })
+      onDone?.({ severity: 'warning', msg: 'Please add remarks telling the Field Manager what needs to change.' })
       return
     }
     setPendingDecision(d)
@@ -307,7 +307,7 @@ const SdeDecisionBar = memo(function SdeDecisionBar({
             <TextField
               value={comments}
               onChange={(e) => setComments(e.target.value.slice(0, 2000))}
-              placeholder="Optional — required if rejecting or sending back to GT"
+              placeholder="Optional — required if rejecting or sending back to Field Manager"
               fullWidth
               size="small"
               multiline
@@ -492,7 +492,7 @@ function RecordedBanner({ kind, label, comments }) {
   const title =
     kind === DECISION.APPROVE ? 'Approval recorded'
     : kind === DECISION.REJECT ? 'Rejection recorded'
-    : kind === DECISION.REVERT ? 'L2 sent back to GT'
+    : kind === DECISION.REVERT ? 'L2 sent back to Field Manager'
     : 'Decision recorded'
   return (
     <Box
@@ -580,19 +580,19 @@ function confirmTitle(kind, iaName) {
   const suffix = iaName ? ` for ${iaName}?` : '?'
   if (kind === DECISION.APPROVE) return `Approve L2${suffix}`
   if (kind === DECISION.REJECT) return `Reject L2${suffix}`
-  if (kind === DECISION.REVERT) return `Send L2 back to GT${suffix}`
+  if (kind === DECISION.REVERT) return `Send L2 back to Field Manager${suffix}`
   return `Confirm decision${suffix}`
 }
 function confirmBody(kind) {
   if (kind === DECISION.APPROVE) return 'This saves the review notes you filled in above, records SDE approval, and advances the workflow to Cluster Expert comments. Recorded in the audit trail.'
-  if (kind === DECISION.REJECT) return 'This saves your review notes, marks the L2 as rejected, and closes the workflow. Your remarks will be shown to GT.'
-  if (kind === DECISION.REVERT) return 'This saves your review notes and sends the L2 back to GT for revisions. GT will be able to edit + resubmit — your remarks below are shown to them so they know what to fix.'
+  if (kind === DECISION.REJECT) return 'This saves your review notes, marks the L2 as rejected, and closes the workflow. Your remarks will be shown to the Field Manager.'
+  if (kind === DECISION.REVERT) return 'This saves your review notes and sends the L2 back to Field Manager for revisions. They will be able to edit + resubmit — your remarks below are shown to them so they know what to fix.'
   return 'Recorded in the audit trail.'
 }
 function confirmAction(kind) {
   if (kind === DECISION.APPROVE) return 'Confirm approval'
   if (kind === DECISION.REJECT) return 'Confirm rejection'
-  if (kind === DECISION.REVERT) return 'Send back to GT'
+  if (kind === DECISION.REVERT) return 'Send back to Field Manager'
   return 'Confirm'
 }
 function formatDate(iso) {

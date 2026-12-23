@@ -257,7 +257,7 @@ function copyForRole(role) {
         titlePrefix: 'Review appraisal for',
         titleFallback: 'Review the L2 appraisal',
         remarksLabel: 'Approval remarks',
-        remarksPlaceholder: 'Optional — required if rejecting or sending back to GT',
+        remarksPlaceholder: 'Optional — required if rejecting or sending back to Field Manager',
       }
     case REVIEWER_ROLES.CLUSTER_EXPERT:
       return {
@@ -273,7 +273,7 @@ function copyForRole(role) {
         titlePrefix: 'Final review of',
         titleFallback: 'Final HO Maker sign-off',
         remarksLabel: 'HO Maker remarks',
-        remarksPlaceholder: 'Optional — required if rejecting or sending back to GT',
+        remarksPlaceholder: 'Optional — required if rejecting or sending back to Field Manager',
       }
     default:
       return {
@@ -310,7 +310,7 @@ const DecisionBar = memo(function DecisionBar({
       return
     }
     if (d.kind === DECISION.REVERT && !trimmed) {
-      onValidationFail?.({ severity: 'warning', msg: 'Please add remarks telling GT what needs to change.' })
+      onValidationFail?.({ severity: 'warning', msg: 'Please add remarks telling the Field Manager what needs to change.' })
       return
     }
     if (d.kind === DECISION.COMMENT && !trimmed) {
@@ -538,15 +538,15 @@ function confirmTitleFor(kind, iaName) {
   const suffix = iaName ? ` for ${iaName}?` : '?'
   if (kind === DECISION.APPROVE) return `Approve L2${suffix}`
   if (kind === DECISION.REJECT) return `Reject L2${suffix}`
-  if (kind === DECISION.REVERT) return `Send L2 back to GT${suffix}`
+  if (kind === DECISION.REVERT) return `Send L2 back to Field Manager${suffix}`
   if (kind === DECISION.COMMENT) return `Submit CE comments${suffix}`
   return `Confirm decision${suffix}`
 }
 
 function confirmBodyFor(kind) {
   if (kind === DECISION.APPROVE) return 'This advances the workflow to the next reviewer. Recorded in the audit trail.'
-  if (kind === DECISION.REJECT) return 'This rejects the L2 submission. The workflow terminates here — your remarks will be shown to GT.'
-  if (kind === DECISION.REVERT) return 'GT will be able to edit and resubmit the appraisal. Your remarks below will be shown to them so they know what to fix.'
+  if (kind === DECISION.REJECT) return 'This rejects the L2 submission. The workflow terminates here — your remarks will be shown to the Field Manager.'
+  if (kind === DECISION.REVERT) return 'The Field Manager will be able to edit and resubmit the appraisal. Your remarks below will be shown to them so they know what to fix.'
   if (kind === DECISION.COMMENT) return 'Your comments will be forwarded to the HO Maker for final decision.'
   return 'Recorded in the audit trail.'
 }
@@ -554,7 +554,7 @@ function confirmBodyFor(kind) {
 function confirmActionFor(kind) {
   if (kind === DECISION.APPROVE) return 'Confirm approval'
   if (kind === DECISION.REJECT) return 'Confirm rejection'
-  if (kind === DECISION.REVERT) return 'Send back to GT'
+  if (kind === DECISION.REVERT) return 'Send back to Field Manager'
   if (kind === DECISION.COMMENT) return 'Submit comments'
   return 'Confirm'
 }
@@ -567,7 +567,7 @@ function RecordedBanner({ kind, label, comments }) {
   const title =
     kind === DECISION.APPROVE ? 'Approval recorded'
     : kind === DECISION.REJECT ? 'Rejection recorded'
-    : kind === DECISION.REVERT ? 'L2 sent back to GT'
+    : kind === DECISION.REVERT ? 'L2 sent back to Field Manager'
     : kind === DECISION.COMMENT ? 'CE comments submitted'
     : 'Decision recorded'
   return (

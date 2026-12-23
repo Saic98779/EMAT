@@ -204,7 +204,7 @@ export default function MpaCapacityBuildingOfficials() {
 
       <PageHeader
         title="Capacity Building of IA Officials"
-        subtitle="Raise the disbursement note. Routes to GT PMU (event comments) → SIDBI HO Maker (recommendation)."
+        subtitle="Raise the disbursement note. Routes to PMU (event comments) → SIDBI HO Maker (recommendation)."
       />
 
       <Stack spacing={2.5}>

@@ -66,8 +66,6 @@ import HoDisbursementApprovals from './pages/ho/HoDisbursementApprovals'
 import HoDisbursementReview from './pages/ho/HoDisbursementReview'
 import HoBseApprovals from './pages/ho/HoBseApprovals'
 import HoBseReview from './pages/ho/HoBseReview'
-import PanelSubmissionQueue from './pages/ho/PanelSubmissionQueue'
-import PanelSubmissionUpload from './pages/ho/PanelSubmissionUpload'
 import HoCapacityBuildingReview from './pages/ho/HoCapacityBuildingReview'
 
 import PmuDashboard from './pages/pmu/PmuDashboard'
@@ -300,10 +298,10 @@ export default function App() {
         <Route path="/sde/capacity-building-officials" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingReview /></DenyRawRoles>} />
         <Route path="/sde/action-plan" element={<DenyRawRoles roles={['CLUSTER_EXPERT']}><ActionPlan /></DenyRawRoles>} />
         <Route path="/sde/bse/:uuid/ho-review" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoBseReview /></DenyRawRoles>} />
-        {/* Panel Submissions moved from HO Maker → HO Checker on 2026-09-28.
-            Deny SDE + CE + HO Maker; only HO Checker can access. */}
-        <Route path="/sde/panel-submissions" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE', 'SIDBI_HO_MAKER']}><PanelSubmissionQueue /></DenyRawRoles>} />
-        <Route path="/sde/panel-submissions/:uuid" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE', 'SIDBI_HO_MAKER']}><PanelSubmissionUpload /></DenyRawRoles>} />
+        {/* UAT 2026-12-17 — HO Checker's panel-letter step was dropped; HO Maker
+            attaches the MoM on the BSE review page. Old links land on IA
+            Approvals. */}
+        <Route path="/sde/panel-submissions/*" element={<Navigate to="/sde/ia-approvals" replace />} />
         {/* HO Maker's Content Approvals — reuses the same CheckerQueue
             / CheckerReview shells with mode="maker" so the write-side
             targets makerStatus instead of checkerStatus, and the

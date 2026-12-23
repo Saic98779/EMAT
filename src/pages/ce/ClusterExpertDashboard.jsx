@@ -65,7 +65,7 @@ export default function ClusterExpertDashboard() {
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Awaiting your comments" subtitle="Appraisals submitted by the GT field team.">
+          <SectionCard title="Awaiting your comments" subtitle="Appraisals submitted by the Field Manager.">
             {isLoading && ias.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>
             ) : pending.length === 0 ? (

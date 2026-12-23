@@ -22,7 +22,7 @@ export default function RaiseDisbursal() {
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/bse/disbursals')} sx={{ mb: 2 }}>Disbursals</Button>
       <Box textAlign="center" mb={3}>
         <Typography variant="h4">Raise disbursal request</Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.5 }}>Claim field expenses. Approved by GT (L1) then SIDBI SDE (L2) before release.</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.5 }}>Claim field expenses. Approved by Field Manager (L1) then SIDBI SDE (L2) before release.</Typography>
       </Box>
 
       <Card>
@@ -48,7 +48,7 @@ export default function RaiseDisbursal() {
       </Card>
 
       <Snackbar open={toast} autoHideDuration={7000} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
-        <Alert severity="success" variant="filled">Disbursal request raised — awaiting GT (L1) approval.</Alert>
+        <Alert severity="success" variant="filled">Disbursal request raised — awaiting Field Manager (L1) approval.</Alert>
       </Snackbar>
     </Box>
   )

@@ -273,7 +273,7 @@ export default function BseCandidate() {
         <Chip label="BSE Onboarding · Candidate Proposal" sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }} />
         <Typography variant="h4">Propose a BSE Candidate</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 640, mx: 'auto' }}>
-          To be filled by GT Field Manager. Captures candidate profile, salary expectations, documents and your recommendation for the selected Industry Association.
+          To be filled by Field Manager. Captures candidate profile, salary expectations, documents and your recommendation for the selected Industry Association.
         </Typography>
       </Box>
 

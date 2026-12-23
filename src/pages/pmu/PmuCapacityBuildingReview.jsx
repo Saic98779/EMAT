@@ -215,7 +215,7 @@ function ReviewPanel({ dto, onDone }) {
             : <Typography variant="body2" color="text.disabled">Not recorded.</Typography>}
         </SubCard>
 
-        <SubCard title="GT PMU — Event Organisation, Outcome & Impact" accent="primary">
+        <SubCard title="PMU — Event Organisation, Outcome & Impact" accent="primary">
           <TextField
             fullWidth multiline minRows={4} size="small"
             label="Comments on event organisation and its outcome and impact"

@@ -565,7 +565,7 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       // exclusive and depend on Employment Status. Shared label groups
       // them visually; each field stays distinct underneath so the data
       // keeps its semantic home.
-      { name: 'current_salary', label: 'Current Salary (₹ / month)', type: 'number', span: 12, prefix: '₹',
+      { name: 'current_salary', label: 'Current / Last Drawn Salary (₹ / month)', type: 'number', span: 12, prefix: '₹',
         showIf: (v) => v.employment_status === 'Working', required: true,
         validate: (v) => {
           if (v === '' || v == null) return ''
@@ -582,8 +582,15 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
           if (Number(v) <= 0) return 'Notice period must be greater than 0.'
           return ''
         } },
-      { name: 'last_drawn_salary', label: 'Last Drawn Salary (₹ / month)', type: 'number', span: 12, prefix: '₹',
-        showIf: (v) => v.employment_status === 'Resigned', required: true },
+      { name: 'last_drawn_salary', label: 'Current / Last Drawn Salary (₹ / month)', type: 'number', span: 12, prefix: '₹',
+        showIf: (v) => v.employment_status === 'Resigned', required: true,
+        validate: (v) => {
+          if (v === '' || v == null) return ''
+          const n = Number(v)
+          if (!Number.isFinite(n)) return 'Enter a valid amount'
+          if (n <= 0) return 'Last drawn salary must be greater than 0.'
+          return ''
+        } },
       { name: 'resignation_doc', label: 'Resignation Acceptance / Relieving Letter', type: 'file', span: 12,
         showIf: (v) => v.employment_status === 'Resigned', required: true },
       { name: 'expected_salary', label: 'Expected Salary (₹ / month)', type: 'number', span: 6, prefix: '₹', required: true,
@@ -681,8 +688,8 @@ export const salarySchema = {
           if (isNaN(s) || isNaN(d)) return isNaN(add) ? '' : add
           return Math.round((s * d) / 30) + add
         } },
-      { name: 'gt_comments_attendance', label: 'GT Comments on BSE attendance', type: 'textarea', span: 6 },
-      { name: 'gt_comments_additional', label: 'GT Comments on additional payment, if any', type: 'textarea', span: 6 },
+      { name: 'gt_comments_attendance', label: 'Field Manager Comments on BSE attendance', type: 'textarea', span: 6 },
+      { name: 'gt_comments_additional', label: 'Field Manager Comments on additional payment, if any', type: 'textarea', span: 6 },
     ] },
   ],
 }
@@ -806,7 +813,7 @@ export const capexSchema = {
       { name: 'tds_na_reason', label: 'If TDS not applicable — reason', type: 'text', span: 8 },
       { name: 'amount_recommended', label: 'Amount Recommended for Disbursement', type: 'number', span: 4, prefix: '₹' },
       { name: 'account_code', label: 'Account Code payment to be made', type: 'text', span: 4, default: 'EX1909010', readOnly: true },
-      { name: 'gt_comments_capex', label: 'GT Comments on CAPEX Verification in IA premises', type: 'textarea', span: 12 },
+      { name: 'gt_comments_capex', label: 'Field Manager Comments on CAPEX Verification in IA premises', type: 'textarea', span: 12 },
       { name: 'compliance', label: 'Compliance of Pre-disbursement Terms & conditions', type: 'yesno', span: 5 },
       { name: 'recommendation', label: 'Recommendation', type: 'textarea', span: 12 },
     ] },

@@ -257,11 +257,13 @@ function ExpandedDetail({ d, rows }) {
                     <TableCell width={40}>#</TableCell>
                     <TableCell>BSE</TableCell>
                     <TableCell>Salary Month</TableCell>
-                    <TableCell align="right">Salary Days</TableCell>
-                    <TableCell align="right">Paid Days</TableCell>
+                    <TableCell align="right">Working Days</TableCell>
+                    <TableCell align="right">Gross (₹)</TableCell>
+                    <TableCell align="right">PF (₹)</TableCell>
+                    <TableCell align="right">Deductions (₹)</TableCell>
                     <TableCell align="right">Additional (₹)</TableCell>
                     <TableCell>Reason</TableCell>
-                    <TableCell>GT Attendance</TableCell>
+                    <TableCell>Field Manager Attendance</TableCell>
                     <TableCell align="right">Payment (₹)</TableCell>
                   </TableRow>
                 </TableHead>
@@ -272,9 +274,11 @@ function ExpandedDetail({ d, rows }) {
                       <TableCell>
                         <Typography fontWeight={600} fontSize="0.88rem">{r.bseName || '—'}</Typography>
                       </TableCell>
-                      <TableCell>{r.salaryMonth || '—'}</TableCell>
-                      <TableCell align="right">{r.salaryDays ?? '—'}</TableCell>
-                      <TableCell align="right">{r.paidDays ?? '—'}</TableCell>
+                      <TableCell>{[r.salaryMonth, r.salaryYear].filter(Boolean).join(' ') || '—'}</TableCell>
+                      <TableCell align="right">{r.workingDays ?? '—'}</TableCell>
+                      <TableCell align="right">{formatMoney(r.monthlySalary)}</TableCell>
+                      <TableCell align="right">{formatMoney(r.pf)}</TableCell>
+                      <TableCell align="right">{formatMoney(r.deductionAmount)}</TableCell>
                       <TableCell align="right">{formatMoney(r.additionalAmount)}</TableCell>
                       <TableCell sx={{ color: r.additionalAmountReason ? 'text.primary' : 'text.disabled' }}>
                         {r.additionalAmountReason || '—'}
@@ -290,7 +294,7 @@ function ExpandedDetail({ d, rows }) {
                     </TableRow>
                   ))}
                   <TableRow sx={{ bgcolor: 'grey.50' }}>
-                    <TableCell colSpan={8} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
+                    <TableCell colSpan={10} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
                       TOTAL
                     </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'primary.dark', fontSize: '0.95rem' }}>

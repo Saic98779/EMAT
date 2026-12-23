@@ -125,7 +125,7 @@ export function DataProvider({ children }) {
       category: f.category || 'Miscellaneous',
       date: f.date || today(),
       status: 'GT Approval (L1)',
-      flow: 'Awaiting GT (L1) → SIDBI (L2)',
+      flow: 'Awaiting Field Manager (L1) → SIDBI (L2)',
     }
     setDisbursals((prev) => [d, ...prev])
     return id
@@ -167,7 +167,7 @@ export function DataProvider({ children }) {
       amount: payout,
       invoiceNo: f.invoice_number || '—',
       date: today(),
-      status: 'Submitted to GT',
+      status: 'Submitted to Field Manager',
       docs: docs || [],
     }
     setSalaryRequests((prev) => [req, ...prev])
@@ -220,7 +220,7 @@ export function DataProvider({ children }) {
       recommendation: f.recommendation || '—',
       recommendationDate: f.recommendation_date || today(),
       submitted: today(),
-      status: 'Proposed by GT',
+      status: 'Proposed by Field Manager',
     }
     setBseCandidates((prev) => [c, ...prev])
     return id
@@ -237,7 +237,7 @@ export function DataProvider({ children }) {
       category: 'CAPEX',
       date: today(),
       status: 'GT Approval (L1)',
-      flow: 'Awaiting GT (L1) → SIDBI (L2)',
+      flow: 'Awaiting Field Manager (L1) → SIDBI (L2)',
     }
     setDisbursals((prev) => [d, ...prev])
     return id

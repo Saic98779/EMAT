@@ -10,6 +10,7 @@ import DocUpload from '../../components/DocUpload'
 import {
   getBseRecommendation,
   fromDto,
+  committeeDecisionOf,
 } from '../../apis/bseRecommendations'
 
 // GT Field Team view of a proposed BSE candidate. Read-only across all four
@@ -25,13 +26,13 @@ function statusColor(status) {
     case 'Committee reviewed':
     case 'HO reviewed': return 'info'
     case 'PMU reviewed': return 'warning'
-    case 'Proposed by GT': return 'primary'
+    case 'Proposed by Field Manager': return 'primary'
     default: return 'default'
   }
 }
 
 const STAGES = [
-  { key: 'gt', label: 'GT (Field)' },
+  { key: 'gt', label: 'Field Manager' },
   { key: 'pmu', label: 'PMU' },
   { key: 'ho', label: 'HO' },
   { key: 'committee', label: 'Committee' },
@@ -44,7 +45,7 @@ function stageValues(dto, key) {
   if (!dto) return { status: '', date: '', remarks: '' }
   if (key === 'committee') {
     return {
-      status: dto.committeeRecommendation || '',
+      status: committeeDecisionOf(dto),
       date: dto.committeeDate || '',
       remarks: dto.committeeRemarks || '',
     }
@@ -113,7 +114,7 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
             <Chip size="small" color={statusColor(view.status)} label={view.status} />
             <Box sx={{ flexGrow: 1 }} />
             <Typography variant="body2" color="text.secondary">
-              Submitted {view.submitted} · {view.ia}
+              Submitted {view.submitted} · Industry Association: {view.ia}
             </Typography>
           </Stack>
 
@@ -124,9 +125,8 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
             <Field label="Experience" value={view.experience} />
             <Field label="Employment status" value={view.employmentStatus} />
             <Field label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
-            <Field label="Current salary" value={view.currentSalary != null ? `₹${view.currentSalary}` : '—'} />
+            <Field label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
             <Field label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-            <Field label="Last drawn salary" value={view.lastDrawnSalary != null ? `₹${view.lastDrawnSalary}` : '—'} />
             <Field label="Resume status" value={view.resumeStatus} />
           </Grid>
         </CardContent>
@@ -183,7 +183,7 @@ function StageRow({ label, status, date, remarks }) {
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
       <Typography variant="subtitle2" sx={{ minWidth: 100 }}>{label}</Typography>
       <Chip size="small"
-        color={status === 'Recommended' ? 'success' : status === 'Not Recommended' ? 'error' : 'default'}
+        color={status === 'Recommended' || status === 'Selected' ? 'success' : status === 'Not Recommended' ? 'error' : 'default'}
         label={decided ? status : 'Pending'}
         sx={{ fontWeight: 600 }} />
       <Typography variant="body2" color="text.secondary" sx={{ minWidth: 110 }}>

@@ -43,7 +43,7 @@ export default function HoDisbursementApprovals() {
         title="Vendor Disbursements"
         subtitle={initialLoading
           ? 'Loading…'
-          : `${filtered.length} GT-verified disbursement${filtered.length === 1 ? '' : 's'} ready for HO decision (${rows.length - gtVerified.length} awaiting GT)`}
+          : `${filtered.length} verified disbursement${filtered.length === 1 ? '' : 's'} ready for HO decision (${rows.length - gtVerified.length} awaiting Field Manager)`}
         action={
           <Button variant="outlined" startIcon={refetching ? <CircularProgress size={16} /> : <RefreshIcon />}
             onClick={() => refetch()} disabled={isLoading}>

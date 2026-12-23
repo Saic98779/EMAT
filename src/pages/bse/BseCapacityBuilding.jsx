@@ -334,7 +334,7 @@ export default function BseCapacityBuilding() {
       <PageHeader
         overline="Disbursement · IA members"
         title="Disbursement Note Format for Capacity Building of IA members"
-        subtitle="Raise the disbursement note. Routes to GT Field Manager (event comments) → SIDBI SDE (recommendation)."
+        subtitle="Raise the disbursement note. Routes to Field Manager (event comments) → SIDBI SDE (recommendation)."
       />
 
       <Stack spacing={2.5}>

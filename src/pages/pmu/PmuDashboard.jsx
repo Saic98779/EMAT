@@ -51,8 +51,8 @@ export default function PmuDashboard() {
       <GreetingBanner
         date={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
         greeting={`Welcome, ${roleInfo?.user?.name?.split(' ')[0] || 'PMU Reviewer'}`}
-        subtitle="Review BSE candidates the GT Field Manager has recommended and record your PMU decision with remarks."
-        badge="GT PMU"
+        subtitle="Review BSE candidates the Field Manager has recommended and record your PMU decision with remarks."
+        badge="PMU"
         action={
           <Button variant="contained" endIcon={<EastIcon />} onClick={() => navigate('/gt/pmu/queue')}
             sx={{ bgcolor: 'common.white', color: 'primary.dark', '&:hover': { bgcolor: 'grey.100' } }}>
@@ -64,14 +64,14 @@ export default function PmuDashboard() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error.message || 'Failed to load BSE recommendations'}</Alert>}
 
       <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="team" value={reviewable.length} label="Recommended by GT" accent="primary" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="team" value={reviewable.length} label="Recommended by Field Manager" accent="primary" /></Grid>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending.length} label="Awaiting your decision" accent="warning" /></Grid>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={decided.length} label="Decided" accent="success" /></Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Awaiting your decision" subtitle="Candidates the GT Field Manager has recommended.">
+          <SectionCard title="Awaiting your decision" subtitle="Candidates the Field Manager has recommended.">
             {isLoading && all.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>
             ) : pending.length === 0 ? (

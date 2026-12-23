@@ -163,7 +163,7 @@ export default function IaEdit() {
         <Chip label="SDE · Edit Registration" sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }} />
         <Typography variant="h4">Edit In-Principle Registration</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 620, mx: 'auto' }}>
-          {ia?.name} — modify any field submitted by the GT field team before granting L1 approval.
+          {ia?.name} — modify any field submitted by the Field Manager before granting L1 approval.
           State and IA name were captured up-front on the eligibility matrix.
         </Typography>
       </Box>

@@ -17,7 +17,7 @@ export default function IaRequests() {
     <Box>
       <PageHeader
         title="BSE Salary Requests"
-        subtitle="Disbursement requests you have raised with the GT field team."
+        subtitle="Disbursement requests you have raised with the Field Manager."
         action={<Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/ia/requests/new')}>New Request</Button>}
       />
       <Stack spacing={2}>

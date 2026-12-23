@@ -63,7 +63,7 @@ export default function GtSalaryRequests() {
         title="BSE Salary Requests"
         subtitle={initialLoading
           ? 'Loading…'
-          : `${buckets.pending.length} awaiting GT verification · ${buckets.verified.length} already verified`}
+          : `${buckets.pending.length} awaiting Field Manager verification · ${buckets.verified.length} already verified`}
         action={
           <Button variant="outlined"
             startIcon={refetching ? <CircularProgress size={16} /> : <RefreshIcon />}
@@ -125,7 +125,7 @@ export default function GtSalaryRequests() {
                   <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
                     <Typography color="text.secondary">
                       {tab === 'pending'
-                        ? 'No salary requests waiting for GT verification.'
+                        ? 'No salary requests waiting for Field Manager verification.'
                         : 'No verified salary requests yet.'}
                     </Typography>
                   </TableCell>
@@ -183,7 +183,7 @@ const QueueRow = memo(function QueueRow({ row, onOpen }) {
       <TableCell>
         {verified
           ? <Chip size="small" color="success" label={`Verified · ${row.verifiedBy}`} />
-          : <Chip size="small" color="warning" variant="outlined" label="Awaiting GT" />}
+          : <Chip size="small" color="warning" variant="outlined" label="Awaiting Field Manager" />}
       </TableCell>
       <TableCell align="right">
         <Button size="small" variant={verified ? 'text' : 'contained'}
@@ -275,7 +275,7 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
       onToast({ severity: 'success', msg: 'Verified and sent to HO Maker.' })
       onClose()
     } catch (err) {
-      onToast({ severity: 'error', msg: err.message || 'Failed to save GT review.' })
+      onToast({ severity: 'error', msg: err.message || 'Failed to save the review.' })
     }
   }, [row, details, comments, gtUsername, updateM, onClose, onToast])
 
@@ -289,7 +289,7 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
         <Stack direction="row" alignItems="center" spacing={1.5}>
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: '0.14em' }}>
-              GT verification
+              Field Manager verification
             </Typography>
             <Typography variant="h6" fontWeight={700} noWrap>{row.manpowerAgencyName || '—'}</Typography>
             <Typography variant="body2" color="text.secondary" noWrap>
@@ -317,14 +317,14 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
                       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <Typography fontWeight={700}>{d.bseName || `BSE ${i + 1}`}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {d.salaryMonth || '—'} · {d.salaryDays ?? d.paidDays ?? '—'} days · ₹{Number(d.paymentToBse || 0).toLocaleString('en-IN')}
+                          {[d.salaryMonth, d.salaryYear].filter(Boolean).join(' ') || '—'} · {d.workingDays ?? '—'} working days · ₹{Number(d.paymentToBse || 0).toLocaleString('en-IN')}
                         </Typography>
                       </Box>
                     </Stack>
                     <Stack spacing={1.25}>
                       <TextField
                         size="small" fullWidth multiline minRows={2}
-                        label="GT Comments on BSE attendance *"
+                        label="Field Manager Comments on BSE attendance *"
                         placeholder="Attendance verified against field logs…"
                         value={c.att}
                         onChange={(e) => setComment(k, 'att', e.target.value)}
@@ -332,7 +332,7 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
                       />
                       <TextField
                         size="small" fullWidth multiline minRows={2}
-                        label="GT Comments on additional payment to BSE, if any"
+                        label="Field Manager Comments on additional payment to BSE, if any"
                         value={c.add}
                         onChange={(e) => setComment(k, 'add', e.target.value)}
                         disabled={busy || verified}

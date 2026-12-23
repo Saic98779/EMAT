@@ -420,7 +420,7 @@ export function stageOf(dto = {}) {
   const rec = String(dto.recommendation || '').trim().toLowerCase()
   if (rec === RECOMMENDED.toLowerCase()) return RECOMMENDED
   if (rec) return NOT_RECOMMENDED
-  if (dto.gtCommentsOnEventOutcomeImpact) return 'GT Commented'
+  if (dto.gtCommentsOnEventOutcomeImpact) return 'Field Manager Commented'
   return 'BSE Submitted'
 }
 

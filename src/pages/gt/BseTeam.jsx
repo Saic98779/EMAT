@@ -28,7 +28,7 @@ function statusColor(status) {
     case 'Committee reviewed': return 'info'
     case 'HO reviewed': return 'info'
     case 'PMU reviewed': return 'warning'
-    case 'Proposed by GT': return 'primary'
+    case 'Proposed by Field Manager': return 'primary'
     default: return 'default'
   }
 }

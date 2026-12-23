@@ -217,7 +217,7 @@ export default function ProposalDetail({ backPath = '/gt/ias' }) {
                   L2"): render the editable form for review + L2 sign-off.
                 – Stage 2 (Approved): read-only IA + appraisal. */}
             {isSde && ia.stage === 1 && ia.appraisal ? (
-              <SectionCard title="Detailed appraisal & Due Diligence" subtitle="Modify GT-submitted fields and add your Due Diligence comments. Saves via PUT to the appraisal.">
+              <SectionCard title="Detailed appraisal & Due Diligence" subtitle="Modify the fields submitted by the Field Manager and add your Due Diligence comments. Saves via PUT to the appraisal.">
                 <AppraisalForm
                   registrationId={ia.id}
                   onSaved={(msg, severity) => setToast({ severity, msg })}
@@ -230,7 +230,7 @@ export default function ProposalDetail({ backPath = '/gt/ias' }) {
                     kept as reference context. */}
                 {isSde && ia.stage === 1 && !ia.appraisal && (
                   <Alert severity="info">
-                    Waiting for the GT field team to submit the detailed appraisal. Once they do, you'll be able to review, edit the Due Diligence fields, and grant L2 approval from this page.
+                    Waiting for the Field Manager to submit the detailed appraisal. Once they do, you'll be able to review, edit the Due Diligence fields, and grant L2 approval from this page.
                   </Alert>
                 )}
                 <RegistrationDetailsResolved ia={ia} />

@@ -124,7 +124,7 @@ export default function PmuQueue() {
               <TableRow>
                 <TableCell>Candidate</TableCell>
                 <TableCell>Industry Association</TableCell>
-                <TableCell>GT decision</TableCell>
+                <TableCell>Field Manager decision</TableCell>
                 <TableCell>My decision</TableCell>
                 <TableCell align="right">Action</TableCell>
               </TableRow>
@@ -202,7 +202,7 @@ function emptyLineFor(filter) {
     case 'pending':          return 'Nothing pending your review.'
     case 'recommended':      return "You haven't recommended any candidates yet."
     case 'not_recommended':  return "You haven't marked any candidate as Not Recommended yet."
-    case 'all':              return 'No candidates have been forwarded by GT yet.'
+    case 'all':              return 'No candidates have been forwarded by the Field Manager yet.'
     default:                 return 'No records to show.'
   }
 }

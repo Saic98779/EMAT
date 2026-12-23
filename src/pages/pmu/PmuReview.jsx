@@ -19,7 +19,11 @@ import { toUpdatePayload, fromDto } from '../../apis/bseRecommendations'
 
 const RECOMMENDATION_OPTIONS = ['Recommended', 'Not Recommended', 'Hold']
 
-const todayIso = () => new Date().toISOString().slice(0, 10)
+// Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 function statusColor(status) {
   switch (status) {
@@ -27,7 +31,7 @@ function statusColor(status) {
     case 'Committee reviewed':
     case 'HO reviewed': return 'info'
     case 'PMU reviewed': return 'warning'
-    case 'Proposed by GT': return 'primary'
+    case 'Proposed by Field Manager': return 'primary'
     default: return 'default'
   }
 }
@@ -101,7 +105,7 @@ export default function PmuReview() {
             <Chip size="small" color={statusColor(view.status)} label={view.status} />
             <Box sx={{ flexGrow: 1 }} />
             <Typography variant="body2" color="text.secondary">
-              Submitted {view.submitted} · {view.ia}
+              Submitted {view.submitted} · Industry Association: {view.ia}
             </Typography>
           </Stack>
         </CardContent>
@@ -150,9 +154,8 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
         <ReadField label="Qualification" value={view.qualification} />
         <ReadField label="Experience" value={view.experience} />
         <ReadField label="Employment status" value={view.employmentStatus} />
-        <ReadField label="Current salary" value={view.currentSalary != null ? `₹${view.currentSalary}` : '—'} />
+        <ReadField label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
         <ReadField label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-        <ReadField label="Last drawn salary" value={view.lastDrawnSalary != null ? `₹${view.lastDrawnSalary}` : '—'} />
         <ReadField label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
         <ReadField label="Resume status" value={view.resumeStatus} />
       </Grid>

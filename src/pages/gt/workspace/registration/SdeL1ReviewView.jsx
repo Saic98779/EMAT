@@ -173,7 +173,7 @@ export const DecisionBar = memo(function DecisionBar({
       return
     }
     if (d.kind === DECISION.REVERT && !trimmed) {
-      onValidationFail?.({ severity: 'warning', msg: 'Please add remarks telling GT what needs to change.' })
+      onValidationFail?.({ severity: 'warning', msg: 'Please add remarks telling the Field Manager what needs to change.' })
       return
     }
     setPendingDecision(d)
@@ -233,7 +233,7 @@ export const DecisionBar = memo(function DecisionBar({
             <TextField
               value={comments}
               onChange={(e) => setComments(e.target.value.slice(0, 2000))}
-              placeholder="Optional — required if rejecting or sending back to GT"
+              placeholder="Optional — required if rejecting or sending back to Field Manager"
               fullWidth
               size="small"
               multiline
@@ -358,7 +358,7 @@ function RecordedBanner({ kind, label, comments }) {
   const title = kind === DECISION.APPROVE
     ? 'L1 approval recorded'
     : kind === DECISION.REVERT
-      ? 'L1 sent back to GT'
+      ? 'L1 sent back to Field Manager'
       : 'L1 rejection recorded'
   return (
     <Box
@@ -410,21 +410,21 @@ function buttonVariantFor(kind) {
 function confirmTitleFor(kind, iaName) {
   const suffix = iaName ? ` for ${iaName}?` : '?'
   if (kind === DECISION.APPROVE) return `Approve L1${suffix}`
-  if (kind === DECISION.REVERT) return `Send L1 back to GT${suffix}`
+  if (kind === DECISION.REVERT) return `Send L1 back to Field Manager${suffix}`
   return `Reject L1${suffix}`
 }
 function confirmBodyFor(kind) {
   if (kind === DECISION.APPROVE) {
-    return 'This grants In-Principle Approval and unlocks Sustainability for GT. The decision will be recorded in the audit trail.'
+    return 'This grants In-Principle Approval and unlocks Sustainability for the Field Manager. The decision will be recorded in the audit trail.'
   }
   if (kind === DECISION.REVERT) {
-    return 'GT will be able to edit and resubmit the L1 form. Your remarks below will be shown to them so they know what to fix.'
+    return 'The Field Manager will be able to edit and resubmit the L1 form. Your remarks below will be shown to them so they know what to fix.'
   }
-  return 'This rejects the L1 submission. The workflow will end at this stage. Your remarks below will be shown to GT.'
+  return 'This rejects the L1 submission. The workflow will end at this stage. Your remarks below will be shown to the Field Manager.'
 }
 function confirmActionFor(kind) {
   if (kind === DECISION.APPROVE) return 'Confirm approval'
-  if (kind === DECISION.REVERT) return 'Send back to GT'
+  if (kind === DECISION.REVERT) return 'Send back to Field Manager'
   return 'Confirm rejection'
 }
 

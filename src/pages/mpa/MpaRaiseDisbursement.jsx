@@ -261,7 +261,7 @@ export default function MpaRaiseDisbursement() {
         year,
         rows: annexureRows,
       })
-      setToast({ severity: 'success', msg: 'Disbursement request sent to GT Field Team for verification.' })
+      setToast({ severity: 'success', msg: 'Disbursement request sent to Field Manager for verification.' })
       setTimeout(() => navigate('/mpa'), 1200)
     } catch (err) {
       setToast({ severity: 'error', msg: err.message || 'Failed to submit. Please try again.' })
@@ -311,7 +311,7 @@ export default function MpaRaiseDisbursement() {
               <Typography variant="h5" fontWeight={700}>Raise Salary Disbursement</Typography>
               <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.25, maxWidth: 640 }}>
                 Pick a BSE, fill Annexure I, attach invoice details, and submit
-                to the GT Field Team for verification, then on to SIDBI HO Maker.
+                to the Field Manager for verification, then on to SIDBI HO Maker.
               </Typography>
             </Box>
             <Stack direction="row" spacing={1}>
@@ -414,7 +414,7 @@ export default function MpaRaiseDisbursement() {
           onClick={submit}
           disabled={busy}
         >
-          {busy ? 'Submitting…' : 'Submit to GT Field Team'}
+          {busy ? 'Submitting…' : 'Submit to Field Manager'}
         </Button>
       </Paper>
 

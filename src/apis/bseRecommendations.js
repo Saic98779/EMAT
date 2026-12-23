@@ -335,6 +335,7 @@ export function fromDto(dto = {}) {
     currentSalary: dto.currentSalary ?? null,
     noticePeriod: dto.noticePeriodDays ?? null,
     lastDrawnSalary: dto.lastDrawnSalary ?? null,
+    currentOrLastSalary: salaryFrom(dto),
     expectedSalary: dto.expectedSalary ?? 0,
     resumeStatus: dto.resumeStatus || '—',
     recommendation: dto.gtRecommendation || '—',
@@ -345,12 +346,32 @@ export function fromDto(dto = {}) {
   }
 }
 
+// UAT 2026-12-17 — the committee's positive decision is now recorded as
+// "Selected". Records saved before that carry "Recommended"; read both as
+// the same decision so older candidates keep their onboarding details.
+export function committeeDecisionOf(dto) {
+  const v = dto?.committeeRecommendation || ''
+  return v === 'Recommended' ? 'Selected' : v
+}
+
+export function isCommitteeSelected(dto) {
+  return committeeDecisionOf(dto) === 'Selected'
+}
+
+// Current salary (Working) and last drawn salary (Resigned) are mutually
+// exclusive, so review screens show them as one figure.
+function salaryFrom(dto) {
+  return dto.employmentStatus === 'Resigned'
+    ? dto.lastDrawnSalary ?? dto.currentSalary ?? null
+    : dto.currentSalary ?? dto.lastDrawnSalary ?? null
+}
+
 function statusFrom(dto) {
   if (dto.dateOfJoining) return 'Onboarded'
   if (dto.committeeRecommendation) return 'Committee reviewed'
   if (dto.hoRecommendation) return 'HO reviewed'
   if (dto.pmuRecommendation) return 'PMU reviewed'
-  if (dto.gtRecommendation) return 'Proposed by GT'
+  if (dto.gtRecommendation) return 'Proposed by Field Manager'
   return 'Draft'
 }
 

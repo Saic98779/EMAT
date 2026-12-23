@@ -14,7 +14,7 @@ export default function IaDashboard() {
   const { salaryRequests } = useData()
   const { roleInfo } = useAuth()
 
-  const pending = salaryRequests.filter((r) => r.status === 'Submitted to GT').length
+  const pending = salaryRequests.filter((r) => r.status === 'Submitted to Field Manager').length
   const approved = salaryRequests.filter((r) => /approv|disburs/i.test(r.status)).length
 
   return (
@@ -22,7 +22,7 @@ export default function IaDashboard() {
       <GreetingBanner
         date="Monday, 22 June 2026"
         greeting={roleInfo.user.title}
-        subtitle="Raise BSE salary disbursement requests, attach invoices, and track their approval by the GT field team."
+        subtitle="Raise BSE salary disbursement requests, attach invoices, and track their approval by the Field Manager."
         badge="Industry Association"
         action={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/ia/requests/new')}
@@ -34,7 +34,7 @@ export default function IaDashboard() {
 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="money" value={salaryRequests.length} label="Total requests" accent="primary" /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending} label="Awaiting GT approval" accent="warning" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending} label="Awaiting Field Manager approval" accent="warning" /></Grid>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={approved} label="Approved / disbursed" accent="success" /></Grid>
       </Grid>
 

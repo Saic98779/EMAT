@@ -45,7 +45,7 @@ function AuthHero() {
         </Typography>
         <Typography sx={{ color: alpha('#fff', 0.72), maxWidth: 440, mb: 5 }}>
           Industry Association onboarding, multi-level appraisal, and field operations — tracked
-          end to end across GT, SIDBI SDE and BSE teams.
+          end to end across Field Manager, PMU, SIDBI SDE and BSE teams.
         </Typography>
 
         <Stack direction="row" alignItems="center" spacing={1.5}>

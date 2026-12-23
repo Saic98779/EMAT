@@ -3,10 +3,10 @@
 export const ROLES = {
   gt: {
     key: 'gt',
-    label: 'GT Field Team',
+    label: 'Field Manager',
     tag: 'FIELD',
-    short: 'GT Team',
-    user: { name: 'Anita Desai', initials: 'AD', title: 'GT Field Team', email: 'anita.gt@emat.in' },
+    short: 'Field Manager',
+    user: { name: 'Anita Desai', initials: 'AD', title: 'Field Manager', email: 'anita.gt@emat.in' },
   },
   sde: {
     key: 'sde',
@@ -70,15 +70,15 @@ export const bseProfile = {
 // Salary disbursement requests raised by the IA (seed).
 export const salaryRequests = [
   { id: 'SR-101', agency: 'Skillforce Manpower Pvt. Ltd.', bse: 'Ravi Kumar', month: 'May-2026', amount: 32000, invoiceNo: 'INV-5567', date: '02 Jun 2026', status: 'Approved by GT', docs: ['Invoice-INV-5567.pdf', 'Attendance-May.xlsx'] },
-  { id: 'SR-102', agency: 'Skillforce Manpower Pvt. Ltd.', bse: 'Ravi Kumar', month: 'Jun-2026', amount: 32000, invoiceNo: 'INV-5601', date: '01 Jul 2026', status: 'Submitted to GT', docs: ['Invoice-INV-5601.pdf'] },
+  { id: 'SR-102', agency: 'Skillforce Manpower Pvt. Ltd.', bse: 'Ravi Kumar', month: 'Jun-2026', amount: 32000, invoiceNo: 'INV-5601', date: '01 Jul 2026', status: 'Submitted to Field Manager', docs: ['Invoice-INV-5601.pdf'] },
 ]
 
 export const disbursals = [
-  { id: 'DSB-344', amount: 6200, title: 'Field travel & per-diem — Surat cluster survey (2 days)', who: 'Arjun Nair', category: 'Travel & Per-diem', date: '20 Jun 2026', status: 'GT Approval (L1)', flow: 'Awaiting GT (L1) → SIDBI (L2)' },
-  { id: 'DSB-341', amount: 8450, title: 'Field travel & per-diem — Tirupur cluster (3 days)', who: 'Ravi Kumar', category: 'Travel & Per-diem', date: '19 Jun 2026', status: 'GT Approval (L1)', flow: 'Awaiting GT (L1) → SIDBI (L2)' },
+  { id: 'DSB-344', amount: 6200, title: 'Field travel & per-diem — Surat cluster survey (2 days)', who: 'Arjun Nair', category: 'Travel & Per-diem', date: '20 Jun 2026', status: 'GT Approval (L1)', flow: 'Awaiting Field Manager (L1) → SIDBI (L2)' },
+  { id: 'DSB-341', amount: 8450, title: 'Field travel & per-diem — Tirupur cluster (3 days)', who: 'Ravi Kumar', category: 'Travel & Per-diem', date: '19 Jun 2026', status: 'GT Approval (L1)', flow: 'Awaiting Field Manager (L1) → SIDBI (L2)' },
   { id: 'DSB-338', amount: 3100, title: 'Document printing & notarisation — IA-2048 detailed proposal', who: 'Ravi Kumar', category: 'Documentation', date: '16 Jun 2026', status: 'SIDBI Approval (L2)', flow: 'GT ✓ → Awaiting SIDBI (L2)', note: 'Verified against visit log.' },
   { id: 'DSB-330', amount: 5400, title: 'Field travel — Coimbatore unit visits (2 days)', who: 'Ravi Kumar', category: 'Travel & Per-diem', date: '10 Jun 2026', status: 'Disbursed', flow: 'GT ✓ · SIDBI ✓', note: 'Released to registered account.' },
-  { id: 'DSB-325', amount: 4900, title: 'Misc. field expense — receipts incomplete', who: 'Meena Joshi', category: 'Miscellaneous', date: '07 Jun 2026', status: 'Rejected (L1)', flow: 'Rejected at GT (L1)', note: 'Resubmit with itemised receipts.' },
+  { id: 'DSB-325', amount: 4900, title: 'Misc. field expense — receipts incomplete', who: 'Meena Joshi', category: 'Miscellaneous', date: '07 Jun 2026', status: 'Rejected (L1)', flow: 'Rejected at Field Manager (L1)', note: 'Resubmit with itemised receipts.' },
 ]
 
 export const attendanceRequests = [
@@ -106,7 +106,7 @@ export const approvalQueue = [
   { kind: 'BASIC · LEVEL 1', name: 'Surat Diamond & Gems Federation', meta: 'IA-2051 · Surat · submitted 19 Jun 2026', badge: 'Review L1', action: 'Review', iaId: 'IA-2051' },
   { kind: 'BASIC · LEVEL 1', name: 'Morbi Ceramics Association', meta: 'IA-2052 · Morbi · submitted 20 Jun 2026', badge: 'Review L1', action: 'Review', iaId: 'IA-2052' },
   { kind: 'DETAILED · FINAL L2', name: 'Coimbatore Textile Manufacturers Assn.', meta: 'IA-2048 · detailed · funding ask ₹2.10 Cr', badge: 'Final L2', action: 'Final review', iaId: 'IA-2048' },
-  { kind: 'DISBURSAL · LEVEL 2', name: 'Disbursal ₹3,100 — Ravi Kumar', meta: 'DSB-338 · Documentation · cleared GT (L1)', badge: 'Disburse', action: 'Approve', iaId: null },
+  { kind: 'DISBURSAL · LEVEL 2', name: 'Disbursal ₹3,100 — Ravi Kumar', meta: 'DSB-338 · Documentation · cleared Field Manager (L1)', badge: 'Disburse', action: 'Approve', iaId: null },
 ]
 
 // Attendance calendar for the BSE role (June 2026). type: visit | branch | weekend | future

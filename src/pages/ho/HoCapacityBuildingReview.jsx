@@ -316,10 +316,10 @@ function ReviewPanel({ dto, onDone }) {
           </Grid>
         </SubCard>
 
-        <SubCard title="GT PMU — Event Organisation, Outcome & Impact">
+        <SubCard title="PMU — Event Organisation, Outcome & Impact">
           {dto.gtCommentsOnEventOutcomeImpact
             ? <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{dto.gtCommentsOnEventOutcomeImpact}</Typography>
-            : <Typography variant="body2" color="text.disabled">GT PMU hasn't recorded event comments yet.</Typography>}
+            : <Typography variant="body2" color="text.disabled">PMU hasn't recorded event comments yet.</Typography>}
         </SubCard>
 
         <SubCard title="Amendments — agency entries the HO Maker may revise">

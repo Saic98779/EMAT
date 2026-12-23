@@ -26,7 +26,7 @@ export default function Appraisal({ backPath = '/gt/ias' } = {}) {
   const subtitle = isClusterExpert
     ? 'Reviewing the detailed appraisal. All fields are read-only; add your comments below and save.'
     : isSde
-      ? `${iaQ.data?.name || ''} — modify any field submitted by GT / Cluster Expert before granting Final (L2) approval.`
+      ? `${iaQ.data?.name || ''} — modify any field submitted by the Field Manager / Cluster Expert before granting Final (L2) approval.`
       : `${iaQ.data?.name || 'Complete the full 15-point appraisal'} — basic proposal approved by SIDBI SDE. Complete all points and submit for final approval.`
 
   const handleSaved = (msg, severity) => {

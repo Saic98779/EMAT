@@ -56,7 +56,7 @@ export default function EligibilityMatrixModal({ open, onClose, registrationId }
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Typography variant="overline" color="text.secondary"
             sx={{ letterSpacing: '0.14em', fontWeight: 700, display: 'block', lineHeight: 1.4 }}>
-            GT Assessment · Eligibility Matrix
+            Field Manager Assessment · Eligibility Matrix
           </Typography>
           <Typography variant="h6" fontWeight={700} noWrap>
             {ia?.name || (iaQ.isLoading ? 'Loading…' : '—')}

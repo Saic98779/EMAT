@@ -319,10 +319,10 @@ function ReviewPanel({ dto, onDone }) {
           </Grid>
         </SubCard>
 
-        <SubCard title="GT — Event Organisation, Outcome & Impact">
+        <SubCard title="Field Manager — Event Organisation, Outcome & Impact">
           {dto.gtCommentsOnEventOutcomeImpact
             ? <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{dto.gtCommentsOnEventOutcomeImpact}</Typography>
-            : <Typography variant="body2" color="text.disabled">GT hasn't recorded event comments yet.</Typography>}
+            : <Typography variant="body2" color="text.disabled">Field Manager hasn't recorded event comments yet.</Typography>}
         </SubCard>
 
         <SubCard title="Amendments — BSE entries the SDE may revise">
@@ -534,7 +534,7 @@ function Snippet({ label, value, prefix, mono, strong, span }) {
 function StageChip({ stage }) {
   const color = stage === 'Recommended' ? 'success'
     : stage === 'Not Recommended' ? 'error'
-    : stage === 'GT Commented' ? 'info'
+    : stage === 'Field Manager Commented' ? 'info'
     : 'warning'
   return <Chip size="small" color={color} label={stage} sx={{ fontWeight: 700 }} />
 }

@@ -215,7 +215,7 @@ function ReviewPanel({ dto, onDone }) {
             : <Typography variant="body2" color="text.disabled">Not recorded.</Typography>}
         </SubCard>
 
-        <SubCard title="GT — Event Organisation, Outcome & Impact" accent="primary">
+        <SubCard title="Field Manager — Event Organisation, Outcome & Impact" accent="primary">
           <TextField
             fullWidth multiline minRows={4} size="small"
             label="Comments on event organisation and its outcome and impact"
@@ -288,7 +288,7 @@ function Snippet({ label, value, prefix, mono, strong, span }) {
 function StageChip({ stage }) {
   const color = stage === 'Recommended' ? 'success'
     : stage === 'Not Recommended' ? 'error'
-    : stage === 'GT Commented' ? 'info'
+    : stage === 'Field Manager Commented' ? 'info'
     : 'warning'
   return <Chip size="small" color={color} label={stage} sx={{ fontWeight: 700 }} />
 }

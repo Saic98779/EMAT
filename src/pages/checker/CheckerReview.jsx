@@ -766,9 +766,9 @@ function ConfirmDialog({ open, confirm, remarks, busy, onCancel, onOk }) {
   if (!confirm) return null
   const color = theme.palette[confirm.tone] || theme.palette.primary
   const body = confirm.status === CONTENT_STATUS.APPROVED
-    ? 'This publishes the submission and notifies GT PMU.'
+    ? 'This publishes the submission and notifies PMU.'
     : confirm.status === CONTENT_STATUS.REVERT
-      ? 'This sends the submission back to GT PMU with your remarks so they can fix and resubmit.'
+      ? 'This sends the submission back to PMU with your remarks so they can fix and resubmit.'
       : 'This rejects the submission permanently.'
 
   return (

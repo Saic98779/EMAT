@@ -258,7 +258,7 @@ function ReviewPanel({ dto, onDone }) {
           </Grid>
         </SubCard>
 
-        <SubCard title="GT — CAPEX Verification" accent="primary">
+        <SubCard title="Field Manager — CAPEX Verification" accent="primary">
           <TextField
             fullWidth multiline minRows={4} size="small"
             label="Comments on CAPEX verification in IA premises"
@@ -331,7 +331,7 @@ function Snippet({ label, value, prefix, mono, strong, span }) {
 function StageChip({ stage }) {
   const color = stage === 'Recommended' ? 'success'
     : stage === 'Not Recommended' ? 'error'
-    : stage === 'GT Verified' ? 'info'
+    : stage === 'Field Manager Verified' ? 'info'
     : 'warning'
   return <Chip size="small" color={color} label={stage} sx={{ fontWeight: 700 }} />
 }
