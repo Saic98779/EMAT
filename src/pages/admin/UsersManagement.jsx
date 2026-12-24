@@ -16,13 +16,14 @@ import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline'
 import ClearIcon from '@mui/icons-material/Clear'
 import { PageHeader } from '../../components/shared'
-import { useAllUsers, useCreateUser } from '../../queries'
+import { useAuth } from '../../auth'
+import { useAllUsers, useCreateUser, useUpdateUserStatus } from '../../queries'
 import { ROLES } from '../../apis/users'
 import { STATES, districtsOf } from '../../geo'
 
 // Administrator-owned user directory. Lists everyone + opens a dialog to
-// create new accounts. No edit / delete yet — backend doesn't expose
-// UPDATE / DELETE for users.
+// create new accounts, and enables or disables them. No edit / delete yet —
+// backend doesn't expose UPDATE / DELETE for users.
 //
 // Role dropdown mirrors the backend enum (`apis/users.ROLES`) so admins
 // can provision every supported role including ADMINISTER itself. Labels
@@ -119,6 +120,9 @@ function firstProblem(v) {
 export default function UsersManagement() {
   const { data: users = [], isLoading, isFetching, error, refetch } = useAllUsers()
   const createM = useCreateUser()
+  const statusM = useUpdateUserStatus()
+  const { user: me } = useAuth()
+  const [toggling, setToggling] = useState(null) // user awaiting confirmation
 
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
@@ -163,6 +167,17 @@ export default function UsersManagement() {
       setToast({ severity: 'error', msg: err.message || 'Failed to create user.' })
     }
   }, [createM])
+
+  const saveStatus = async () => {
+    const active = toggling.active === false
+    try {
+      await statusM.mutateAsync({ id: toggling.id, active })
+      setToast({ severity: 'success', msg: `“${toggling.username}” is now ${active ? 'enabled' : 'disabled'}.` })
+    } catch (err) {
+      setToast({ severity: 'error', msg: err.message || 'Failed to change the user status.' })
+    }
+    setToggling(null)
+  }
 
   const saving = createM.isPending
 
@@ -265,13 +280,14 @@ export default function UsersManagement() {
                 <TableCell>Role</TableCell>
                 <TableCell>Posting</TableCell>
                 <TableCell>Contact</TableCell>
-                <TableCell align="right" sx={{ pr: 3 }}>Status</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right" sx={{ pr: 3 }}>Action</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filtered.length === 0 && !error && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 8 }}>
+                  <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
                     <PeopleOutlineIcon sx={{ fontSize: 44, color: 'text.disabled', mb: 1 }} />
                     <Typography color="text.secondary">
                       {q || roleFilter
@@ -281,10 +297,33 @@ export default function UsersManagement() {
                   </TableCell>
                 </TableRow>
               )}
-              {filtered.map((u) => <UserRow key={u.id ?? u.username} u={u} />)}
+              {filtered.map((u) => (
+                <UserRow key={u.id ?? u.username} u={u}
+                  isMe={!!me?.username && u.username === me.username} onToggle={setToggling} />
+              ))}
             </TableBody>
           </Table>
         </Card>
+      )}
+
+      {toggling && (
+        <Dialog open onClose={statusM.isPending ? undefined : () => setToggling(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>{toggling.active === false ? 'Enable' : 'Disable'} {toggling.username}?</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2">
+              {toggling.active === false
+                ? 'They will be able to sign in to the portal again.'
+                : 'They will not be able to sign in to the portal until you enable them again.'}
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button color="inherit" onClick={() => setToggling(null)} disabled={statusM.isPending}>Cancel</Button>
+            <Button variant="contained" color={toggling.active === false ? 'success' : 'error'}
+              onClick={saveStatus} disabled={statusM.isPending}>
+              {statusM.isPending ? 'Saving…' : toggling.active === false ? 'Enable' : 'Disable'}
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
 
       <CreateUserDialog
@@ -473,7 +512,7 @@ const GridCell = memo(function GridCell({ children, sm = 6 }) {
 // Combines avatar + name + username in one primary cell. Role chip gets a
 // semantic colour from ROLE_THEME; contact + posting get supporting icons so
 // the row scans at a glance instead of reading like a spreadsheet.
-const UserRow = memo(function UserRow({ u }) {
+const UserRow = memo(function UserRow({ u, isMe, onToggle }) {
   const th = themeFor(u.role)
   const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ') || '—'
   const posting = [u.district, u.state].filter(Boolean).join(', ')
@@ -556,7 +595,7 @@ const UserRow = memo(function UserRow({ u }) {
         </Stack>
       </TableCell>
 
-      <TableCell align="right" sx={{ pr: 3 }}>
+      <TableCell>
         <Chip
           size="small"
           label={
@@ -577,6 +616,17 @@ const UserRow = memo(function UserRow({ u }) {
             '& .MuiChip-label': { px: 1.25 },
           }}
         />
+      </TableCell>
+
+      <TableCell align="right" sx={{ pr: 3 }}>
+        <Tooltip title={isMe ? 'You cannot disable your own account.' : ''}>
+          <span>
+            <Button size="small" variant="outlined" color={isActive ? 'error' : 'success'}
+              disabled={isMe} onClick={() => onToggle(u)}>
+              {isActive ? 'Disable' : 'Enable'}
+            </Button>
+          </span>
+        </Tooltip>
       </TableCell>
     </TableRow>
   )

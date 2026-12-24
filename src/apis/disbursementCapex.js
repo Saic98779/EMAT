@@ -1,4 +1,5 @@
 import { apiFetch } from '../api'
+import { CAPEX_STAGE, STEPS, stepFromStage } from './stageTransitions'
 
 // Backend `disbursement-capex-controller`. Owns per-IA CAPEX reimbursement
 // notes: BSE raises the request → GT Field Manager records verification
@@ -96,6 +97,10 @@ export function toPayload(v = {}) {
 
     invoices: rows,
 
+    // Stored file names of the item photos and the IA request letter.
+    capexItemAttachments: (Array.isArray(v.capexItemAttachments) ? v.capexItemAttachments : [])
+      .map(str).filter(Boolean),
+
     // ── BSE-owned compliance ──────────────────────────────────────────────
     preDisbursementCompliance: str(v.preDisbursementCompliance),
 
@@ -142,10 +147,10 @@ function shapeInvoice(r = {}) {
     valueOfServiceItemsSupplied: value,
     igstAt18Percent: igst,
     totalAmount: total,
-    // InvoiceDto has no `detailsOfItems` column yet, so the item list rides
-    // in `eventOrExposureVisitName` (unused for CAPEX). The review screens
-    // already read it back from there. Move it once backend adds the field.
-    eventOrExposureVisitName: str(r.detailsOfItems) || str(r.eventOrExposureVisitName),
+    // Notes saved before backend added `detailsOfItems` (2026-12-24) kept the
+    // item list in `eventOrExposureVisitName`; saving one moves it over.
+    detailsOfItems: str(r.detailsOfItems) || str(r.eventOrExposureVisitName),
+    invoiceFile: str(r.invoiceFile),
   }
 }
 
@@ -223,7 +228,8 @@ export function toFormValues(dto = {}) {
         valueOfServiceItemsSupplied: i.valueOfServiceItemsSupplied ?? '',
         igstAt18Percent: i.igstAt18Percent ?? '',
         totalAmount: i.totalAmount ?? '',
-        eventOrExposureVisitName: i.eventOrExposureVisitName ?? '',
+        detailsOfItems: i.detailsOfItems || i.eventOrExposureVisitName || '',
+        invoiceFile: i.invoiceFile ?? '',
       }))
     : (dto.invoiceDate || dto.invoiceNumber || dto.valueOfServiceItems
         ? [{
@@ -232,7 +238,8 @@ export function toFormValues(dto = {}) {
             valueOfServiceItemsSupplied: dto.valueOfServiceItems ?? '',
             igstAt18Percent: dto.igstAmount ?? '',
             totalAmount: dto.totalAmount ?? '',
-            eventOrExposureVisitName: '',
+            detailsOfItems: '',
+            invoiceFile: '',
           }]
         : [])
   const first = invoices[0] || {}
@@ -243,6 +250,7 @@ export function toFormValues(dto = {}) {
     disbursementSought: dto.disbursementSought ?? '',
     natureOfPayment: dto.natureOfPayment ?? '',
     invoices,
+    capexItemAttachments: Array.isArray(dto.capexItemAttachments) ? dto.capexItemAttachments : [],
     // Legacy flat mirrors — kept so the existing single-row BSE form inputs
     // keep working until each page is migrated to render `invoices[]` directly.
     invoiceDate: first.invoiceDate ?? '',
@@ -258,18 +266,29 @@ export function toFormValues(dto = {}) {
   }
 }
 
-// Deriving lifecycle stage from the mutable review columns since the backend
-// doesn't expose a status enum.
-//   • BSE Submitted    — no GT comments, no SDE recommendation
-//   • GT Verified      — GT comments present, SDE recommendation missing
-//   • Recommended      — SDE recommendation === true
-//   • Not Recommended  — SDE recommendation === false
-export function stageOf(dto = {}) {
-  if (dto.recommendation === true) return 'Recommended'
-  if (dto.recommendation === false) return 'Not Recommended'
-  if (dto.gtCapexVerificationComments) return 'Field Manager Verified'
-  return 'BSE Submitted'
+// ── Workflow ──────────────────────────────────────────────────────────────
+// Where a note is in the approval flow (a key of STEPS). Notes raised before
+// the CAPEX stages existed have no stage of their own, so theirs is worked
+// out from the review columns.
+export function capexStepOf(dto = {}) {
+  const step = stepFromStage(dto.currentStage, CAPEX_STAGE)
+  if (step) return step
+  if (dto.recommendation === true) return 'SIDBI_APPROVED'
+  if (dto.recommendation === false) return 'SIDBI_REVERT'
+  if (dto.gtCapexVerificationComments) return 'GT_APPROVED'
+  return 'RAISED'
 }
+
+export const capexDeskOf = (dto) => STEPS[capexStepOf(dto)].desk
+
+// ── Files ─────────────────────────────────────────────────────────────────
+// CAPEX files sit in /files under this stage, scoped by the note's own id.
+// The DTO has one list for everything except invoices, so the IA request
+// letter is told apart from the item photos by its file name.
+export const CAPEX_FILE_STAGE = 'disbursement-capex'
+export const LETTER_PREFIX = 'IA-Request-Letter_'
+
+export const isLetter = (name) => String(name || '').includes(LETTER_PREFIX)
 
 // ── Coercion helpers ──────────────────────────────────────────────────────
 const str = (v) => (v == null || v === '' ? null : String(v).trim() || null)

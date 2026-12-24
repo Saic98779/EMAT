@@ -3,15 +3,22 @@ import { useNavigate } from 'react-router-dom'
 import {
   Box, Card, CardContent, Grid, Stack, Typography, Button, Snackbar, Alert,
   Paper, CircularProgress, TextField, MenuItem, InputAdornment, Divider,
-  IconButton, Tooltip,
+  IconButton, Tooltip, Table, TableBody, TableCell, TableHead, TableRow,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
+import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
 import { PageHeader } from '../../components/shared'
+import { CapexStageChip, StoredFile, formatDate, formatMoney } from '../../components/CapexReview'
+import ViewFileButton from '../../components/ViewFileButton'
 import {
-  useCreateDisbursementCapex, useDisbursementCapex,
+  CAPEX_FILE_STAGE, LETTER_PREFIX, capexDeskOf, isLetter, toFormValues,
+} from '../../apis/disbursementCapex'
+import { uploadFile, viewLocalFile } from '../../apis/files'
+import {
+  useCreateDisbursementCapex, useDisbursementCapex, useMoveCapex, useUpdateDisbursementCapex,
   useDisbursementCapexByRegistration, useBseMyIndustryAssociations,
   useDisbursementCapexDisbursedTillDate,
   useAppraisalGrantProposal,
@@ -23,6 +30,11 @@ import {
 //   GET  /disbursement-capex                         → enumerate IAs for dropdown
 //   GET  /disbursement-capex/registration/{regUuid}  → autofill for picked IA
 //   POST /disbursement-capex                         → create new note
+//   PUT  /disbursement-capex/{id}                    → file names, corrections
+//   PATCH /disbursement-capex/{id}/stage             → (re)submit to Field Manager
+//
+// Files need the note's id, so submitting is: save the note, upload, save the
+// file names, then move the note to the Field Manager.
 //
 // The `registration/{regUuid}` endpoint is the "right" source for autofills
 // — it returns the CAPEX state for one IA. Two known backend quirks we
@@ -42,6 +54,7 @@ import {
 
 const SIDBI_GSTIN = '09AABCS3480N5ZS'
 const DEFAULT_ACCOUNT_CODE = 'EX1909010'
+const FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp'
 
 // Nature-of-payment template — displayed for user convenience only; there's
 // no `natureOfPayment` column on the CAPEX request, so we don't send it.
@@ -64,6 +77,8 @@ export default function BseCapexReimbursement() {
   const navigate = useNavigate()
   const capexQ = useDisbursementCapex()
   const create = useCreateDisbursementCapex()
+  const update = useUpdateDisbursementCapex()
+  const move = useMoveCapex()
 
   // 2026-12-07 — IA is resolved from the logged-in BSE's own mapping
   // (via /bse-recommendations/my-industry-associations), matching the
@@ -118,8 +133,18 @@ export default function BseCapexReimbursement() {
     tdsApplicable: '',
     tdsNotApplicableReason: '',
     preDisbursementCompliance: '',
+    // Files: `stored` are names already on the server, the rest are picked
+    // but not uploaded yet. Invoice copies live on each invoice row.
+    storedPhotos: [],
+    photos: [],
+    storedLetter: '',
+    letter: null,
   })
   const [toast, setToast] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  // The note being corrected. Also set once a new note is saved, so a retry
+  // after a failed upload updates that note instead of raising a second one.
+  const [note, setNote] = useState(null)
 
   // Invoice row helpers — mirror the Capacity Building form.
   const addInvoice = useCallback(() => {
@@ -176,6 +201,12 @@ export default function BseCapexReimbursement() {
     if (!d) return []
     return Array.isArray(d) ? d : [d]
   }, [iaCapexQ.data, iaCapexQ.error, capexQ.data, v.registrationId])
+  // The by-registration endpoint can return only one note, so the BSE's own
+  // table reads the full list.
+  const myNotes = useMemo(() => {
+    const rows = (capexQ.data || []).filter((r) => String(r?.registrationId) === String(v.registrationId))
+    return rows.length ? rows : priorNotes
+  }, [capexQ.data, priorNotes, v.registrationId])
   const priorSummary = useMemo(() => summarisePriorNotes(priorNotes), [priorNotes])
   const iaLoading = iaCapexQ.isLoading && !iaCapexQ.error
 
@@ -288,20 +319,84 @@ export default function BseCapexReimbursement() {
 
   const problem = validate(v)
 
+  // Loads a note the Field Manager sent back into the form.
+  const startEdit = (dto) => {
+    const f = toFormValues(dto)
+    setNote(dto)
+    setV((prev) => ({
+      ...prev,
+      invoices: f.invoices.map((i) => ({
+        invoiceDate: i.invoiceDate,
+        invoiceNumber: i.invoiceNumber,
+        detailsOfItems: i.detailsOfItems,
+        valueOfServiceItems: i.valueOfServiceItemsSupplied,
+        invoiceFile: i.invoiceFile,
+        file: null,
+      })),
+      preDisbursementCompliance: f.preDisbursementCompliance,
+      storedPhotos: f.capexItemAttachments.filter((x) => !isLetter(x)),
+      photos: [],
+      storedLetter: f.capexItemAttachments.find(isLetter) || '',
+      letter: null,
+    }))
+  }
+
   const submit = async () => {
     if (problem) { setToast({ kind: 'warning', msg: problem }); return }
+    setSubmitting(true)
+    let saved = note
     try {
-      await create.mutateAsync({
-        ...v,
-        gstinSidbi: SIDBI_GSTIN,
-        accountCode: DEFAULT_ACCOUNT_CODE,
-        disbursementSought: total,
+      if (!saved) {
+        saved = await create.mutateAsync({ ...v, accountCode: DEFAULT_ACCOUNT_CODE, disbursementSought: total })
+        if (!saved?.id) throw new Error('The server did not return the new note.')
+        setNote(saved)
+      }
+
+      const upload = async (file, prefix) => {
+        const res = await uploadFile(v.registrationId, CAPEX_FILE_STAGE, saved.id, renamed(file, prefix))
+        const name = (Array.isArray(res) ? res[0] : res)?.filename
+        if (!name) throw new Error(`Could not upload ${file.name}.`)
+        return name
+      }
+
+      // Each upload is recorded in the form as it finishes, so a retry only
+      // sends the files that are still missing.
+      const invoices = []
+      for (const [idx, row] of v.invoices.entries()) {
+        const invoiceFile = row.file ? await upload(row.file, `Invoice-${idx + 1}_`) : row.invoiceFile
+        invoices.push({ ...row, invoiceFile, file: null })
+        setInvoice(idx, 'invoiceFile', invoiceFile)
+        setInvoice(idx, 'file', null)
+      }
+      const storedPhotos = [...v.storedPhotos]
+      for (const [idx, file] of v.photos.entries()) {
+        storedPhotos.push(await upload(file, `CAPEX-Photo-${storedPhotos.length + 1}_`))
+        set('storedPhotos', [...storedPhotos])
+        set('photos', v.photos.slice(idx + 1))
+      }
+      const storedLetter = v.letter ? await upload(v.letter, LETTER_PREFIX) : v.storedLetter
+      set('storedLetter', storedLetter)
+      set('letter', null)
+
+      await update.mutateAsync({
+        id: saved.id,
+        values: {
+          ...toFormValues(saved),
+          registrationId: v.registrationId,
+          disbursementSought: total,
+          preDisbursementCompliance: v.preDisbursementCompliance,
+          invoices,
+          capexItemAttachments: [...storedPhotos, storedLetter],
+        },
       })
-      setToast({ kind: 'success', msg: 'CAPEX reimbursement note submitted.' })
+      await move.mutateAsync({ id: saved.id, step: 'RAISED' })
+      setToast({ kind: 'success', msg: 'CAPEX note submitted. The entry has moved to Field Manager.' })
       // Disbursals page hidden 2026-12-08 (static mock) — return to dashboard.
       setTimeout(() => navigate('/bse'), 1200)
     } catch (e) {
-      setToast({ kind: 'error', msg: e?.message || 'Failed to submit CAPEX note.' })
+      const why = e?.message || 'Failed to submit CAPEX note.'
+      setToast({ kind: 'error', msg: saved ? `${why} The note is saved but not submitted. Press Submit to try again.` : why })
+      setSubmitting(false)
     }
   }
 
@@ -311,8 +406,16 @@ export default function BseCapexReimbursement() {
 
       <PageHeader
         title="Disbursement Note Format for Reimbursement of CAPEX to IA"
-        subtitle="Raise the CAPEX reimbursement note. Routes to Field Manager (verification) → SIDBI SDE (recommendation)."
+        subtitle="Raise the CAPEX reimbursement note. Routes to Field Manager → SIDBI SDE → HO Maker → HO Checker."
       />
+
+      <MyNotes rows={myNotes} editingId={note?.id} onEdit={startEdit} disabled={submitting} />
+
+      {note?.stageRemark && (
+        <Alert severity="warning" sx={{ mb: 2.5 }}>
+          <strong>Sent back by Field Manager:</strong> {note.stageRemark}
+        </Alert>
+      )}
 
       <Stack spacing={2.5}>
 
@@ -503,6 +606,16 @@ export default function BseCapexReimbursement() {
                     <Grid size={{ xs: 12, md: 4 }}>
                       <MoneyField label="Total Amount" value={m.total ?? ''} readOnly helperText="Auto-calculated" />
                     </Grid>
+                    <Grid size={12}>
+                      <FileField
+                        label="Invoice copy"
+                        dto={{ id: note?.id, registrationId: v.registrationId }}
+                        stored={row.invoiceFile ? [row.invoiceFile] : []}
+                        picked={row.file ? [row.file] : []}
+                        onPick={([file]) => setInvoice(idx, 'file', file)}
+                        onRemovePicked={() => setInvoice(idx, 'file', null)}
+                      />
+                    </Grid>
                   </Grid>
                 </Box>
               )
@@ -523,7 +636,33 @@ export default function BseCapexReimbursement() {
           </Stack>
         </SectionCard>
 
-        <SectionCard n={4} title="Nature of Payment (reference)">
+        <SectionCard n={4} title="Photographs & IA Request Letter">
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <FileField
+                label="Photographs of CAPEX items" multiple
+                dto={{ id: note?.id, registrationId: v.registrationId }}
+                stored={v.storedPhotos}
+                picked={v.photos}
+                onPick={(files) => set('photos', [...v.photos, ...files])}
+                onRemovePicked={(i) => set('photos', v.photos.filter((_, x) => x !== i))}
+                onRemoveStored={(name) => set('storedPhotos', v.storedPhotos.filter((x) => x !== name))}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <FileField
+                label="IA reimbursement request letter"
+                dto={{ id: note?.id, registrationId: v.registrationId }}
+                stored={v.storedLetter ? [v.storedLetter] : []}
+                picked={v.letter ? [v.letter] : []}
+                onPick={([file]) => set('letter', file)}
+                onRemovePicked={() => set('letter', null)}
+              />
+            </Grid>
+          </Grid>
+        </SectionCard>
+
+        <SectionCard n={5} title="Nature of Payment (reference)">
           <TextField
             fullWidth multiline minRows={5} size="small"
             value={natureOfPaymentTemplate({
@@ -539,7 +678,7 @@ export default function BseCapexReimbursement() {
           />
         </SectionCard>
 
-        <SectionCard n={5} title="TDS & Compliance">
+        <SectionCard n={6} title="TDS & Compliance">
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 4 }}>
               <ReadField
@@ -586,11 +725,11 @@ export default function BseCapexReimbursement() {
         <Button color="inherit" onClick={() => navigate('/bse')}>Cancel</Button>
         <Button
           variant="contained"
-          startIcon={create.isPending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
-          disabled={!!problem || create.isPending}
+          startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+          disabled={!!problem || submitting}
           onClick={submit}
         >
-          {create.isPending ? 'Submitting…' : 'Submit for Approval'}
+          {submitting ? 'Submitting…' : note ? 'Resubmit for Approval' : 'Submit for Approval'}
         </Button>
       </Paper>
 
@@ -629,6 +768,91 @@ const SectionCard = memo(function SectionCard({ n, title, children }) {
     </Card>
   )
 })
+
+// The BSE's notes for this IA with where each one is now. Notes the Field
+// Manager sent back can be corrected and submitted again.
+const MyNotes = memo(function MyNotes({ rows, editingId, onEdit, disabled }) {
+  if (rows.length === 0) return null
+  return (
+    <Card variant="outlined" sx={{ mb: 2.5 }}>
+      <Typography variant="subtitle1" fontWeight={700} sx={{ px: 2.5, pt: 2, pb: 1 }}>Notes already raised</Typography>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell sx={{ pl: 2.5 }}>Invoice</TableCell>
+            <TableCell>Date</TableCell>
+            <TableCell align="right">Total (₹)</TableCell>
+            <TableCell>Stage</TableCell>
+            <TableCell align="right" sx={{ pr: 2.5 }} />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.id} selected={r.id === editingId}>
+              <TableCell sx={{ pl: 2.5 }}>{r.invoiceNumber || '—'}</TableCell>
+              <TableCell>{formatDate(r.invoiceDate)}</TableCell>
+              <TableCell align="right">{formatMoney(r.totalAmount)}</TableCell>
+              <TableCell><CapexStageChip dto={r} /></TableCell>
+              <TableCell align="right" sx={{ pr: 2.5 }}>
+                {capexDeskOf(r) === 'BSE' && r.id !== editingId && (
+                  <Button size="small" variant="contained" disabled={disabled} onClick={() => onEdit(r)}>
+                    Correct & resubmit
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  )
+})
+
+// Picker for a required file. A newly picked file replaces the stored one,
+// except with `multiple`, where files add up.
+function FileField({ label, multiple, dto, stored, picked, onPick, onRemovePicked, onRemoveStored }) {
+  const kept = multiple || picked.length === 0 ? stored : []
+  return (
+    <Box>
+      <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Typography variant="body2" fontWeight={600}>{label} *</Typography>
+        <Button component="label" size="small" variant="outlined" startIcon={<CloudUploadOutlinedIcon />}>
+          {multiple ? 'Add files' : kept.length || picked.length ? 'Replace file' : 'Choose file'}
+          <input
+            hidden type="file" accept={FILE_ACCEPT} multiple={multiple} aria-label={label}
+            onChange={(e) => {
+              const files = [...e.target.files]
+              e.target.value = ''
+              if (files.length) onPick(files)
+            }}
+          />
+        </Button>
+      </Stack>
+      {kept.map((name) => (
+        <StoredFile key={name} dto={dto} name={name}
+          action={onRemoveStored && <RemoveFile onClick={() => onRemoveStored(name)} />} />
+      ))}
+      {picked.map((file, i) => (
+        <Stack key={`${file.name}-${i}`} direction="row" alignItems="center" spacing={0.75}>
+          <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>{file.name}</Typography>
+          <ViewFileButton text onView={async () => viewLocalFile(file)} />
+          <RemoveFile onClick={() => onRemovePicked(i)} />
+        </Stack>
+      ))}
+      {!kept.length && !picked.length && (
+        <Typography variant="caption" color="text.secondary">PDF or image</Typography>
+      )}
+    </Box>
+  )
+}
+
+function RemoveFile({ onClick }) {
+  return (
+    <IconButton size="small" color="error" onClick={onClick} aria-label="Remove file">
+      <DeleteOutlineIcon fontSize="small" />
+    </IconButton>
+  )
+}
 
 // Small info strip above Grant & Disbursement Totals that explains where
 // the autofilled numbers came from. The error branch was dropped 2026-12-07
@@ -726,8 +950,11 @@ function validate(v) {
     if (!r.detailsOfItems?.toString().trim()) return `Enter the details of items${label}.`
     const value = num(r.valueOfServiceItems)
     if (value == null) return `Enter the value of service / items${label}.`
+    if (!r.file && !r.invoiceFile) return `Upload the invoice copy${label}.`
     grandTotal += +(value * 1.18).toFixed(2)
   }
+  if (!v.photos.length && !v.storedPhotos.length) return 'Upload the photographs of the CAPEX items.'
+  if (!v.letter && !v.storedLetter) return 'Upload the IA reimbursement request letter.'
   if (!v.preDisbursementCompliance?.trim()) return 'Describe pre-disbursement compliance.'
   // Sanction / disbursed values are autofilled from the IA record — we
   // only enforce the balance check when both are present.
@@ -748,7 +975,16 @@ function EMPTY_CAPEX_INVOICE() {
     invoiceNumber: '',
     detailsOfItems: '',
     valueOfServiceItems: '',
+    invoiceFile: '',
+    file: null,
   }
+}
+
+// The server only sees the name, so it says what the file is. Anything but
+// plain characters is replaced, since backend rejects some of them.
+function renamed(file, prefix) {
+  const name = prefix + file.name.replace(/[^A-Za-z0-9.-]+/g, '-')
+  return new File([file], name, { type: file.type })
 }
 
 function num(v) {

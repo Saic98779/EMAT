@@ -42,79 +42,73 @@ export const patchBseSalaryStage          = (id, body) => patchStage('bseSalary'
 export const patchDiaEnhancementStage     = (id, body) => patchStage('diaEnhancement', id, body)
 export const patchDiaExposureVisitStage   = (id, body) => patchStage('diaExposureVisit', id, body)
 
-// ── Sub-stage registry ────────────────────────────────────────────────────
-// 2026-12-21 — backend added the PATCH plumbing on all five modules but
-// did NOT seed disbursement-specific sub-stages in the `STAGES` table.
-// The registry (/industry-association-registrations/stages) currently
-// holds only IA-registration sub-stages (ids 1..26). Setting a
-// CAPEX / CB IA / salary record's stage to id=15 "literally" works but
-// ends up with `currentStage = DETAILED_APPRAISAL.DETAILED_APPRAISAL_
-// APPROVAL_BY_HO_MAKER` — semantically wrong.
+// ── Disbursement stages ───────────────────────────────────────────────────
+// Live registry checked 2026-12-24: backend seeded the same steps for CAPEX,
+// Capacity Building, Salary and Exposure Visit, named `<PREFIX>_<STEP>`.
+// `currentStage` on a record reads `<STAGE>.<SUB_STAGE>`.
 //
-// Proposed DB seed (file an issue with backend if not in flight):
-//
-//   DISB_CAPEX:        SUBMITTED_BY_BSE, WITH_GT, WITH_SDE,
-//                      WITH_HO_MAKER, WITH_HO_CHECKER,
-//                      REVERTED_TO_BSE, REJECTED, APPROVED
-//   DISB_CB_IA:        same eight
-//   DISB_BSE_SALARY:   SUBMITTED_BY_MPA, WITH_GT, WITH_HO_MAKER,
-//                      WITH_HO_CHECKER, REVERTED_TO_MPA, REJECTED, APPROVED
-//
-// Until the seed lands, every FE caller resolves its target stage id
-// dynamically via `useStages()` + `findStageId(stages, stageKey,
-// subStageKey)` below. No hardcoded numeric ids anywhere in the FE —
-// so when backend ships the seed, no FE recompile is needed.
+// A step records what was DONE, so the entry sits with the next desk:
+// GT_APPROVED means it is waiting for the SDE. Each send-back goes one desk
+// down, and BSE resubmits by moving the entry to RAISED again.
+export const CAPEX_STAGE = 'DISBURSEMENT_CAPEX'
 
-export const SUBSTAGE_KEY = {
-  // Keys for the CAPEX workflow (per UAT 2026-12-17). Backend will supply
-  // the numeric ids via the registry fetch; these are the names we look up.
-  CAPEX: {
-    SUBMITTED_BY_BSE:    { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_SUBMITTED_BY_BSE' },
-    WITH_GT:             { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_WITH_GT' },
-    WITH_SDE:            { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_WITH_SDE' },
-    WITH_HO_MAKER:       { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_WITH_HO_MAKER' },
-    WITH_HO_CHECKER:     { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_WITH_HO_CHECKER' },
-    REVERTED_TO_BSE:     { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_REVERTED_TO_BSE' },
-    REJECTED:            { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_REJECTED' },
-    APPROVED:            { stage: 'DISB_CAPEX', subStage: 'DISB_CAPEX_APPROVED' },
-  },
-  CB_IA: {
-    SUBMITTED_BY_BSE:    { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_SUBMITTED_BY_BSE' },
-    WITH_GT:             { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_WITH_GT' },
-    WITH_SDE:            { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_WITH_SDE' },
-    WITH_HO_MAKER:       { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_WITH_HO_MAKER' },
-    WITH_HO_CHECKER:     { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_WITH_HO_CHECKER' },
-    REVERTED_TO_BSE:     { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_REVERTED_TO_BSE' },
-    REJECTED:            { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_REJECTED' },
-    APPROVED:            { stage: 'DISB_CB_IA', subStage: 'DISB_CB_IA_APPROVED' },
-  },
-  BSE_SALARY: {
-    SUBMITTED_BY_MPA:    { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_SUBMITTED_BY_MPA' },
-    WITH_GT:             { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_WITH_GT' },
-    WITH_HO_MAKER:       { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_WITH_HO_MAKER' },
-    WITH_HO_CHECKER:     { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_WITH_HO_CHECKER' },
-    REVERTED_TO_MPA:     { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_REVERTED_TO_MPA' },
-    REJECTED:            { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_REJECTED' },
-    APPROVED:            { stage: 'DISB_BSE_SALARY', subStage: 'DISB_BSE_SALARY_APPROVED' },
-  },
+export const DESK = {
+  BSE: 'BSE',
+  GT: 'GT',
+  SDE: 'SDE',
+  HO_MAKER: 'HO_MAKER',
+  HO_CHECKER: 'HO_CHECKER',
+  DONE: 'DONE',
+}
+
+export const DESK_LABEL = {
+  BSE: 'BSE',
+  GT: 'Field Manager',
+  SDE: 'SIDBI SDE',
+  HO_MAKER: 'SIDBI HO Maker',
+  HO_CHECKER: 'SIDBI HO Checker',
+}
+
+export const STEPS = {
+  RAISED:              { desk: DESK.GT,         label: 'With Field Manager' },
+  GT_APPROVED:         { desk: DESK.SDE,        label: 'With SDE' },
+  GT_REVERT:           { desk: DESK.BSE,        label: 'Sent back to BSE' },
+  SIDBI_APPROVED:      { desk: DESK.HO_MAKER,   label: 'With HO Maker' },
+  SIDBI_REVERT:        { desk: DESK.GT,         label: 'Sent back to Field Manager' },
+  HO_MAKER_APPROVED:   { desk: DESK.HO_CHECKER, label: 'With HO Checker' },
+  HO_MAKER_REVERT:     { desk: DESK.SDE,        label: 'Sent back to SDE' },
+  HO_CHECKER_APPROVED: { desk: DESK.DONE,       label: 'Approved' },
+  HO_CHECKER_REVERT:   { desk: DESK.HO_MAKER,   label: 'Sent back to HO Maker' },
+}
+
+// What each reviewing desk may do from its own queue.
+export const DESK_MOVES = {
+  GT:         { approve: 'GT_APPROVED',         revert: 'GT_REVERT' },
+  SDE:        { approve: 'SIDBI_APPROVED',      revert: 'SIDBI_REVERT' },
+  HO_MAKER:   { approve: 'HO_MAKER_APPROVED',   revert: 'HO_MAKER_REVERT' },
+  HO_CHECKER: { approve: 'HO_CHECKER_APPROVED', revert: 'HO_CHECKER_REVERT' },
+}
+
+// 'DISBURSEMENT_CAPEX.DISBURSEMENT_CAPEX_GT_APPROVED' → 'GT_APPROVED'.
+// Null when there is no stage, or it belongs to another module.
+export function stepFromStage(currentStage, stage) {
+  const sub = String(currentStage || '').split('.').pop()
+  if (!sub.startsWith(`${stage}_`)) return null
+  const step = sub.slice(stage.length + 1)
+  return STEPS[step] ? step : null
 }
 
 // GET /industry-association-registrations/stages
 // Returns `[{ id, stage, subStage }]` — the global stage registry. The
 // endpoint path is IA-registration-scoped but the table is shared across
-// modules, so disbursement stages (once seeded) will appear here too.
+// modules, so the disbursement stages are listed here too.
 export function listStages({ signal } = {}) {
   return apiFetch('/industry-association-registrations/stages', { signal })
 }
 
-// Lookup helper — turns a `{ stage, subStage }` pair into the backend's
-// numeric id. Returns null (not undefined) when the stage isn't seeded
-// so callers can detect and gracefully disable the action.
-//
-//   const id = findStageId(stages, SUBSTAGE_KEY.CAPEX.REVERTED_TO_BSE)
-//   if (id == null) → stage not seeded yet; show a disabled button + tooltip
-export function findStageId(stages, key) {
-  if (!Array.isArray(stages) || !key) return null
-  const row = stages.find((s) => s.stage === key.stage && s.subStage === key.subStage)
+// Backend numeric id for a step, or null when the registry doesn't have it.
+export function findStageId(stages, stage, step) {
+  if (!Array.isArray(stages)) return null
+  const row = stages.find((s) => s.stage === stage && s.subStage === `${stage}_${step}`)
   return row?.id ?? null
 }

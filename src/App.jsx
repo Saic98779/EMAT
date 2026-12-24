@@ -41,6 +41,7 @@ import {
   ActionPlanTab, AppraisalTab, DocumentsTab, ActivityTab,
 } from './pages/gt/workspace/tabs'
 import SdeCapexReview from './pages/sde/SdeCapexReview'
+import HoCapexReview from './pages/ho/HoCapexReview'
 import SdeCapacityBuildingReview from './pages/sde/SdeCapacityBuildingReview'
 
 import IaDashboard from './pages/ia/IaDashboard'
@@ -293,7 +294,8 @@ export default function App() {
         <Route path="/sde/vendors" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><Vendors /></DenyRawRoles>} />
         <Route path="/sde/vendor-disbursements" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoDisbursementApprovals /></DenyRawRoles>} />
         <Route path="/sde/vendor-disbursements/:id" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoDisbursementReview /></DenyRawRoles>} />
-        <Route path="/sde/capex" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><SdeCapexReview /></DenyRawRoles>} />
+        <Route path="/sde/capex" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER', 'SIDBI_HO_CHECKER']}><SdeCapexReview /></DenyRawRoles>} />
+        <Route path="/sde/capex-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapexReview /></DenyRawRoles>} />
         <Route path="/sde/capacity-building" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><SdeCapacityBuildingReview /></DenyRawRoles>} />
         <Route path="/sde/capacity-building-officials" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingReview /></DenyRawRoles>} />
         <Route path="/sde/action-plan" element={<DenyRawRoles roles={['CLUSTER_EXPERT']}><ActionPlan /></DenyRawRoles>} />

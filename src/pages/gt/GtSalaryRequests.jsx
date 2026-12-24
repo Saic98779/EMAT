@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, InputAdornment, Snackbar,
@@ -14,8 +14,7 @@ import { useVendorDisbursements, useReviewerUpdateVendorDisbursement } from '../
 // GT Field Team — Salary Requests queue.
 //
 // Flow: Manpower Consultancy raises (POST /bse-salary) → GT verifies here
-// (PUT with `verifiedBy` + per-detail `gtAttendanceComments` +
-// `gtAdditionalComments`) → HO Maker sees only verified notes.
+// (PUT with `verifiedBy`) → HO Maker sees only verified notes.
 //
 // This screen shows notes where `verifiedBy` is empty; verified notes are
 // moved off the queue but kept visible via the "Verified" tab so GT can
@@ -197,39 +196,13 @@ const QueueRow = memo(function QueueRow({ row, onOpen }) {
 })
 
 // ── Review dialog ──────────────────────────────────────────────────────────
-// Per-detail comments (one row per BSE) so GT can attest attendance per
-// resource. On Verify → PUT with `verifiedBy = user.username` + merged
-// details[] carrying gtAttendanceComments + gtAdditionalComments.
-// On Reject → PUT with `recommendation: false` + `status: "Rejected by GT"`.
+// Read-only list of the BSE rows. On Verify → PUT with
+// `verifiedBy = user.username`.
 function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
   const updateM = useReviewerUpdateVendorDisbursement()
-  const [comments, setComments] = useState({})  // { [rowKey]: { att, add } }
 
   const details = detailsOf(row)
   const verified = row ? isVerified(row) : false
-
-  // Seed comments from the DTO whenever a new row opens. Backend GET rows
-  // don't carry `bseId`, so we key on the row `id` (or the index as a
-  // last resort) — both stable within one open/close cycle.
-  useEffect(() => {
-    if (!open || !row) return
-    const seed = {}
-    detailsOf(row).forEach((d, i) => {
-      const k = detailKey(d, i)
-      seed[k] = {
-        att: d.gtAttendanceComments || '',
-        add: d.gtAdditionalComments || '',
-      }
-    })
-    setComments(seed)
-  }, [open, row])
-
-  const setComment = useCallback((rowKey, key, value) => {
-    setComments((prev) => ({
-      ...prev,
-      [rowKey]: { ...(prev[rowKey] || { att: '', add: '' }), [key]: value },
-    }))
-  }, [])
 
   const submit = useCallback(async () => {
     if (!row) return
@@ -238,46 +211,17 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
       onToast({ severity: 'error', msg: 'Missing record id.' })
       return
     }
-    // Attendance comment is required per-BSE so backend never gets a
-    // "verified but no attestation" note.
-    const missingIdx = details.findIndex((d, i) => {
-      const c = comments[detailKey(d, i)] || {}
-      return !c.att?.trim()
-    })
-    if (missingIdx >= 0) {
-      const d = details[missingIdx]
-      onToast({ severity: 'warning', msg: `Add an attendance comment for ${d.bseName || `row ${missingIdx + 1}`} before verifying.` })
-      return
-    }
-    // Minimal patch — only the fields GT actually changed. Backend is
-    // expected to apply non-null fields to the existing entity and leave
-    // everything else (invoice, monthlySalaryDetails financials, bseId
-    // linkage) untouched.
-    const detailPatches = details
-      .map((d, i) => {
-        const c = comments[detailKey(d, i)] || { att: '', add: '' }
-        if (d.id == null) return null   // can't match without id — skip
-        return {
-          id: d.id,
-          gtAttendanceComments: c.att || null,
-          gtAdditionalComments: c.add || null,
-        }
-      })
-      .filter(Boolean)
     try {
       await updateM.mutateAsync({
         id,
-        patch: {
-          verifiedBy: gtUsername || 'GT',
-          monthlySalaryDetails: detailPatches,
-        },
+        patch: { verifiedBy: gtUsername || 'GT' },
       })
       onToast({ severity: 'success', msg: 'Verified and sent to HO Maker.' })
       onClose()
     } catch (err) {
       onToast({ severity: 'error', msg: err.message || 'Failed to save the review.' })
     }
-  }, [row, details, comments, gtUsername, updateM, onClose, onToast])
+  }, [row, gtUsername, updateM, onClose, onToast])
 
   if (!row) return null
   const busy = updateM.isPending
@@ -309,34 +253,16 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
           <Stack spacing={2}>
             {details.map((d, i) => {
               const k = detailKey(d, i)
-              const c = comments[k] || { att: '', add: '' }
               return (
                 <Card key={k} variant="outlined">
                   <CardContent sx={{ py: 1.5 }}>
-                    <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1.25 }}>
+                    <Stack direction="row" spacing={2} alignItems="center">
                       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                         <Typography fontWeight={700}>{d.bseName || `BSE ${i + 1}`}</Typography>
                         <Typography variant="caption" color="text.secondary">
                           {[d.salaryMonth, d.salaryYear].filter(Boolean).join(' ') || '—'} · {d.workingDays ?? '—'} working days · ₹{Number(d.paymentToBse || 0).toLocaleString('en-IN')}
                         </Typography>
                       </Box>
-                    </Stack>
-                    <Stack spacing={1.25}>
-                      <TextField
-                        size="small" fullWidth multiline minRows={2}
-                        label="Field Manager Comments on BSE attendance *"
-                        placeholder="Attendance verified against field logs…"
-                        value={c.att}
-                        onChange={(e) => setComment(k, 'att', e.target.value)}
-                        disabled={busy || verified}
-                      />
-                      <TextField
-                        size="small" fullWidth multiline minRows={2}
-                        label="Field Manager Comments on additional payment to BSE, if any"
-                        value={c.add}
-                        onChange={(e) => setComment(k, 'add', e.target.value)}
-                        disabled={busy || verified}
-                      />
                     </Stack>
                   </CardContent>
                 </Card>

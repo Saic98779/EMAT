@@ -33,6 +33,15 @@ export function createUser(body, { signal } = {}) {
   return apiFetch(PATH, { method: 'POST', body, signal })
 }
 
+// PATCH /users/{id}/status — enable or disable a sign-in.
+export function updateUserStatus(id, active, { signal } = {}) {
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: { active },
+    signal,
+  })
+}
+
 // GET /users/by-role?role=<role>
 // Filters users by their backend role code. Returns `[{ id, username,
 // firstName, lastName, email, district, state, role, active }]`.

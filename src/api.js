@@ -152,6 +152,16 @@ function isFilesPath(path) {
 //
 // First entry whose method + matchPath both return true wins.
 const ENDPOINT_PII_MAP = [
+  // 0. StageUpdateRequest — backend 2026-12-21 added PATCH
+  //      /{endpoint}/{id}/stage on five modules. Body `{ stageId, stageRemark }`
+  //      where `stageId` is the usual PII-encrypted Long (swagger lies and
+  //      types it `int64`, same pattern as every other FK on these modules).
+  //    Must stay first: the prefix entries below also match these paths
+  //    and would leave `stageId` in plain text.
+  { method: 'PATCH',
+    matchPath: (p) => /\/(bse-salary|disbursement-capex|disbursement-note-capacity-building-ia|dia-enhancement|dia-exposure-visit)\/[^/]+\/stage$/.test(p),
+    fields: ['stageId'] },
+
   // 1. CreateUserRequest
   { method: 'POST', matchPath: (p) => p === '/users',
     fields: ['password', 'email', 'contactNo'] },
@@ -252,8 +262,9 @@ const ENDPOINT_PII_MAP = [
   //          `details[].iaId` and `details[].bseId`. Walker recurses into
   //          the `details` array, so listing the field names once catches
   //          both locations.
+  //        • 2026-12-24: `details[].id` added on PUT to match existing rows.
   { matchPath: (p) => p.startsWith('/bse-salary'),
-    fields: ['vendorId', 'bseId', 'iaId'] },
+    fields: ['id', 'vendorId', 'bseId', 'iaId'] },
 
   // 14. DisbursementCapexRequest — Create + Update use same DTO
   { matchPath: (p) => p.startsWith('/disbursement-capex'),
@@ -274,14 +285,6 @@ const ENDPOINT_PII_MAP = [
   //      same as every other registration-keyed collection.
   { matchPath: (p) => p.startsWith('/action-plans'),
     fields: ['id', 'registrationId'] },
-
-  // 14d. StageUpdateRequest — backend 2026-12-21 added PATCH
-  //      /{endpoint}/{id}/stage on five modules. Body `{ stageId, stageRemark }`
-  //      where `stageId` is the usual PII-encrypted Long (swagger lies and
-  //      types it `int64`, same pattern as every other FK on these modules).
-  { method: 'PATCH',
-    matchPath: (p) => /\/(bse-salary|disbursement-capex|disbursement-note-capacity-building-ia|dia-enhancement|dia-exposure-visit)\/[^/]+\/stage$/.test(p),
-    fields: ['stageId'] },
 
   // 15. EligibilityMatrixDto — doc lists only `registrationId`, but per
   //     the "stageId encrypted everywhere" rule we also encrypt `stageId`.

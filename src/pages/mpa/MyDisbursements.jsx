@@ -263,7 +263,6 @@ function ExpandedDetail({ d, rows }) {
                     <TableCell align="right">Deductions (₹)</TableCell>
                     <TableCell align="right">Additional (₹)</TableCell>
                     <TableCell>Reason</TableCell>
-                    <TableCell>Field Manager Attendance</TableCell>
                     <TableCell align="right">Payment (₹)</TableCell>
                   </TableRow>
                 </TableHead>
@@ -283,18 +282,13 @@ function ExpandedDetail({ d, rows }) {
                       <TableCell sx={{ color: r.additionalAmountReason ? 'text.primary' : 'text.disabled' }}>
                         {r.additionalAmountReason || '—'}
                       </TableCell>
-                      <TableCell sx={{ maxWidth: 180 }}>
-                        {r.gtAttendanceComments
-                          ? <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{r.gtAttendanceComments}</Typography>
-                          : <Typography variant="body2" color="text.disabled">Pending</Typography>}
-                      </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 700 }}>
                         {formatMoney(r.paymentToBse)}
                       </TableCell>
                     </TableRow>
                   ))}
                   <TableRow sx={{ bgcolor: 'grey.50' }}>
-                    <TableCell colSpan={10} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
+                    <TableCell colSpan={9} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
                       TOTAL
                     </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'primary.dark', fontSize: '0.95rem' }}>

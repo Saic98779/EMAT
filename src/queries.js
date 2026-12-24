@@ -53,7 +53,7 @@ import {
   fromDto as bseFromDto,
 } from './apis/bseRecommendations'
 import {
-  listUsers, createUser,
+  listUsers, createUser, updateUserStatus,
   searchUsers, listUsersByRole, unwrapList as unwrapUsers,
 } from './apis/users'
 import { listBranchesByState, listSdesByBranch } from './apis/dropdowns'
@@ -95,7 +95,7 @@ import {
   patchCapexStage,
   patchCapacityBuildingIaStage,
   patchBseSalaryStage,
-  listStages,
+  listStages, findStageId, CAPEX_STAGE,
 } from './apis/stageTransitions'
 import {
   listDisbursementCapacityBuilding, getDisbursementCapacityBuilding,
@@ -829,6 +829,14 @@ export function useCreateUser() {
   })
 }
 
+export function useUpdateUserStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, active }) => updateUserStatus(id, active),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: keys.users.all }) },
+  })
+}
+
 export function useUsersSearch(params) {
   return useQuery({
     queryKey: keys.users.search(params),
@@ -1162,8 +1170,7 @@ export function useDeleteDisbursementCapex() {
 
 // Stage registry — one fetch, cached forever (stages are a slowly-changing
 // dimension; the FE invalidates only on manual refetch). Returns the raw
-// array of { id, stage, subStage } so `findStageId(stages, key)` can map
-// a semantic SUBSTAGE_KEY entry → backend numeric id.
+// array of { id, stage, subStage }; `findStageId` maps a step to its id.
 export function useStages() {
   return useQuery({
     queryKey: ['stages', 'all'],
@@ -1180,15 +1187,22 @@ export function useStages() {
 // `stageId` is auto-PII-encrypted by `apiFetch` via the matching entry in
 // ENDPOINT_PII_MAP (src/api.js). `stageRemark` goes plaintext (max 255).
 
-export function usePatchCapexStage() {
+// Moves a CAPEX note to a workflow step (a key of STEPS). The stage's numeric
+// id is looked up by name, so nothing here depends on database ids.
+export function useMoveCapex() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, stageId, stageRemark }) =>
-      patchCapexStage(id, { stageId, stageRemark }),
-    onSuccess: (updated, { id }) => {
-      if (updated) qc.setQueryData(keys.capex.detail(id), updated)
-      qc.invalidateQueries({ queryKey: keys.capex.all })
+    mutationFn: async ({ id, step, remark }) => {
+      const stages = await qc.fetchQuery({
+        queryKey: ['stages', 'all'],
+        queryFn: ({ signal }) => listStages({ signal }),
+        staleTime: Infinity,
+      })
+      const stageId = findStageId(stages, CAPEX_STAGE, step)
+      if (stageId == null) throw new Error(`Stage ${CAPEX_STAGE}_${step} is not set up on the server.`)
+      return patchCapexStage(id, { stageId, stageRemark: remark?.trim() || null })
     },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.capex.all }),
   })
 }
 
