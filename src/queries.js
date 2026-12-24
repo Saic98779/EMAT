@@ -92,10 +92,7 @@ import {
   getDisbursementCapexDisbursedTillDate,
 } from './apis/disbursementCapex'
 import {
-  patchCapexStage,
-  patchCapacityBuildingIaStage,
-  patchBseSalaryStage,
-  listStages, findStageId, CAPEX_STAGE,
+  listStages, findStageId, patchStage,
 } from './apis/stageTransitions'
 import {
   listDisbursementCapacityBuilding, getDisbursementCapacityBuilding,
@@ -1181,15 +1178,17 @@ export function useStages() {
 }
 
 // ── Stage transitions (backend 2026-12-21) ────────────────────────────────
-// Shared PATCH /{endpoint}/{id}/stage across five modules. Each hook below
-// invalidates the right cache on success. Pattern:
-//   mutate({ id, stageId, stageRemark })
 // `stageId` is auto-PII-encrypted by `apiFetch` via the matching entry in
 // ENDPOINT_PII_MAP (src/api.js). `stageRemark` goes plaintext (max 255).
 
-// Moves a CAPEX note to a workflow step (a key of STEPS). The stage's numeric
-// id is looked up by name, so nothing here depends on database ids.
-export function useMoveCapex() {
+// Moves a disbursement note to a step of its approval flow (see FLOWS).
+//   const move = useMoveNote('capex'); move.mutate({ id, step, remark })
+const FLOW_KEYS = {
+  capex: keys.capex.all,
+  capacityBuildingIa: keys.capacityBuilding.all,
+  bseSalary: keys.vendorDisbursements.all,
+}
+export function useMoveNote(module) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, step, remark }) => {
@@ -1198,35 +1197,12 @@ export function useMoveCapex() {
         queryFn: ({ signal }) => listStages({ signal }),
         staleTime: Infinity,
       })
-      const stageId = findStageId(stages, CAPEX_STAGE, step)
-      if (stageId == null) throw new Error(`Stage ${CAPEX_STAGE}_${step} is not set up on the server.`)
-      return patchCapexStage(id, { stageId, stageRemark: remark?.trim() || null })
+      return patchStage(module, id, {
+        stageId: findStageId(stages, module, step),
+        stageRemark: remark?.trim() || null,
+      })
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.capex.all }),
-  })
-}
-
-export function usePatchCapacityBuildingIaStage() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, stageId, stageRemark }) =>
-      patchCapacityBuildingIaStage(id, { stageId, stageRemark }),
-    onSuccess: (updated, { id }) => {
-      if (updated) qc.setQueryData(keys.capacityBuilding.detail(id), updated)
-      qc.invalidateQueries({ queryKey: keys.capacityBuilding.all })
-    },
-  })
-}
-
-export function usePatchBseSalaryStage() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, stageId, stageRemark }) =>
-      patchBseSalaryStage(id, { stageId, stageRemark }),
-    onSuccess: (updated, { id }) => {
-      if (updated) qc.setQueryData(keys.vendorDisbursements.detail(id), updated)
-      qc.invalidateQueries({ queryKey: keys.vendorDisbursements.all })
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: FLOW_KEYS[module] }),
   })
 }
 

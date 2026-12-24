@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Grid, InputAdornment, TextField } from '@mui/material'
-import { CapexDecision, CapexQueue, SubCard } from '../../components/CapexReview'
+import { CapexQueue } from '../../components/CapexReview'
+import { DeskDecision, SubCard } from '../../components/DeskApproval'
 import { useUpdateDisbursementCapex } from '../../queries'
 import { toFormValues } from '../../apis/disbursementCapex'
 
@@ -76,8 +77,8 @@ function RecommendationPanel({ dto, onDone }) {
           />
         </Grid>
       </Grid>
-      <CapexDecision
-        dto={dto} desk="SDE" approveLabel="Recommend to HO Maker"
+      <DeskDecision
+        module="capex" dto={dto} desk="SDE" approveLabel="Recommend to HO Maker"
         problem={problem} beforeMove={save} onDone={onDone}
       />
     </SubCard>

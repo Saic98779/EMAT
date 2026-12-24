@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { TextField } from '@mui/material'
-import { CapexDecision, CapexQueue, SubCard } from '../../components/CapexReview'
+import { CapexQueue } from '../../components/CapexReview'
+import { DeskDecision, SubCard } from '../../components/DeskApproval'
 import { useUpdateDisbursementCapex } from '../../queries'
 import { toFormValues } from '../../apis/disbursementCapex'
 
@@ -38,8 +39,8 @@ function VerificationPanel({ dto, onDone }) {
         onChange={(e) => setComments(e.target.value)}
         placeholder="Describe items observed on-site, condition, tagging, deployment status…"
       />
-      <CapexDecision
-        dto={dto} desk="GT" approveLabel="Recommend to SDE"
+      <DeskDecision
+        module="capex" dto={dto} desk="GT" approveLabel="Recommend to SDE"
         problem={comments.trim() ? null : 'Add your verification comments to recommend.'}
         beforeMove={(approved) => (approved ? save() : null)}
         onDone={onDone}

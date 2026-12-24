@@ -1,5 +1,4 @@
 import { apiFetch } from '../api'
-import { CAPEX_STAGE, STEPS, stepFromStage } from './stageTransitions'
 
 // Backend `disbursement-capex-controller`. Owns per-IA CAPEX reimbursement
 // notes: BSE raises the request → GT Field Manager records verification
@@ -265,21 +264,6 @@ export function toFormValues(dto = {}) {
     recommendation: dto.recommendation,
   }
 }
-
-// ── Workflow ──────────────────────────────────────────────────────────────
-// Where a note is in the approval flow (a key of STEPS). Notes raised before
-// the CAPEX stages existed have no stage of their own, so theirs is worked
-// out from the review columns.
-export function capexStepOf(dto = {}) {
-  const step = stepFromStage(dto.currentStage, CAPEX_STAGE)
-  if (step) return step
-  if (dto.recommendation === true) return 'SIDBI_APPROVED'
-  if (dto.recommendation === false) return 'SIDBI_REVERT'
-  if (dto.gtCapexVerificationComments) return 'GT_APPROVED'
-  return 'RAISED'
-}
-
-export const capexDeskOf = (dto) => STEPS[capexStepOf(dto)].desk
 
 // ── Files ─────────────────────────────────────────────────────────────────
 // CAPEX files sit in /files under this stage, scoped by the note's own id.

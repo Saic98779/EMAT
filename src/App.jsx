@@ -53,6 +53,7 @@ import MpaMyResources from './pages/mpa/MyResources'
 import MpaAttendance from './pages/mpa/MyResourcesAttendance'
 import MpaProfile from './pages/mpa/Profile'
 import MpaMyDisbursements from './pages/mpa/MyDisbursements'
+import MpaCorrectDisbursement from './pages/mpa/MpaCorrectDisbursement'
 import MpaCapacityBuildingOfficials from './pages/mpa/MpaCapacityBuildingOfficials'
 
 import CheckerQueue from './pages/checker/CheckerQueue'
@@ -68,6 +69,7 @@ import HoDisbursementReview from './pages/ho/HoDisbursementReview'
 import HoBseApprovals from './pages/ho/HoBseApprovals'
 import HoBseReview from './pages/ho/HoBseReview'
 import HoCapacityBuildingReview from './pages/ho/HoCapacityBuildingReview'
+import HoCapacityBuildingMembersReview from './pages/ho/HoCapacityBuildingMembersReview'
 
 import PmuDashboard from './pages/pmu/PmuDashboard'
 import PmuQueue from './pages/pmu/PmuQueue'
@@ -296,7 +298,8 @@ export default function App() {
         <Route path="/sde/vendor-disbursements/:id" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoDisbursementReview /></DenyRawRoles>} />
         <Route path="/sde/capex" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER', 'SIDBI_HO_CHECKER']}><SdeCapexReview /></DenyRawRoles>} />
         <Route path="/sde/capex-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapexReview /></DenyRawRoles>} />
-        <Route path="/sde/capacity-building" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><SdeCapacityBuildingReview /></DenyRawRoles>} />
+        <Route path="/sde/capacity-building" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER', 'SIDBI_HO_CHECKER']}><SdeCapacityBuildingReview /></DenyRawRoles>} />
+        <Route path="/sde/capacity-building-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingMembersReview /></DenyRawRoles>} />
         <Route path="/sde/capacity-building-officials" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingReview /></DenyRawRoles>} />
         <Route path="/sde/action-plan" element={<DenyRawRoles roles={['CLUSTER_EXPERT']}><ActionPlan /></DenyRawRoles>} />
         <Route path="/sde/bse/:uuid/ho-review" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoBseReview /></DenyRawRoles>} />
@@ -339,6 +342,7 @@ export default function App() {
         <Route path="/mpa" element={<Navigate to="/mpa/disburse" replace />} />
         <Route path="/mpa/disburse" element={<MpaRaiseDisbursement />} />
         <Route path="/mpa/disbursements" element={<MpaMyDisbursements />} />
+        <Route path="/mpa/disbursements/:id/correct" element={<MpaCorrectDisbursement />} />
         <Route path="/mpa/capacity-building/new" element={<MpaCapacityBuildingOfficials />} />
         <Route path="/mpa/resources" element={<MpaMyResources />} />
         <Route path="/mpa/attendance" element={<MpaAttendance />} />

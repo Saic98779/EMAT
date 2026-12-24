@@ -304,6 +304,59 @@ export function netSalOf(row = {}) {
   return Math.max(0, +(gross - pf - tds - ded + add).toFixed(2))
 }
 
+// One invoice row as the backend stores it, with IGST and total recomputed
+// from the value.
+export const toInvoice = (r) => ({ ...r, ...shapeInvoice(r) })
+
+// Per-BSE rows of a note. GET nests them under `monthlySalaryDetails`; older
+// cached rows used `details`.
+export function detailsOf(dto) {
+  const rows = dto?.monthlySalaryDetails ?? dto?.details
+  return Array.isArray(rows) ? rows : []
+}
+
+// A stored row → the shape `netSalOf` works on. TDS has no column of its own,
+// so it is whatever the stored payment leaves unexplained. Rows from before
+// `monthlySalary` existed get their gross worked back from the payment.
+export function toEditableRow(r = {}) {
+  const pf = numOr(r.pf, 0)
+  const deductions = numOr(r.deductionAmount, 0)
+  const additionalAmount = numOr(r.additionalAmount, 0)
+  const payment = numOr(r.paymentToBse, 0)
+  const grossSalary = num(r.monthlySalary) ?? payment + pf + deductions - additionalAmount
+  return {
+    id: r.id,
+    bseId: r.bseId,
+    bseName: r.bseName,
+    salaryMonth: r.salaryMonth,
+    salaryYear: r.salaryYear,
+    workingDays: r.workingDays ?? '',
+    grossSalary,
+    pf,
+    deductions,
+    tds: Math.max(0, +(grossSalary - pf - deductions + additionalAmount - payment).toFixed(2)),
+    additionalAmount,
+    additionalReason: r.additionalAmountReason ?? '',
+  }
+}
+
+// PUT body for a note the agency corrects after it was sent back. `rows` is
+// null when no salary row changed, and is then left out of the request.
+export function toCorrectionPatch(dto, { invoiceDate, invoiceNumber, rows }) {
+  const [first = {}, ...rest] = Array.isArray(dto.invoices) ? dto.invoices : []
+  const invoice = { ...first, invoiceDate, invoiceNumber }
+  if (!rows) return { invoices: [toInvoice(invoice), ...rest] }
+  const payload = toPayload({
+    natureOfPayment: dto.natureOfPayment, salaryMonth: dto.salaryMonth, salaryYear: dto.salaryYear, rows,
+  })
+  return {
+    disbursementSoughtIn: payload.disbursementSoughtIn,
+    details: payload.details,
+    // The invoice value is always the total of the salary rows.
+    invoices: [toInvoice({ ...invoice, valueOfServiceItemsSupplied: payload.disbursementSoughtIn }), ...rest],
+  }
+}
+
 // ── Response mirror ────────────────────────────────────────────────────────
 // 2026-12-08 — backend 2026-12-06 refactor moved the flat invoice columns
 // (invoiceDate, invoiceNumber, invoiceValue, gstAmount, totalAmount) into
@@ -329,13 +382,9 @@ export function flattenInvoiceForList(dto = {}) {
     (s, r) => s + (Number(r?.[key]) || 0),
     0,
   )
-  // Prefer the backend's explicit `disbursementSoughtIn` header total, else
-  // sum every invoice's totalAmount. Note: salary DTO uses `disbursementSoughtIn`
-  // (with "In") whereas CB IA / CAPEX use `disbursementSought`.
-  const liveTotal =
-    Number.isFinite(dto.disbursementSoughtIn) ? dto.disbursementSoughtIn
-    : Number.isFinite(dto.disbursementSought) ? dto.disbursementSought
-    : sumAcross('totalAmount')
+  // Invoice totals include GST; `disbursementSoughtIn` is the net salary total
+  // and doesn't, so it is not a stand-in for them.
+  const summedTotal = sumAcross('totalAmount')
   const summedValue = sumAcross('valueOfServiceItemsSupplied')
   const summedIgst  = sumAcross('igstAt18Percent')
   const base = { ...dto, invoiceCount }
@@ -349,7 +398,7 @@ export function flattenInvoiceForList(dto = {}) {
     gstAmount:
       dto.gstAmount ?? (summedIgst > 0 ? summedIgst : first.igstAt18Percent) ?? null,
     totalAmount:
-      dto.totalAmount ?? (liveTotal > 0 ? liveTotal : first.totalAmount) ?? null,
+      dto.totalAmount ?? (summedTotal > 0 ? summedTotal : first.totalAmount) ?? null,
   }
 }
 

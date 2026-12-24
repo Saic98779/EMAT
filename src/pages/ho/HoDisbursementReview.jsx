@@ -1,40 +1,30 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  Box, Card, CardContent, Grid, Stack, Typography, Button, Chip,
-  CircularProgress, Snackbar, Alert, TextField, MenuItem, InputAdornment,
+  Box, Card, CardContent, Grid, Stack, Typography, Button,
+  CircularProgress, Snackbar, Alert, TextField, InputAdornment,
   Table, TableHead, TableBody, TableRow, TableCell, FormControlLabel, Switch,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import SaveIcon from '@mui/icons-material/Save'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import BlockIcon from '@mui/icons-material/Block'
-import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline'
 import { SectionCard, Mono } from '../../components/shared'
-import { useVendorDisbursement, useReviewerUpdateVendorDisbursement } from '../../queries'
+import { DeskDecision, HoDecisionPanel, StageChip, StageRemark } from '../../components/DeskApproval'
+import {
+  useReviewerUpdateVendorDisbursement, useVendorDisbursedTillDate, useVendorDisbursement,
+} from '../../queries'
+import { detailsOf, toInvoice } from '../../apis/vendorDisbursements'
+import { deskOf, isApproved } from '../../apis/stageTransitions'
 import { useAuth } from '../../auth'
 
-// HO Maker's review page for a single vendor disbursement.
+// SIDBI HO's review page for a single salary disbursement note.
 //
-// Editable-vs-read-only follows the spec:
-//   • Read-only for HO: vendor autofill, Annexure I rows, Disbursement Summary.
-//   • Editable at HO Maker level: Invoice fields, Compliance, plus the HO
-//     Decision block (Amount Recommended, Recommendation, Status, Verified/
-//     Approved By).
-// One Save button PUTs the whole record back.
+//   • HO Maker may correct the invoice and compliance, records the amount
+//     recommended, then approves (→ HO Checker) or sends back to the Field
+//     Manager.
+//   • HO Checker reads the same note and gives the final approval, or sends it
+//     back to HO Maker.
+// Everything is read-only while the note is with another desk.
 
-const RECOMMENDATION_OPTIONS = ['Recommended', 'Not Recommended', 'Hold']
-
-// Map the HO recommendation to the status stamped on the record. Matches
-// the same vocabulary the queue chip uses (see statusColor below).
-function statusFromRecommendation(rec) {
-  switch (String(rec || '').toLowerCase()) {
-    case 'recommended':      return 'Approved'
-    case 'not recommended':  return 'Rejected'
-    case 'hold':             return 'On Hold'
-    default:                 return null
-  }
-}
+const QUEUE = '/sde/vendor-disbursements'
 
 // YYYY-MM-DD in the browser's local timezone — used as `max` on the invoice
 // date input so HO can't record a future-dated invoice.
@@ -46,49 +36,37 @@ function todayIso() {
   return `${y}-${m}-${day}`
 }
 
-function statusColor(status) {
-  const s = String(status || '').toLowerCase()
-  if (s === 'approved') return 'success'
-  if (s === 'rejected') return 'error'
-  if (s === 'on hold') return 'warning'
-  return 'default'
-}
-
 export default function HoDisbursementReview() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, rawRole } = useAuth()
+  const desk = rawRole === 'SIDBI_HO_CHECKER' ? 'HO_CHECKER' : 'HO_MAKER'
 
   const q = useVendorDisbursement(id)
   const updateM = useReviewerUpdateVendorDisbursement()
   const dto = q.data
 
   const [toast, setToast] = useState({ severity: '', msg: '' })
-  // Latch the "just saved" state so the completion banner persists past the
-  // toast timeout. Cleared if the user hits "Edit review" to make changes.
-  const [justSaved, setJustSaved] = useState(false)
-  const [editMode, setEditMode] = useState(false)
+  const onDone = ({ kind, msg }) => setToast({ severity: kind, msg })
 
   const MAX_DATE = useMemo(() => todayIso(), [])
 
-  // Only the fields HO can touch. `verifiedBy` (from GT) and `approvedBy`
-  // / `status` (backend-owned) aren't editable — they show up in the header
-  // chip / audit trail only.
+  // Only the fields HO Maker can touch. The form edits the first invoice; the
+  // agency raises one per note.
   const [edit, setEdit] = useState({
     invoiceDate: '', invoiceNumber: '', invoiceValue: '',
     complianceTerms: 'No',
     recommendedDisbursementAmount: '',
-    recommendation: '',
   })
   useEffect(() => {
     if (!dto) return
+    const first = dto.invoices?.[0] || {}
     setEdit({
-      invoiceDate: (dto.invoiceDate || '').slice(0, 10),
-      invoiceNumber: dto.invoiceNumber || '',
-      invoiceValue: dto.invoiceValue ?? '',
+      invoiceDate: (first.invoiceDate || '').slice(0, 10),
+      invoiceNumber: first.invoiceNumber || '',
+      invoiceValue: first.valueOfServiceItemsSupplied ?? '',
       complianceTerms: dto.complianceTerms || 'No',
       recommendedDisbursementAmount: dto.recommendedDisbursementAmount ?? '',
-      recommendation: dto.recommendation || '',
     })
   }, [dto])
 
@@ -96,73 +74,58 @@ export default function HoDisbursementReview() {
     setEdit((prev) => ({ ...prev, [name]: value }))
   }, [])
 
-  const invoiceValueNum = edit.invoiceValue === '' ? null : Number(edit.invoiceValue)
+  const invoiceValueNum = numOrNull(edit.invoiceValue)
   const gstAmount = invoiceValueNum == null ? '' : +(invoiceValueNum * 0.18).toFixed(2)
   const invoiceTotal = invoiceValueNum == null ? '' : +(invoiceValueNum * 1.18).toFixed(2)
 
-  // Read the per-BSE rows off the correct backend key. `dto` reference is
-  // stable across parent re-renders (react-query only swaps it on refetch),
-  // so `rows` also stays referentially stable — that's what keeps the
-  // Annexure table's `memo` cold while HO types in the fields above it.
+  // `dto` is stable across re-renders (react-query only swaps it on refetch),
+  // which keeps the Annexure table's `memo` cold while HO types above it.
   const rows = useMemo(() => detailsOf(dto), [dto])
   const totalNet = useMemo(
     () => rows.reduce((sum, r) => sum + (Number(r.paymentToBse) || 0), 0),
     [rows],
   )
-  // Number version of invoiceTotal (or null) — passed to HoDecisionBlock
-  // so the cap prop is a stable primitive, not a string like '' or a Number
-  // literal re-created each render.
-  const cap = invoiceTotal === '' || invoiceTotal == null ? null : Number(invoiceTotal)
 
-  // Reject > cap up-front so the save button can be disabled and the
-  // Amount Recommended field can render an inline error immediately.
+  const otherInvoices = (dto?.invoices || []).slice(1)
+  const cap = invoiceTotal === '' ? null
+    : +otherInvoices.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), invoiceTotal).toFixed(2)
   const amtNum = numOrNull(edit.recommendedDisbursementAmount)
   const amountOverCap = amtNum != null && cap != null && amtNum > cap
-  const dateInFuture = edit.invoiceDate && edit.invoiceDate > MAX_DATE
-  const recommendationMissing = !edit.recommendation
-  const canSave = !amountOverCap && !dateInFuture && !recommendationMissing
+  const dateInFuture = !!edit.invoiceDate && edit.invoiceDate > MAX_DATE
+  const problem = !edit.invoiceDate ? 'Enter the invoice date.'
+    : dateInFuture ? 'Invoice Date can\'t be in the future.'
+    : !String(edit.invoiceNumber).trim() ? 'Enter the invoice number.'
+    : !(invoiceValueNum > 0) ? 'Enter a valid value of service.'
+    : !(amtNum > 0) ? 'Enter the amount recommended for disbursement.'
+    : amountOverCap ? `Amount Recommended exceeds the invoice total (₹${cap.toLocaleString('en-IN')}).`
+    : null
 
-  const save = useCallback(async () => {
-    if (!dto) return
-    if (amountOverCap) {
-      setToast({ severity: 'warning', msg: `Amount Recommended (₹${amtNum.toLocaleString('en-IN')}) can't exceed the invoice total (₹${cap.toLocaleString('en-IN')}).` })
-      return
-    }
-    if (dateInFuture) {
-      setToast({ severity: 'warning', msg: 'Invoice Date can\'t be in the future.' })
-      return
-    }
-    if (recommendationMissing) {
-      setToast({ severity: 'warning', msg: 'Pick a recommendation.' })
-      return
-    }
-    try {
-      // Minimal PUT — only the fields HO changes. Backend merges with the
-      // existing entity so financials + GT comments round-trip untouched.
-      // `status` is derived from the recommendation; `approvedBy` is the
-      // logged-in HO user.
-      await updateM.mutateAsync({
-        id,
-        patch: {
-          invoiceDate: edit.invoiceDate || null,
-          invoiceNumber: edit.invoiceNumber || null,
-          invoiceValue: numOrNull(edit.invoiceValue),
-          gstAmount: numOrNull(gstAmount),
-          totalAmount: numOrNull(invoiceTotal),
-          complianceTerms: edit.complianceTerms || null,
-          recommendedDisbursementAmount: amtNum,
-          recommendation: edit.recommendation || null,
-          status: statusFromRecommendation(edit.recommendation),
-          approvedBy: user?.email || user?.username || 'HO Maker',
-        },
+  // PUT merges: only the fields sent here change. The note's own `status`
+  // becomes APPROVED only with the final approval, and stops being so if an
+  // already approved note is sent back.
+  const patchNote = (patch) => updateM.mutateAsync({ id, patch })
+  const recordDecision = async (approved) => {
+    if (!approved) {
+      if (isApproved(dto)) await patchNote({ status: 'On Hold' })
+    } else if (desk === 'HO_CHECKER') {
+      await patchNote({ status: 'APPROVED', approvedBy: user?.email || user?.username || 'HO Checker' })
+    } else {
+      await patchNote({
+        invoices: [
+          toInvoice({
+            ...dto.invoices?.[0],
+            invoiceDate: edit.invoiceDate,
+            invoiceNumber: edit.invoiceNumber,
+            valueOfServiceItemsSupplied: invoiceValueNum,
+          }),
+          ...otherInvoices,
+        ],
+        complianceTerms: edit.complianceTerms,
+        recommendedDisbursementAmount: amtNum,
+        recommendation: true,
       })
-      setJustSaved(true)
-      setEditMode(false)
-      setToast({ severity: 'success', msg: 'HO review submitted.' })
-    } catch (err) {
-      setToast({ severity: 'error', msg: err.message || 'Failed to save review.' })
     }
-  }, [dto, id, edit, gstAmount, invoiceTotal, updateM, amtNum, amountOverCap, cap, dateInFuture, recommendationMissing, user, MAX_DATE])
+  }
 
   if (q.isLoading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
@@ -170,23 +133,19 @@ export default function HoDisbursementReview() {
   if (q.error) {
     return (
       <Box>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/sde/vendor-disbursements')} sx={{ mb: 2 }}>Vendor Disbursements</Button>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(QUEUE)} sx={{ mb: 2 }}>Vendor Disbursements</Button>
         <Alert severity="error">{q.error.message || 'Failed to load disbursement'}</Alert>
       </Box>
     )
   }
   if (!dto) return null
 
-  const saving = updateM.isPending
-  // "Completed" state — either we just saved, or the record already has a
-  // recorded recommendation and the user hasn't clicked Edit review.
-  const completed = (justSaved || !!dto.recommendation) && !editMode
-  // Snapshot of what the server currently holds, for the completion banner.
-  const finalStatus = dto.status || statusFromRecommendation(dto.recommendation)
+  const withMe = deskOf('bseSalary', dto) === desk
+  const canEdit = withMe && desk === 'HO_MAKER'
 
   return (
     <Box sx={{ pb: 9 }}>
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/sde/vendor-disbursements')} sx={{ mb: 2 }}>
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(QUEUE)} sx={{ mb: 2 }}>
         Vendor Disbursements
       </Button>
 
@@ -194,12 +153,7 @@ export default function HoDisbursementReview() {
         <CardContent>
           <Stack direction="row" alignItems="center" spacing={2} flexWrap="wrap">
             <Typography variant="h5">{dto.manpowerAgencyName || 'Vendor'}</Typography>
-            <Chip size="small" color={statusColor(dto.status)} variant={dto.status ? 'filled' : 'outlined'}
-              label={dto.status || 'Pending HO review'} />
-            {dto.recommendation && (
-              <Chip size="small" color={dto.recommendation === 'Recommended' ? 'success' : 'error'}
-                label={dto.recommendation} sx={{ fontWeight: 600 }} />
-            )}
+            <StageChip module="bseSalary" dto={dto} />
             <Box sx={{ flexGrow: 1 }} />
             <Typography variant="body2" color="text.secondary">
               Invoice {dto.invoiceNumber || '—'} · {formatDate(dto.invoiceDate)}
@@ -208,18 +162,9 @@ export default function HoDisbursementReview() {
         </CardContent>
       </Card>
 
-      {completed && (
-        <CompletionBanner
-          status={finalStatus}
-          recommendation={dto.recommendation}
-          amount={dto.recommendedDisbursementAmount}
-          approvedBy={dto.approvedBy}
-          onEdit={() => { setEditMode(true); setJustSaved(false) }}
-          onBack={() => navigate('/sde/vendor-disbursements')}
-        />
-      )}
-
       <Stack spacing={2.5}>
+        <StageRemark module="bseSalary" dto={dto} />
+
         {/* Read-only sections — what the MPA submitted */}
         <VendorDetails dto={dto} />
         <AnnexureTable rows={rows} total={totalNet} />
@@ -235,45 +180,37 @@ export default function HoDisbursementReview() {
           maxDate={MAX_DATE}
           dateError={dateInFuture ? 'Invoice date can\'t be in the future.' : null}
           onSet={setField}
-          disabled={saving || completed}
+          disabled={!canEdit}
         />
         <TdsAndComplianceEditable
           dto={dto}
           complianceTerms={edit.complianceTerms}
           onSet={setField}
-          disabled={saving || completed}
+          disabled={!canEdit}
         />
-        <HoDecisionBlock
+        <RecommendationBlock
           amount={edit.recommendedDisbursementAmount}
-          recommendation={edit.recommendation}
           cap={cap}
           amountError={amountOverCap
             ? `Cannot exceed the invoice total (₹${cap.toLocaleString('en-IN')}).`
             : null}
           onSet={setField}
-          disabled={saving || completed}
-        />
+          disabled={!canEdit}
+        >
+          {canEdit && (
+            <DeskDecision
+              module="bseSalary" dto={dto} desk="HO_MAKER" approveLabel="Approve & send to HO Checker"
+              problem={problem} beforeMove={recordDecision} onDone={onDone}
+            />
+          )}
+        </RecommendationBlock>
+        {withMe && desk === 'HO_CHECKER' && (
+          <HoDecisionPanel
+            module="bseSalary" dto={dto} desk="HO_CHECKER"
+            beforeMove={recordDecision} onDone={onDone}
+          />
+        )}
       </Stack>
-
-      {!completed && (
-        <Card sx={{ position: 'sticky', bottom: 16, mt: 3, p: 1.5, borderRadius: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Typography variant="body2" color={canSave ? 'text.secondary' : 'warning.main'} sx={{ flexGrow: 1 }}>
-            {amountOverCap ? `Amount Recommended exceeds the invoice total (₹${cap.toLocaleString('en-IN')}).`
-              : dateInFuture ? 'Invoice Date can\'t be in the future.'
-              : recommendationMissing ? 'Pick a recommendation before saving.'
-              : 'Ready to submit.'}
-          </Typography>
-          <Button color="inherit" onClick={() => navigate('/sde/vendor-disbursements')} disabled={saving}>Cancel</Button>
-          <Button
-            variant="contained"
-            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
-            onClick={save}
-            disabled={saving || !canSave}
-          >
-            {saving ? 'Saving…' : 'Save HO Review'}
-          </Button>
-        </Card>
-      )}
 
       <Snackbar open={!!toast.msg} autoHideDuration={7000}
         onClose={() => setToast({ severity: '', msg: '' })}
@@ -287,50 +224,10 @@ export default function HoDisbursementReview() {
   )
 }
 
-// ── Completion banner (shown after HO review is submitted) ─────────────────
-
-function CompletionBanner({ status, recommendation, amount, approvedBy, onEdit, onBack }) {
-  const tone = status === 'Approved' ? 'success'
-    : status === 'Rejected' ? 'error'
-    : status === 'On Hold' ? 'warning'
-    : 'info'
-  const Icon = status === 'Approved' ? CheckCircleIcon
-    : status === 'Rejected' ? BlockIcon
-    : PauseCircleOutlineIcon
-  const title = status === 'Approved' ? 'Recommended for disbursement'
-    : status === 'Rejected' ? 'Not recommended'
-    : status === 'On Hold' ? 'On hold'
-    : 'HO review submitted'
-
-  return (
-    <Alert
-      severity={tone}
-      variant="outlined"
-      icon={<Icon fontSize="large" />}
-      sx={{
-        mb: 2.5, alignItems: 'center', borderRadius: 2, borderWidth: 2,
-        '& .MuiAlert-message': { flexGrow: 1, py: 1 },
-      }}
-      action={
-        <Stack direction="row" spacing={1} sx={{ alignSelf: 'center' }}>
-          <Button size="small" color="inherit" onClick={onEdit}>Edit review</Button>
-          <Button size="small" variant="contained" color={tone} onClick={onBack}>Back to queue</Button>
-        </Stack>
-      }
-    >
-      <Typography fontWeight={800} sx={{ fontSize: '1rem', lineHeight: 1.2 }}>{title}</Typography>
-      <Typography variant="body2" sx={{ mt: 0.25 }}>
-        {recommendation && <>Decision: <strong>{recommendation}</strong>. </>}
-        {amount != null && <>Amount recommended: <strong>₹{Number(amount).toLocaleString('en-IN')}</strong>. </>}
-        {approvedBy && <>Approved by <strong>{approvedBy}</strong>.</>}
-      </Typography>
-    </Alert>
-  )
-}
-
 // ── Read-only sections (what the MPA submitted) ─────────────────────────────
 
 const VendorDetails = memo(function VendorDetails({ dto }) {
+  const disbursedTillDateQ = useVendorDisbursedTillDate(dto.vendorId)
   return (
     <SectionCard title="Vendor Details" subtitle="As submitted by the Manpower Agency (read-only for HO).">
       <Grid container spacing={2}>
@@ -341,8 +238,9 @@ const VendorDetails = memo(function VendorDetails({ dto }) {
           <ReadField label="GSTIN N/A reason" value={dto.reasonForNoGstin} span={12} />
         )}
         <ReadField label="Sanctioned Amount" value={formatMoneyStr(dto.sanctionedAmount)} span={3} />
-        <ReadField label="Disbursed till date" value={formatDate(dto.disbursedTillDate)} span={3} />
-        <ReadField label="Applicability of TDS" value={dto.tdsApplicable ? 'Yes' : 'No'} span={3} />
+        <ReadField label="Disbursed till date" value={formatMoneyStr(disbursedTillDateQ.data)} span={3} />
+        <ReadField label="Applicability of TDS" value={yesNo(dto.tdsApplicable)} span={3} />
+        <ReadField label="Verified by (Field Manager)" value={dto.verifiedBy} span={3} />
         {dto.tdsNotApplicableReason && (
           <ReadField label="TDS N/A reason" value={dto.tdsNotApplicableReason} span={3} />
         )}
@@ -485,7 +383,7 @@ const TdsAndComplianceEditable = memo(function TdsAndComplianceEditable({ dto, c
   return (
     <SectionCard title="TDS & Compliance" subtitle="Compliance is modifiable at HO Maker level. TDS applicability is inherited from the vendor profile.">
       <Grid container spacing={2} alignItems="center">
-        <ReadField label="Applicability of TDS" value={dto.tdsApplicable ? 'Yes' : 'No'} span={3} />
+        <ReadField label="Applicability of TDS" value={yesNo(dto.tdsApplicable)} span={3} />
         <ReadField label="Account Code" value={dto.accountCode || 'EX1909010'} span={3} mono />
         <Grid size={{ xs: 12, sm: 6 }}>
           <FormControlLabel
@@ -500,15 +398,12 @@ const TdsAndComplianceEditable = memo(function TdsAndComplianceEditable({ dto, c
   )
 })
 
-const HoDecisionBlock = memo(function HoDecisionBlock({
-  amount, recommendation, cap, amountError, onSet, disabled,
-}) {
+function RecommendationBlock({ amount, cap, amountError, onSet, disabled, children }) {
   // Controlled (updates on every keystroke) so the "over cap" helper turns
   // red live as HO types, instead of only after blur.
   const onAmountChange = useCallback((e) => {
     onSet('recommendedDisbursementAmount', e.target.value)
   }, [onSet])
-  const setRec = useCallback((e) => onSet('recommendation', e.target.value), [onSet])
 
   const helperText = amountError
     ? amountError
@@ -517,7 +412,7 @@ const HoDecisionBlock = memo(function HoDecisionBlock({
       : 'Enter the amount to recommend for disbursement.'
 
   return (
-    <SectionCard title="HO Decision" subtitle="Recommend an amount (≤ invoice total) and pick a recommendation.">
+    <SectionCard title="HO Maker — Recommendation" subtitle="Amount recommended for disbursement (≤ invoice total).">
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 4 }}>
           <TextField
@@ -533,17 +428,11 @@ const HoDecisionBlock = memo(function HoDecisionBlock({
             inputProps={{ min: 0, step: 1 }}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <TextField select fullWidth size="small" label="Recommendation"
-            value={recommendation} onChange={setRec} disabled={disabled}>
-            <MenuItem value=""><em>Select…</em></MenuItem>
-            {RECOMMENDATION_OPTIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
-          </TextField>
-        </Grid>
       </Grid>
+      {children}
     </SectionCard>
   )
-})
+}
 
 // Uncontrolled text/number field — holds its own value while typing and
 // only calls `onCommit` on blur or Enter. Same pattern as CellMoney on the
@@ -621,6 +510,9 @@ function ReadTextField({ label, value, startAdornment, strong, multiline }) {
   )
 }
 
+// Null when the backend didn't send the flag.
+const yesNo = (v) => (v === true ? 'Yes' : v === false ? 'No' : null)
+
 function numOrNull(v) {
   if (v === '' || v == null) return null
   const n = Number(v)
@@ -645,15 +537,3 @@ function formatDate(iso) {
   if (isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
-
-// Backend GET nests per-BSE rows under `monthlySalaryDetails`; POST-side
-// uses `details`. Read whichever the server actually sent so the row list
-// stays referentially stable across renders (which lets the memoized
-// AnnexureTable skip re-rendering while HO types into unrelated fields).
-function detailsOf(dto) {
-  if (!dto) return EMPTY_ROWS
-  if (Array.isArray(dto.monthlySalaryDetails)) return dto.monthlySalaryDetails
-  if (Array.isArray(dto.details)) return dto.details
-  return EMPTY_ROWS
-}
-const EMPTY_ROWS = Object.freeze([])

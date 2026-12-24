@@ -311,7 +311,7 @@ export default function MpaRaiseDisbursement() {
               <Typography variant="h5" fontWeight={700}>Raise Salary Disbursement</Typography>
               <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.25, maxWidth: 640 }}>
                 Pick a BSE, fill Annexure I, attach invoice details, and submit
-                to the Field Manager for verification, then on to SIDBI HO Maker.
+                to the Field Manager for verification, then on to SIDBI HO Maker and HO Checker.
               </Typography>
             </Box>
             <Stack direction="row" spacing={1}>

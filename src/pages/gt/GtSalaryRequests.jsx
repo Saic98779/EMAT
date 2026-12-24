@@ -1,24 +1,24 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, InputAdornment, Snackbar,
+  DialogActions, DialogContent, DialogTitle, InputAdornment, Snackbar,
   Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import SearchIcon from '@mui/icons-material/Search'
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { PageHeader, Mono } from '../../components/shared'
 import { useAuth } from '../../auth'
+import { DeskDecision, StageChip, StageRemark } from '../../components/DeskApproval'
 import { useVendorDisbursements, useReviewerUpdateVendorDisbursement } from '../../queries'
+import { detailsOf } from '../../apis/vendorDisbursements'
+import { deskOf } from '../../apis/stageTransitions'
 
 // GT Field Team — Salary Requests queue.
 //
-// Flow: Manpower Consultancy raises (POST /bse-salary) → GT verifies here
-// (PUT with `verifiedBy`) → HO Maker sees only verified notes.
-//
-// This screen shows notes where `verifiedBy` is empty; verified notes are
-// moved off the queue but kept visible via the "Verified" tab so GT can
-// look back at what they've cleared.
+// Flow: Manpower Agency raises → Field Manager verifies here → HO Maker →
+// HO Checker. The Field Manager can also send a note back to the agency.
+
+const withGt = (row) => deskOf('bseSalary', row) === 'GT'
 
 export default function GtSalaryRequests() {
   const { user } = useAuth()
@@ -30,11 +30,11 @@ export default function GtSalaryRequests() {
   const [toast, setToast] = useState({ severity: '', msg: '' })
 
   const buckets = useMemo(() => {
-    const pending = rows.filter((r) => !isVerified(r))
-    const verified = rows.filter((r) => isVerified(r))
-    return { pending, verified }
+    const pending = rows.filter(withGt)
+    const others = rows.filter((r) => !withGt(r))
+    return { pending, others }
   }, [rows])
-  const currentRows = tab === 'pending' ? buckets.pending : buckets.verified
+  const currentRows = tab === 'pending' ? buckets.pending : buckets.others
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -62,7 +62,7 @@ export default function GtSalaryRequests() {
         title="BSE Salary Requests"
         subtitle={initialLoading
           ? 'Loading…'
-          : `${buckets.pending.length} awaiting Field Manager verification · ${buckets.verified.length} already verified`}
+          : `${buckets.pending.length} awaiting Field Manager verification · ${buckets.others.length} with other desks`}
         action={
           <Button variant="outlined"
             startIcon={refetching ? <CircularProgress size={16} /> : <RefreshIcon />}
@@ -81,10 +81,10 @@ export default function GtSalaryRequests() {
           sx={{ fontWeight: 700 }}
         />
         <Chip
-          label={`Verified (${buckets.verified.length})`}
-          color={tab === 'verified' ? 'success' : 'default'}
-          variant={tab === 'verified' ? 'filled' : 'outlined'}
-          onClick={() => setTab('verified')}
+          label={`Others (${buckets.others.length})`}
+          color={tab === 'others' ? 'primary' : 'default'}
+          variant={tab === 'others' ? 'filled' : 'outlined'}
+          onClick={() => setTab('others')}
           sx={{ fontWeight: 700 }}
         />
         <Box sx={{ flexGrow: 1 }} />
@@ -114,7 +114,7 @@ export default function GtSalaryRequests() {
                 <TableCell>Manpower Agency</TableCell>
                 <TableCell>Invoice</TableCell>
                 <TableCell align="right">Amount Sought</TableCell>
-                <TableCell>Status</TableCell>
+                <TableCell>Stage</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -125,7 +125,7 @@ export default function GtSalaryRequests() {
                     <Typography color="text.secondary">
                       {tab === 'pending'
                         ? 'No salary requests waiting for Field Manager verification.'
-                        : 'No verified salary requests yet.'}
+                        : 'No other salary requests yet.'}
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -164,7 +164,7 @@ const QueueRow = memo(function QueueRow({ row, onOpen }) {
   const total = row.disbursementSoughtIn
     ? Number(row.disbursementSoughtIn)
     : details.reduce((sum, d) => sum + (Number(d.paymentToBse) || 0), 0)
-  const verified = isVerified(row)
+  const pending = withGt(row)
 
   return (
     <TableRow hover onClick={onOpen} sx={{ cursor: 'pointer' }}>
@@ -180,15 +180,13 @@ const QueueRow = memo(function QueueRow({ row, onOpen }) {
         <Mono>₹{total.toLocaleString('en-IN')}</Mono>
       </TableCell>
       <TableCell>
-        {verified
-          ? <Chip size="small" color="success" label={`Verified · ${row.verifiedBy}`} />
-          : <Chip size="small" color="warning" variant="outlined" label="Awaiting Field Manager" />}
+        <StageChip module="bseSalary" dto={row} />
       </TableCell>
       <TableCell align="right">
-        <Button size="small" variant={verified ? 'text' : 'contained'}
+        <Button size="small" variant={pending ? 'contained' : 'text'}
           onClick={(e) => { e.stopPropagation(); onOpen() }}
           sx={{ textTransform: 'none' }}>
-          {verified ? 'View' : 'Review'}
+          {pending ? 'Review' : 'View'}
         </Button>
       </TableCell>
     </TableRow>
@@ -196,38 +194,15 @@ const QueueRow = memo(function QueueRow({ row, onOpen }) {
 })
 
 // ── Review dialog ──────────────────────────────────────────────────────────
-// Read-only list of the BSE rows. On Verify → PUT with
-// `verifiedBy = user.username`.
+// Read-only list of the BSE rows, then verify (records `verifiedBy`) or send
+// back to the agency.
 function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
   const updateM = useReviewerUpdateVendorDisbursement()
-
-  const details = detailsOf(row)
-  const verified = row ? isVerified(row) : false
-
-  const submit = useCallback(async () => {
-    if (!row) return
-    const id = row.id
-    if (!id) {
-      onToast({ severity: 'error', msg: 'Missing record id.' })
-      return
-    }
-    try {
-      await updateM.mutateAsync({
-        id,
-        patch: { verifiedBy: gtUsername || 'GT' },
-      })
-      onToast({ severity: 'success', msg: 'Verified and sent to HO Maker.' })
-      onClose()
-    } catch (err) {
-      onToast({ severity: 'error', msg: err.message || 'Failed to save the review.' })
-    }
-  }, [row, gtUsername, updateM, onClose, onToast])
-
   if (!row) return null
-  const busy = updateM.isPending
+  const details = detailsOf(row)
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="md" fullWidth
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth
       PaperProps={{ sx: { borderRadius: 3 } }}>
       <DialogTitle sx={{ pb: 1 }}>
         <Stack direction="row" alignItems="center" spacing={1.5}>
@@ -240,13 +215,12 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
               Invoice {row.invoiceNumber || '—'} · {row.invoiceDate ? String(row.invoiceDate).slice(0, 10) : '—'}
             </Typography>
           </Box>
-          {verified && (
-            <Chip color="success" size="small" label={`Verified by ${row.verifiedBy}`} />
-          )}
+          <StageChip module="bseSalary" dto={row} />
         </Stack>
       </DialogTitle>
 
       <DialogContent dividers>
+        {row.stageRemark && <Box sx={{ mb: 2 }}><StageRemark module="bseSalary" dto={row} /></Box>}
         {details.length === 0 ? (
           <Alert severity="info">No BSE rows on this note.</Alert>
         ) : (
@@ -270,44 +244,27 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
             })}
           </Stack>
         )}
-      </DialogContent>
-
-      <Divider />
-      <DialogActions sx={{ px: 3, py: 1.75, gap: 1 }}>
-        <Button onClick={onClose} disabled={busy}>Close</Button>
-        <Box sx={{ flexGrow: 1 }} />
-        {!verified && (
-          <Button color="success" variant="contained" disableElevation
-            startIcon={busy ? <CircularProgress size={14} color="inherit" /> : <CheckCircleOutlineIcon />}
-            onClick={submit}
-            disabled={busy}
-            sx={{ textTransform: 'none' }}
-          >
-            Verify & send to HO
-          </Button>
+        {withGt(row) && (
+          <DeskDecision
+            module="bseSalary" dto={row} desk="GT" approveLabel="Verify & send to HO Maker"
+            beforeMove={(approved) => (approved
+              ? updateM.mutateAsync({ id: row.id, patch: { verifiedBy: gtUsername || 'GT' } })
+              : null)}
+            onDone={({ kind, msg }) => {
+              onToast({ severity: kind, msg })
+              if (kind === 'success') onClose()
+            }}
+          />
         )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3 }}>
+        <Button onClick={onClose}>Close</Button>
       </DialogActions>
     </Dialog>
   )
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-
-// A note is "verified by GT" once `verifiedBy` is a non-empty string. HO
-// filters on the same predicate.
-function isVerified(row) {
-  return !!(row?.verifiedBy && String(row.verifiedBy).trim())
-}
-
-// Backend GET nests per-BSE rows under `monthlySalaryDetails`; POST-side
-// uses `details`. Read from either so we're robust to whichever the
-// server returns for the endpoint we're on.
-function detailsOf(row) {
-  if (!row) return []
-  if (Array.isArray(row.monthlySalaryDetails)) return row.monthlySalaryDetails
-  if (Array.isArray(row.details)) return row.details
-  return []
-}
 
 // Stable identifier for a detail row within one note. GET rows carry `id`;
 // fall back to index for POST-shaped rows (which don't).

@@ -11,6 +11,7 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { PageHeader } from '../../components/shared'
 import {
   useCreateDisbursementCapacityBuilding, useDisbursementCapacityBuilding,
+  useMoveNote, useUpdateDisbursementCapacityBuilding,
   useDisbursementCapacityBuildingByRegistration,
   useDisbursementCapacityBuildingDisbursedTillDate,
   useBseMyIndustryAssociations,
@@ -24,7 +25,8 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE } from '../../apis/disbursementCapacityBuilding'
+import { RaisedNotes, StageRemark } from '../../components/DeskApproval'
+import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE, toFormValues } from '../../apis/disbursementCapacityBuilding'
 
 // BSE workspace — Disbursement Note for Capacity Building of IA members.
 //
@@ -43,6 +45,11 @@ export default function BseCapacityBuilding() {
   const navigate = useNavigate()
   const listQ = useDisbursementCapacityBuilding()
   const create = useCreateDisbursementCapacityBuilding()
+  const update = useUpdateDisbursementCapacityBuilding()
+  const move = useMoveNote('capacityBuildingIa')
+  const busy = create.isPending || update.isPending || move.isPending
+  // The sent-back note being corrected; null while raising a new one.
+  const [note, setNote] = useState(null)
 
   // Row 1 — IAs mapped to the authenticated BSE. Backend-side resolution
   // via /bse-recommendations/my-industry-associations (2026-12-02): one
@@ -299,6 +306,26 @@ export default function BseCapacityBuilding() {
     set('natureOfPayment', suggestedNature)
   }
 
+  const myNotes = useMemo(
+    () => (listQ.data || []).filter((r) => String(r.registrationId) === String(v.registrationId)),
+    [listQ.data, v.registrationId],
+  )
+
+  const startEdit = (dto) => {
+    const f = toFormValues(dto)
+    const first = f.invoices[0] || EMPTY_INVOICE()
+    natureTouchedRef.current = true
+    setNote(dto)
+    setV((prev) => ({
+      ...prev,
+      natureOfPayment: f.natureOfPayment,
+      eventType: first.eventType,
+      eventOrExposureVisitName: first.eventOrExposureVisitName,
+      invoices: f.invoices.length ? f.invoices : [EMPTY_INVOICE()],
+      compliancePreDisbursementTerms: f.compliancePreDisbursementTerms,
+    }))
+  }
+
   const problem = validate(v)
 
   const submit = async () => {
@@ -311,15 +338,28 @@ export default function BseCapacityBuilding() {
         ...row,
         eventOrExposureVisitName: v.eventOrExposureVisitName,
       }))
-      await create.mutateAsync({
-        ...v,
-        invoices: invoicesWithEvent,
-        industryAssociationName: loginIa?.name || iaOptions.find((o) => o.value === v.registrationId)?.label || null,
-        gstinOfSidbi: SIDBI_GSTIN,
-        accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
-        disbursementSought: total,
-      })
-      setToast({ kind: 'success', msg: 'Capacity building disbursement note submitted.' })
+      if (note) {
+        await update.mutateAsync({
+          id: note.id,
+          values: {
+            ...toFormValues(note),
+            natureOfPayment: v.natureOfPayment,
+            invoices: invoicesWithEvent,
+            compliancePreDisbursementTerms: v.compliancePreDisbursementTerms,
+          },
+        })
+        await move.mutateAsync({ id: note.id, step: 'RAISED' })
+      } else {
+        await create.mutateAsync({
+          ...v,
+          invoices: invoicesWithEvent,
+          industryAssociationName: loginIa?.name || iaOptions.find((o) => o.value === v.registrationId)?.label || null,
+          gstinOfSidbi: SIDBI_GSTIN,
+          accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
+          disbursementSought: total,
+        })
+      }
+      setToast({ kind: 'success', msg: 'Capacity building note submitted. The entry has moved to Field Manager.' })
       // Disbursals page hidden 2026-12-08 (static mock) — return to dashboard.
       setTimeout(() => navigate('/bse'), 1200)
     } catch (e) {
@@ -334,8 +374,14 @@ export default function BseCapacityBuilding() {
       <PageHeader
         overline="Disbursement · IA members"
         title="Disbursement Note Format for Capacity Building of IA members"
-        subtitle="Raise the disbursement note. Routes to Field Manager (event comments) → SIDBI SDE (recommendation)."
+        subtitle="Raise the disbursement note. Routes to Field Manager → SIDBI SDE → HO Maker → HO Checker."
       />
+
+      <RaisedNotes
+        module="capacityBuildingIa" rows={myNotes} editingId={note?.id}
+        onEdit={startEdit} disabled={busy}
+      />
+      {note && <Box sx={{ mb: 2.5 }}><StageRemark module="capacityBuildingIa" dto={note} /></Box>}
 
       <Stack spacing={2.5}>
 
@@ -368,7 +414,7 @@ export default function BseCapacityBuilding() {
                           ? 'You are not currently mapped to any IA — ask your SIDBI contact to add you.'
                           : `Pick one of the ${iaOptions.length} IAs you're mapped to.`
                   }
-                  disabled={myIasQ.isLoading || iaOptions.length === 0}
+                  disabled={!!note || myIasQ.isLoading || iaOptions.length === 0}
                 >
                   {iaOptions.length === 0 && !myIasQ.isLoading && (
                     <MenuItem value="" disabled>No IAs mapped to you</MenuItem>
@@ -665,7 +711,8 @@ export default function BseCapacityBuilding() {
 
       <StickyFooter
         problem={problem}
-        busy={create.isPending}
+        busy={busy}
+        submitLabel={note ? 'Resubmit for Approval' : 'Submit for Approval'}
         onCancel={() => navigate('/bse')}
         onSubmit={submit}
       />
@@ -687,7 +734,7 @@ export default function BseCapacityBuilding() {
 }
 
 // ── Sticky footer ───────────────────────────────────────────────────────────
-const StickyFooter = memo(function StickyFooter({ problem, busy, onCancel, onSubmit }) {
+const StickyFooter = memo(function StickyFooter({ problem, busy, submitLabel, onCancel, onSubmit }) {
   const theme = useTheme()
   return (
     <Paper
@@ -727,7 +774,7 @@ const StickyFooter = memo(function StickyFooter({ problem, busy, onCancel, onSub
           onClick={onSubmit}
           sx={{ textTransform: 'none', fontWeight: 600 }}
         >
-          {busy ? 'Submitting…' : 'Submit for Approval'}
+          {busy ? 'Submitting…' : submitLabel}
         </Button>
       </Stack>
     </Paper>

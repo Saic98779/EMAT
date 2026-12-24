@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Box, Card, CardContent, Grid, Stack, Typography, Button, Snackbar, Alert,
   Paper, CircularProgress, TextField, MenuItem, InputAdornment, Divider,
-  IconButton, Tooltip, Table, TableBody, TableCell, TableHead, TableRow,
+  IconButton, Tooltip,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
@@ -11,14 +11,15 @@ import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
 import { PageHeader } from '../../components/shared'
-import { CapexStageChip, StoredFile, formatDate, formatMoney } from '../../components/CapexReview'
+import { StoredFile } from '../../components/CapexReview'
+import { RaisedNotes } from '../../components/DeskApproval'
 import ViewFileButton from '../../components/ViewFileButton'
 import {
-  CAPEX_FILE_STAGE, LETTER_PREFIX, capexDeskOf, isLetter, toFormValues,
+  CAPEX_FILE_STAGE, LETTER_PREFIX, isLetter, toFormValues,
 } from '../../apis/disbursementCapex'
 import { uploadFile, viewLocalFile } from '../../apis/files'
 import {
-  useCreateDisbursementCapex, useDisbursementCapex, useMoveCapex, useUpdateDisbursementCapex,
+  useCreateDisbursementCapex, useDisbursementCapex, useMoveNote, useUpdateDisbursementCapex,
   useDisbursementCapexByRegistration, useBseMyIndustryAssociations,
   useDisbursementCapexDisbursedTillDate,
   useAppraisalGrantProposal,
@@ -78,7 +79,7 @@ export default function BseCapexReimbursement() {
   const capexQ = useDisbursementCapex()
   const create = useCreateDisbursementCapex()
   const update = useUpdateDisbursementCapex()
-  const move = useMoveCapex()
+  const move = useMoveNote('capex')
 
   // 2026-12-07 — IA is resolved from the logged-in BSE's own mapping
   // (via /bse-recommendations/my-industry-associations), matching the
@@ -409,7 +410,7 @@ export default function BseCapexReimbursement() {
         subtitle="Raise the CAPEX reimbursement note. Routes to Field Manager → SIDBI SDE → HO Maker → HO Checker."
       />
 
-      <MyNotes rows={myNotes} editingId={note?.id} onEdit={startEdit} disabled={submitting} />
+      <RaisedNotes module="capex" rows={myNotes} editingId={note?.id} onEdit={startEdit} disabled={submitting} />
 
       {note?.stageRemark && (
         <Alert severity="warning" sx={{ mb: 2.5 }}>
@@ -765,45 +766,6 @@ const SectionCard = memo(function SectionCard({ n, title, children }) {
         </Stack>
         {children}
       </CardContent>
-    </Card>
-  )
-})
-
-// The BSE's notes for this IA with where each one is now. Notes the Field
-// Manager sent back can be corrected and submitted again.
-const MyNotes = memo(function MyNotes({ rows, editingId, onEdit, disabled }) {
-  if (rows.length === 0) return null
-  return (
-    <Card variant="outlined" sx={{ mb: 2.5 }}>
-      <Typography variant="subtitle1" fontWeight={700} sx={{ px: 2.5, pt: 2, pb: 1 }}>Notes already raised</Typography>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell sx={{ pl: 2.5 }}>Invoice</TableCell>
-            <TableCell>Date</TableCell>
-            <TableCell align="right">Total (₹)</TableCell>
-            <TableCell>Stage</TableCell>
-            <TableCell align="right" sx={{ pr: 2.5 }} />
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.id} selected={r.id === editingId}>
-              <TableCell sx={{ pl: 2.5 }}>{r.invoiceNumber || '—'}</TableCell>
-              <TableCell>{formatDate(r.invoiceDate)}</TableCell>
-              <TableCell align="right">{formatMoney(r.totalAmount)}</TableCell>
-              <TableCell><CapexStageChip dto={r} /></TableCell>
-              <TableCell align="right" sx={{ pr: 2.5 }}>
-                {capexDeskOf(r) === 'BSE' && r.id !== editingId && (
-                  <Button size="small" variant="contained" disabled={disabled} onClick={() => onEdit(r)}>
-                    Correct & resubmit
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
     </Card>
   )
 })

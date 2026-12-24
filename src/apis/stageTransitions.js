@@ -36,66 +36,108 @@ export function patchStage(module, id, { stageId, stageRemark, signal } = {}) {
 }
 
 // Convenience wrappers so each caller reads with the right vocabulary.
-export const patchCapexStage              = (id, body) => patchStage('capex', id, body)
-export const patchCapacityBuildingIaStage = (id, body) => patchStage('capacityBuildingIa', id, body)
-export const patchBseSalaryStage          = (id, body) => patchStage('bseSalary', id, body)
 export const patchDiaEnhancementStage     = (id, body) => patchStage('diaEnhancement', id, body)
 export const patchDiaExposureVisitStage   = (id, body) => patchStage('diaExposureVisit', id, body)
 
-// ── Disbursement stages ───────────────────────────────────────────────────
+// ── Disbursement approval flows ───────────────────────────────────────────
 // Live registry checked 2026-12-24: backend seeded the same steps for CAPEX,
-// Capacity Building, Salary and Exposure Visit, named `<PREFIX>_<STEP>`.
+// Capacity Building, Salary and Exposure Visit, named `<STAGE>_<STEP>`.
 // `currentStage` on a record reads `<STAGE>.<SUB_STAGE>`.
 //
-// A step records what was DONE, so the entry sits with the next desk:
-// GT_APPROVED means it is waiting for the SDE. Each send-back goes one desk
-// down, and BSE resubmits by moving the entry to RAISED again.
-export const CAPEX_STAGE = 'DISBURSEMENT_CAPEX'
-
-export const DESK = {
-  BSE: 'BSE',
-  GT: 'GT',
-  SDE: 'SDE',
-  HO_MAKER: 'HO_MAKER',
-  HO_CHECKER: 'HO_CHECKER',
-  DONE: 'DONE',
-}
-
+// A step is RAISED, or `<desk>_APPROVED` / `<desk>_REVERT`. It records what
+// was DONE, so the entry sits with the neighbouring desk: GT_APPROVED means
+// it is waiting for the next one, GT_REVERT that it is back with the raiser.
+// The raiser resubmits by moving the entry to RAISED again.
 export const DESK_LABEL = {
   BSE: 'BSE',
+  MPA: 'Manpower Agency',
   GT: 'Field Manager',
   SDE: 'SIDBI SDE',
   HO_MAKER: 'SIDBI HO Maker',
   HO_CHECKER: 'SIDBI HO Checker',
 }
 
-export const STEPS = {
-  RAISED:              { desk: DESK.GT,         label: 'With Field Manager' },
-  GT_APPROVED:         { desk: DESK.SDE,        label: 'With SDE' },
-  GT_REVERT:           { desk: DESK.BSE,        label: 'Sent back to BSE' },
-  SIDBI_APPROVED:      { desk: DESK.HO_MAKER,   label: 'With HO Maker' },
-  SIDBI_REVERT:        { desk: DESK.GT,         label: 'Sent back to Field Manager' },
-  HO_MAKER_APPROVED:   { desk: DESK.HO_CHECKER, label: 'With HO Checker' },
-  HO_MAKER_REVERT:     { desk: DESK.SDE,        label: 'Sent back to SDE' },
-  HO_CHECKER_APPROVED: { desk: DESK.DONE,       label: 'Approved' },
-  HO_CHECKER_REVERT:   { desk: DESK.HO_MAKER,   label: 'Sent back to HO Maker' },
+// Backend calls the SDE's steps SIDBI_*.
+const STEP_PREFIX = { GT: 'GT', SDE: 'SIDBI', HO_MAKER: 'HO_MAKER', HO_CHECKER: 'HO_CHECKER' }
+
+// `desks` runs from the raiser to the final approver. `legacyStep` places
+// notes that have no stage of their own (raised before the stages existed, or
+// not moved since they were raised) from their review columns.
+export const FLOWS = {
+  capex: {
+    stage: 'DISBURSEMENT_CAPEX',
+    raised: 'RAISED',
+    desks: ['BSE', 'GT', 'SDE', 'HO_MAKER', 'HO_CHECKER'],
+    legacyStep: (dto) => (
+      dto.recommendation === true ? 'SIDBI_APPROVED'
+      : dto.recommendation === false ? 'SIDBI_REVERT'
+      : dto.gtCapexVerificationComments ? 'GT_APPROVED'
+      : 'RAISED'),
+  },
+  capacityBuildingIa: {
+    stage: 'DISBURSEMENT_CAPACITY_BUILDING',
+    raised: 'RAISED',
+    desks: ['BSE', 'GT', 'SDE', 'HO_MAKER', 'HO_CHECKER'],
+    legacyStep: (dto) => (
+      dto.status === 'APPROVED' || dto.recommendation === true ? 'SIDBI_APPROVED'
+      : dto.status || dto.recommendation === false ? 'SIDBI_REVERT'
+      : dto.gtCommentsOnEventOutcomeImpact ? 'GT_APPROVED'
+      : 'RAISED'),
+  },
+  // Salary has no SDE desk.
+  bseSalary: {
+    stage: 'SALARY',
+    raised: 'REQUEST_RAISED',
+    desks: ['MPA', 'GT', 'HO_MAKER', 'HO_CHECKER'],
+    legacyStep: (dto) => (
+      isApproved(dto) || dto.recommendation === true ? 'HO_MAKER_APPROVED'
+      : dto.recommendation === false ? 'HO_MAKER_REVERT'
+      : String(dto.verifiedBy || '').trim() ? 'GT_APPROVED'
+      : 'RAISED'),
+  },
 }
 
-// What each reviewing desk may do from its own queue.
-export const DESK_MOVES = {
-  GT:         { approve: 'GT_APPROVED',         revert: 'GT_REVERT' },
-  SDE:        { approve: 'SIDBI_APPROVED',      revert: 'SIDBI_REVERT' },
-  HO_MAKER:   { approve: 'HO_MAKER_APPROVED',   revert: 'HO_MAKER_REVERT' },
-  HO_CHECKER: { approve: 'HO_CHECKER_APPROVED', revert: 'HO_CHECKER_REVERT' },
+// Older salary notes carry 'APPROVED' or 'Approved'.
+export const isApproved = (dto) => String(dto?.status || '').toUpperCase() === 'APPROVED'
+
+// What a reviewing desk may do from its own queue.
+export const movesOf = (desk) => ({
+  approve: `${STEP_PREFIX[desk]}_APPROVED`,
+  revert: `${STEP_PREFIX[desk]}_REVERT`,
+})
+
+// Which desk an entry sits with after a step; 'DONE' after the last approval.
+// Undefined when the step doesn't belong to this module's flow.
+export function deskAfter(module, step) {
+  const { desks } = FLOWS[module]
+  if (step === 'RAISED') return desks[1]
+  const at = desks.findIndex((d) => STEP_PREFIX[d] && step.startsWith(`${STEP_PREFIX[d]}_`))
+  if (at < 0) return undefined
+  if (step === movesOf(desks[at]).approve) return desks[at + 1] ?? 'DONE'
+  if (step === movesOf(desks[at]).revert) return desks[at - 1]
+  return undefined
 }
 
+// Where a note is now, e.g.
 // 'DISBURSEMENT_CAPEX.DISBURSEMENT_CAPEX_GT_APPROVED' → 'GT_APPROVED'.
-// Null when there is no stage, or it belongs to another module.
-export function stepFromStage(currentStage, stage) {
-  const sub = String(currentStage || '').split('.').pop()
-  if (!sub.startsWith(`${stage}_`)) return null
-  const step = sub.slice(stage.length + 1)
-  return STEPS[step] ? step : null
+export function stepOf(module, dto) {
+  const { stage, raised, legacyStep } = FLOWS[module]
+  const sub = String(dto.currentStage || '').split('.').pop()
+  if (sub.startsWith(`${stage}_`)) {
+    const name = sub.slice(stage.length + 1)
+    const step = name === raised ? 'RAISED' : name
+    if (deskAfter(module, step)) return step
+  }
+  return legacyStep(dto)
+}
+
+export const deskOf = (module, dto) => deskAfter(module, stepOf(module, dto))
+
+export function stepLabel(module, step) {
+  const desk = deskAfter(module, step)
+  if (desk === 'DONE') return 'Approved'
+  const name = DESK_LABEL[desk].replace('SIDBI ', '')
+  return step.endsWith('_REVERT') ? `Sent back to ${name}` : `With ${name}`
 }
 
 // GET /industry-association-registrations/stages
@@ -106,9 +148,13 @@ export function listStages({ signal } = {}) {
   return apiFetch('/industry-association-registrations/stages', { signal })
 }
 
-// Backend numeric id for a step, or null when the registry doesn't have it.
-export function findStageId(stages, stage, step) {
-  if (!Array.isArray(stages)) return null
-  const row = stages.find((s) => s.stage === stage && s.subStage === `${stage}_${step}`)
-  return row?.id ?? null
+// Backend numeric id for a step. The registry is matched by name, so nothing
+// here depends on database ids.
+export function findStageId(stages, module, step) {
+  const { stage, raised } = FLOWS[module]
+  const subStage = `${stage}_${step === 'RAISED' ? raised : step}`
+  const row = (Array.isArray(stages) ? stages : [])
+    .find((s) => s.stage === stage && s.subStage === subStage)
+  if (row?.id == null) throw new Error(`Stage ${subStage} is not set up on the server.`)
+  return row.id
 }

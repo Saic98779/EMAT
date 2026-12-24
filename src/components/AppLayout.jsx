@@ -120,13 +120,16 @@ export const NAV = {
     { icon: 'inbox', label: 'Content Approvals', path: '/sde/content-approvals', overline: 'Approvals', title: 'Content Approvals (HO Maker)' },
     { icon: 'payments', label: 'Vendor Disbursements', path: '/sde/vendor-disbursements', overline: 'Approvals', title: 'Vendor Disbursements' },
     { icon: 'doc', label: 'CAPEX Approvals', path: '/sde/capex-approvals', overline: 'Approvals', title: 'CAPEX Approvals' },
-    { icon: 'doc', label: 'Capacity Building', path: '/sde/capacity-building-officials', overline: 'Approvals', title: 'Capacity Building (IA Officials) Approvals' },
+    { icon: 'doc', label: 'CB — IA Members', path: '/sde/capacity-building-approvals', overline: 'Approvals', title: 'Capacity Building (IA Members) Approvals' },
+    { icon: 'doc', label: 'CB — IA Officials', path: '/sde/capacity-building-officials', overline: 'Approvals', title: 'Capacity Building (IA Officials) Approvals' },
   ],
   // SIDBI HO Checker — final L2 signer + DIA
   // content approvals. Rides both /sde/* and /checker route spaces.
   ho_checker: [
     { icon: 'doc', label: 'IA Approvals', path: '/sde/ia-approvals', overline: 'Approvals', title: 'IA Approvals' },
     { icon: 'doc', label: 'CAPEX Approvals', path: '/sde/capex-approvals', overline: 'Approvals', title: 'CAPEX Approvals' },
+    { icon: 'payments', label: 'Vendor Disbursements', path: '/sde/vendor-disbursements', overline: 'Approvals', title: 'Vendor Disbursements' },
+    { icon: 'doc', label: 'CB — IA Members', path: '/sde/capacity-building-approvals', overline: 'Approvals', title: 'Capacity Building (IA Members) Approvals' },
     { icon: 'inbox', label: 'Content Approvals', path: '/checker', overline: 'Approvals', title: 'Content Approvals (HO Checker)' },
   ],
   // GT_PMU rides the /gt workspace but only sees the PMU review screens.

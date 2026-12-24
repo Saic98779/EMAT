@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Box, Card, Table, TableHead, TableBody, TableRow, TableCell, Typography, Button,
   Alert, CircularProgress, TextField, InputAdornment, Chip, Collapse, IconButton,
@@ -11,7 +12,10 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
 import { PageHeader, Mono } from '../../components/shared'
 import { useAuth } from '../../auth'
-import { useMyVendorDisbursements } from '../../queries'
+import { StageChip, StageRemark } from '../../components/DeskApproval'
+import { useMyVendor, useMyVendorDisbursements } from '../../queries'
+import { detailsOf } from '../../apis/vendorDisbursements'
+import { deskOf, stepLabel, stepOf } from '../../apis/stageTransitions'
 
 // Manpower Agency — "Disbursement Notes".
 // Lists every disbursement note the logged-in vendor has raised, with the
@@ -25,6 +29,7 @@ import { useMyVendorDisbursements } from '../../queries'
 export default function MyDisbursements() {
   const { user } = useAuth()
   const { data: rows = [], isLoading, isFetching, error, refetch } = useMyVendorDisbursements(user?.username)
+  const vendor = useMyVendor(user?.userId).data
   const [q, setQ] = useState('')
   const [expanded, setExpanded] = useState(() => new Set())
 
@@ -32,7 +37,7 @@ export default function MyDisbursements() {
     const term = q.trim().toLowerCase()
     if (!term) return rows
     return rows.filter((r) =>
-      [r.invoiceNumber, r.natureOfPayment, r.status, r.recommendation]
+      [r.invoiceNumber, r.natureOfPayment, stepLabel('bseSalary', stepOf('bseSalary', r))]
         .some((f) => (f || '').toLowerCase().includes(term)))
   }, [rows, q])
 
@@ -73,7 +78,7 @@ export default function MyDisbursements() {
       />
 
       <TextField
-        size="small" placeholder="Search invoice, status, recommendation…" value={q}
+        size="small" placeholder="Search invoice, stage…" value={q}
         onChange={(e) => setQ(e.target.value)}
         sx={{ mb: 2, maxWidth: 380 }}
         InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
@@ -90,7 +95,7 @@ export default function MyDisbursements() {
       ) : sorted.length === 0 && !error ? (
         <EmptyState hasSearch={!!q.trim()} />
       ) : (
-        <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+        <Card variant="outlined" sx={{ overflowX: 'auto' }}>
           <Table
             sx={{
               '& thead th': {
@@ -114,8 +119,7 @@ export default function MyDisbursements() {
                 <TableCell align="center" width={90}>Months</TableCell>
                 <TableCell align="right" width={140}>Amount Sought</TableCell>
                 <TableCell align="right" width={140}>Total (₹)</TableCell>
-                <TableCell width={140}>Status</TableCell>
-                <TableCell>Recommendation</TableCell>
+                <TableCell width={240}>Stage</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -127,6 +131,8 @@ export default function MyDisbursements() {
                   <RowGroup
                     key={d.id ?? d.invoiceNumber}
                     d={d} isOpen={isOpen} rowCount={rowCount}
+                    // The list can include other agencies' notes.
+                    isMine={vendor?.id != null && String(d.vendorId) === String(vendor.id)}
                     onToggle={() => toggleRow(d.id)}
                   />
                 )
@@ -139,7 +145,7 @@ export default function MyDisbursements() {
   )
 }
 
-function RowGroup({ d, isOpen, rowCount, onToggle }) {
+function RowGroup({ d, isOpen, rowCount, isMine, onToggle }) {
   const rows = detailsOf(d)
   return (
     <>
@@ -179,29 +185,13 @@ function RowGroup({ d, isOpen, rowCount, onToggle }) {
         <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
           {formatMoney(d.totalAmount)}
         </TableCell>
-        <TableCell>
-          <Chip size="small"
-            color={statusColor(d.status)}
-            variant={d.status ? 'filled' : 'outlined'}
-            label={d.status || 'Pending'}
-            sx={{ fontWeight: 700, letterSpacing: '0.02em' }}
-          />
-        </TableCell>
-        <TableCell>
-          {d.recommendation
-            ? <Chip size="small"
-                color={recommendationColor(d.recommendation)}
-                variant="filled"
-                label={d.recommendation}
-                sx={{ fontWeight: 600 }} />
-            : <Typography variant="body2" color="text.disabled">—</Typography>}
-        </TableCell>
+        <TableCell><StageChip module="bseSalary" dto={d} /></TableCell>
       </TableRow>
 
       <TableRow>
-        <TableCell colSpan={7} sx={{ p: 0, border: 0, bgcolor: 'grey.50' }}>
+        <TableCell colSpan={6} sx={{ p: 0, border: 0, bgcolor: 'grey.50' }}>
           <Collapse in={isOpen} timeout="auto" unmountOnExit>
-            <ExpandedDetail d={d} rows={rows} />
+            <ExpandedDetail d={d} rows={rows} isMine={isMine} />
           </Collapse>
         </TableCell>
       </TableRow>
@@ -209,13 +199,22 @@ function RowGroup({ d, isOpen, rowCount, onToggle }) {
   )
 }
 
-function ExpandedDetail({ d, rows }) {
+function ExpandedDetail({ d, rows, isMine }) {
+  const navigate = useNavigate()
   const totalNet = rows.reduce((sum, r) => sum + (Number(r.paymentToBse) || 0), 0)
-  const hasHo = d.recommendedDisbursementAmount != null || d.recommendation || d.verifiedBy || d.approvedBy
+  const hasHo = d.recommendedDisbursementAmount != null || d.verifiedBy || d.approvedBy
 
   return (
     <Box sx={{ p: 2.5 }}>
       <Stack spacing={2}>
+        <StageRemark module="bseSalary" dto={d} />
+        {isMine && deskOf('bseSalary', d) === 'MPA' && (
+          <Box>
+            <Button variant="contained" onClick={() => navigate(`/mpa/disbursements/${d.id}/correct`)}>
+              Correct & resubmit
+            </Button>
+          </Box>
+        )}
 
         {/* Invoice summary */}
         <SubCard title="Invoice Summary">
@@ -304,12 +303,11 @@ function ExpandedDetail({ d, rows }) {
         {/* HO Decision */}
         {hasHo && (
           <SubCard
-            title="HO Decision"
+            title="Review"
             accent="primary"
           >
             <Grid container spacing={2.5}>
               <SnippetCell label="Recommended Amount" value={formatMoney(d.recommendedDisbursementAmount)} prefix="₹" strong />
-              <SnippetCell label="Recommendation"     value={d.recommendation} chip={recommendationColor(d.recommendation)} />
               <SnippetCell label="Verified By"        value={d.verifiedBy} />
               <SnippetCell label="Approved By"        value={d.approvedBy} />
             </Grid>
@@ -348,7 +346,7 @@ function SubCard({ title, accent, children }) {
   )
 }
 
-function SnippetCell({ label, value, prefix, mono, strong, chip }) {
+function SnippetCell({ label, value, prefix, mono, strong }) {
   const isEmpty = value == null || value === '' || value === '—'
   return (
     <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
@@ -366,23 +364,19 @@ function SnippetCell({ label, value, prefix, mono, strong, chip }) {
       >
         {label}
       </Typography>
-      {chip && !isEmpty ? (
-        <Chip size="small" color={chip} label={value} sx={{ fontWeight: 600 }} />
-      ) : (
-        <Typography
-          sx={{
-            fontWeight: strong ? 700 : 500,
-            fontSize: strong ? '0.95rem' : '0.88rem',
-            color: isEmpty ? 'text.disabled' : 'text.primary',
-            fontFamily: mono ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : undefined,
-            fontVariantNumeric: 'tabular-nums',
-            wordBreak: 'break-word',
-          }}
-        >
-          {prefix && !isEmpty && <Box component="span" sx={{ color: 'text.secondary', mr: 0.5 }}>{prefix}</Box>}
-          {isEmpty ? '—' : value}
-        </Typography>
-      )}
+      <Typography
+        sx={{
+          fontWeight: strong ? 700 : 500,
+          fontSize: strong ? '0.95rem' : '0.88rem',
+          color: isEmpty ? 'text.disabled' : 'text.primary',
+          fontFamily: mono ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : undefined,
+          fontVariantNumeric: 'tabular-nums',
+          wordBreak: 'break-word',
+        }}
+      >
+        {prefix && !isEmpty && <Box component="span" sx={{ color: 'text.secondary', mr: 0.5 }}>{prefix}</Box>}
+        {isEmpty ? '—' : value}
+      </Typography>
     </Grid>
   )
 }
@@ -408,29 +402,6 @@ function EmptyState({ hasSearch }) {
 }
 
 // ── Small helpers ─────────────────────────────────────────────────────────
-
-// Backend renamed `details` → `monthlySalaryDetails` when the endpoint was
-// re-scoped from `/vendor-disbursements` to `/bse-salary`. Fallback to the
-// old key so older cached rows still render.
-function detailsOf(d) {
-  const arr = d?.monthlySalaryDetails ?? d?.details
-  return Array.isArray(arr) ? arr : []
-}
-
-function statusColor(status) {
-  const s = String(status || '').toLowerCase()
-  if (s === 'approved') return 'success'
-  if (s === 'rejected') return 'error'
-  if (s === 'on hold') return 'warning'
-  return 'default'
-}
-
-function recommendationColor(rec) {
-  const s = String(rec || '').toLowerCase()
-  if (s.startsWith('not')) return 'error'
-  if (s.includes('recommend')) return 'success'
-  return 'default'
-}
 
 function formatMoney(v) {
   if (v == null || v === '') return '—'
