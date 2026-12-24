@@ -9,7 +9,7 @@ import SaveIcon from '@mui/icons-material/Save'
 import { SectionCard } from '../../components/shared'
 import DocUpload from '../../components/DocUpload'
 import { useBse, useUpdateBse } from '../../queries'
-import { toUpdatePayload, fromDto } from '../../apis/bseRecommendations'
+import { decisionDate, toUpdatePayload, fromDto } from '../../apis/bseRecommendations'
 
 // GT PMU workspace for a single BSE recommendation.
 //
@@ -18,12 +18,6 @@ import { toUpdatePayload, fromDto } from '../../apis/bseRecommendations'
 // the GT recommendation strip, or DocUpload.
 
 const RECOMMENDATION_OPTIONS = ['Recommended', 'Not Recommended', 'Hold']
-
-// Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
-const todayIso = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 function statusColor(status) {
   switch (status) {
@@ -60,17 +54,10 @@ export default function PmuReview() {
       setToast({ severity: 'error', msg: 'This candidate\'s id is missing — reopen from the PMU queue.' })
       return
     }
-    // UAT 2026-09-30 — reject a future decision date at save-time too,
-    // in case the user pasted / DevTools-hacked past the native picker
-    // `max` bound. Empty falls back to today via `d.date || todayIso()`.
-    if (d.date && d.date > todayIso()) {
-      setToast({ severity: 'warning', msg: 'Recommendation date cannot be in the future.' })
-      return
-    }
     try {
       const patch = toUpdatePayload({
         pmuRecommendation: d.recommendation,
-        pmuRecommendationDate: d.date || todayIso(),
+        pmuRecommendationDate: d.date,
         pmuRemarks: d.remarks,
       })
       await updateM.mutateAsync({ id, patch })
@@ -174,40 +161,48 @@ const GtRecommendationCard = memo(function GtRecommendationCard({ dto }) {
 // ── Editable block ──────────────────────────────────────────────────────────
 
 const PmuBlock = memo(function PmuBlock({ initial, onSave }) {
-  // UAT 2026-12-17 — Date auto-fills with today for TAT reporting and is
-  // no longer editable. Also ensures PMU date ≥ GT date (since PMU can
-  // only be acting after GT has already submitted).
   const [d, setD] = useState({
     recommendation: initial.pmuRecommendation || '',
-    date: (initial.pmuRecommendationDate || '').slice(0, 10) || todayIso(),
     remarks: initial.pmuRemarks || '',
   })
   const [saving, setSaving] = useState(false)
+  // A PMU decision changed after HO Maker's would be dated later than theirs.
+  const locked = !!initial.pmuRecommendation && !!initial.hoRecommendation
+  const dateNow = () => decisionDate({
+    savedDate: initial.pmuRecommendationDate,
+    changed: d.recommendation !== (initial.pmuRecommendation || ''),
+    previousStageDate: initial.gtRecommendationDate,
+  })
 
   const set = useCallback((k) => (v) => setD((p) => ({ ...p, [k]: v })), [])
-  const save = useCallback(async () => {
+  const save = async () => {
     setSaving(true)
-    try { await onSave(d) } finally { setSaving(false) }
-  }, [onSave, d])
+    try { await onSave({ ...d, date: dateNow() }) } finally { setSaving(false) }
+  }
 
   return (
     <SectionCard title="PMU recommendation" subtitle="Your review at the PMU stage.">
+      {locked && (
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          HO Maker has already recorded their recommendation, so this one can no longer be changed.
+        </Alert>
+      )}
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 4 }}>
-          <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} />
+          <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} disabled={locked} />
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
-          <DateField value={d.date} onChange={set('date')} />
+          <DateField value={locked ? (initial.pmuRecommendationDate || '').slice(0, 10) : dateNow()} />
         </Grid>
         <Grid size={{ xs: 12, sm: 5 }}>
-          <TextInput value={d.remarks} onChange={set('remarks')} label="Remarks" />
+          <TextInput value={d.remarks} onChange={set('remarks')} label="Remarks" disabled={locked} />
         </Grid>
       </Grid>
       <Stack direction="row" justifyContent="flex-end" mt={1.5}>
         <Button
           size="small" variant="contained"
           startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-          disabled={saving || !d.recommendation}
+          disabled={saving || locked || !d.recommendation}
           onClick={save}
         >
           {saving ? 'Saving…' : 'Save PMU recommendation'}
@@ -219,11 +214,12 @@ const PmuBlock = memo(function PmuBlock({ initial, onSave }) {
 
 // ── Small reusable inputs ───────────────────────────────────────────────────
 
-const RecommendationSelect = memo(function RecommendationSelect({ value, onChange }) {
+const RecommendationSelect = memo(function RecommendationSelect({ value, onChange, disabled }) {
   return (
     <TextField
       select fullWidth size="small" label="Recommendation"
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
     >
       <MenuItem value=""><em>None</em></MenuItem>
@@ -235,24 +231,23 @@ const RecommendationSelect = memo(function RecommendationSelect({ value, onChang
 // UAT 2026-12-17 — reviewer date is always "today" (anchored for TAT
 // reporting + ordering guarantee). Rendered read-only so the reviewer
 // sees what will be submitted but can't backdate or forward-date.
-// `onChange` is kept in the signature to avoid callers breaking.
-const DateField = memo(function DateField({ value /*, onChange */ }) {
+const DateField = memo(function DateField({ value }) {
   return (
     <TextField
       fullWidth size="small" type="date" label="Date"
       InputLabelProps={{ shrink: true }}
       value={value}
       InputProps={{ readOnly: true }}
-      inputProps={{ max: todayIso() }}
-      helperText="Auto-filled with today's date"
+      helperText="Set automatically when you save"
     />
   )
 })
 
-const TextInput = memo(function TextInput({ value, onChange, label }) {
+const TextInput = memo(function TextInput({ value, onChange, label, disabled }) {
   return (
     <TextField
       fullWidth size="small" label={label}
+      disabled={disabled}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

@@ -108,6 +108,7 @@ function SdeHome() {
   const { rawRole } = useAuth()
   if (rawRole === 'CLUSTER_EXPERT') return <ClusterExpertDashboard />
   if (rawRole === 'SIDBI_HO_MAKER') return <HoMakerDashboard />
+  if (rawRole === 'SIDBI_HO_CHECKER') return <Navigate to="/sde/ia-approvals" replace />
   return <SdeDashboard />
 }
 
@@ -292,7 +293,7 @@ export default function App() {
         <Route path="/sde/team/:uuid" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><BseCandidateDetail backPath="/sde/queue" backLabel="Approval Queue" /></DenyRawRoles>} />
         <Route path="/sde/ia-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT']}><HoIaApprovals /></DenyRawRoles>} />
         <Route path="/sde/ias/:id/ho-review" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoIaReview /></DenyRawRoles>} />
-        <Route path="/sde/bse-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoBseApprovals /></DenyRawRoles>} />
+        <Route path="/sde/bse-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE', 'SIDBI_HO_CHECKER']}><HoBseApprovals /></DenyRawRoles>} />
         <Route path="/sde/vendors" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_HO_MAKER']}><Vendors /></DenyRawRoles>} />
         <Route path="/sde/vendor-disbursements" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoDisbursementApprovals /></DenyRawRoles>} />
         <Route path="/sde/vendor-disbursements/:id" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoDisbursementReview /></DenyRawRoles>} />
@@ -302,7 +303,7 @@ export default function App() {
         <Route path="/sde/capacity-building-approvals" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingMembersReview /></DenyRawRoles>} />
         <Route path="/sde/capacity-building-officials" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoCapacityBuildingReview /></DenyRawRoles>} />
         <Route path="/sde/action-plan" element={<DenyRawRoles roles={['CLUSTER_EXPERT']}><ActionPlan /></DenyRawRoles>} />
-        <Route path="/sde/bse/:uuid/ho-review" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE']}><HoBseReview /></DenyRawRoles>} />
+        <Route path="/sde/bse/:uuid/ho-review" element={<DenyRawRoles roles={['CLUSTER_EXPERT', 'SIDBI_SDE', 'SIDBI_HO_CHECKER']}><HoBseReview /></DenyRawRoles>} />
         {/* UAT 2026-12-17 — HO Checker's panel-letter step was dropped; HO Maker
             attaches the MoM on the BSE review page. Old links land on IA
             Approvals. */}

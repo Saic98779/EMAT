@@ -4,8 +4,8 @@ import { Box, Typography, Button, Snackbar, Alert, Chip, Paper, CircularProgress
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import EastIcon from '@mui/icons-material/East'
 import FormRenderer, { fieldError } from '../../components/FormRenderer'
-import { makeBseCandidateSchema } from '../../formSchemas'
-import { createBseRecommendation } from '../../apis/bseRecommendations'
+import { employmentStatusesFor, makeBseCandidateSchema } from '../../formSchemas'
+import { createBseRecommendation, todayIso } from '../../apis/bseRecommendations'
 import { uploadFilesBatch } from '../../apis/files'
 import { encodeFilename } from '../../fileFieldLabels'
 import { useData } from '../../store'
@@ -91,6 +91,13 @@ export default function BseCandidate() {
     // a stale district (from the old state's list) doesn't ride the
     // submit if the user hasn't re-picked yet.
     if (name === 'state' && p.state !== v) return { ...p, state: v, district: '' }
+    // Keep Employment Status in step with Prior Experience: drop a value the
+    // dropdown no longer offers, and fill it in when only one is left.
+    if (name === 'experience_status') {
+      const allowed = employmentStatusesFor(v)
+      const kept = allowed.includes(p.employment_status) ? p.employment_status : ''
+      return { ...p, experience_status: v, employment_status: allowed.length === 1 ? allowed[0] : kept }
+    }
     return { ...p, [name]: v }
   }), [])
 
@@ -221,7 +228,12 @@ export default function BseCandidate() {
     // Overlay the resolved userId on the form values so toPayload can read
     // it from `v.vendor_uuid` (which it currently treats as userId). This
     // keeps the adapter signature stable while the UI picks by vendor.
-    const valuesForPayload = { ...values, vendor_uuid: vendor.userId }
+    const valuesForPayload = {
+      ...values,
+      vendor_uuid: vendor.userId,
+      // Date of submission, not of opening the form.
+      recommendation_date: todayIso(),
+    }
 
     setBusy(true)
     try {

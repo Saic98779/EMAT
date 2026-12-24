@@ -12,7 +12,7 @@ import { SectionCard } from '../../components/shared'
 import DocUpload from '../../components/DocUpload'
 import { useBse, useUpdateBse } from '../../queries'
 import {
-  toUpdatePayload, fromDto, committeeDecisionOf, isCommitteeSelected,
+  toUpdatePayload, fromDto, committeeDecisionOf, isCommitteeSelected, decisionDate, todayIso,
 } from '../../apis/bseRecommendations'
 import { uploadFile, viewFile } from '../../apis/files'
 
@@ -32,12 +32,6 @@ import { uploadFile, viewFile } from '../../apis/files'
 //   + Supporting documents sidebar
 
 const RECOMMENDATION_OPTIONS = ['Recommended', 'Not Recommended', 'Hold']
-
-// Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
-const todayIso = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 function statusColor(status) {
   switch (status) {
@@ -82,13 +76,13 @@ export default function HoBseReview() {
 
   const saveHo = useCallback((d) => doSave('HO recommendation', {
     hoRecommendation: d.recommendation,
-    hoRecommendationDate: d.date || todayIso(),
+    hoRecommendationDate: d.date,
     hoRemarks: d.remarks,
   }), [doSave])
 
   const saveCommittee = useCallback((d) => doSave('Committee decision', {
     committeeRecommendation: d.recommendation,
-    committeeDate: d.date || todayIso(),
+    committeeDate: d.date,
     committeeRemarks: d.remarks,
     // UAT 2026-10-01 — attach the Minutes-of-Meeting filename when the
     // committee block has one (either freshly picked in this session or
@@ -227,18 +221,18 @@ const UpstreamRecommendations = memo(function UpstreamRecommendations({ dto }) {
 // ── Editable blocks — each owns its own state ───────────────────────────────
 
 const HO_MAPPING = [
-  ['recommendation', 'hoRecommendation', false],
-  ['date', 'hoRecommendationDate', true],
-  ['remarks', 'hoRemarks', false],
+  ['recommendation', 'hoRecommendation'],
+  ['remarks', 'hoRemarks'],
 ]
 
 const HoBlock = memo(function HoBlock({ initial, onSave }) {
-  // UAT 2026-12-17 — date auto-fills with today (TAT reporting + no
-  // backdating). HO can only be acting after PMU has submitted, so the
-  // `HO date ≥ PMU date` ordering is guaranteed by the time axis.
+  // UAT 2026-12-17 — stages go in order: HO Maker decides only after PMU, and
+  // no longer changes that decision once the committee's is recorded. The date
+  // is the day of the decision, so it can't fall before PMU's.
+  const pmuDone = !!initial.pmuRecommendation
+  const locked = !!initial.hoRecommendation && !!initial.committeeRecommendation
   const [d, setD] = useState({
     recommendation: initial.hoRecommendation || '',
-    date: (initial.hoRecommendationDate || '').slice(0, 10) || todayIso(),
     remarks: initial.hoRemarks || '',
   })
   const [saving, setSaving] = useState(false)
@@ -248,20 +242,21 @@ const HoBlock = memo(function HoBlock({ initial, onSave }) {
     setD((p) => ({ ...p, [k]: v }))
     if (error) setError('')
   }, [error])
-  // UAT 2026-09-30 — no future dates on a reviewer's own decision.
-  // Cap the native picker at today AND validate at save so a paste /
-  // DevTools bypass can't sneak one through.
-  const todayIsoStr = todayIso()
-  const save = useCallback(async () => {
-    if (d.date && d.date > todayIsoStr) {
-      setError('Recommendation date cannot be in the future.')
+  const dateNow = () => decisionDate({
+    savedDate: initial.hoRecommendationDate,
+    changed: d.recommendation !== (initial.hoRecommendation || ''),
+    previousStageDate: initial.pmuRecommendationDate,
+  })
+  const save = async () => {
+    if (!d.recommendation) {
+      setError('Choose a recommendation.')
       return
     }
     setSaving(true)
-    try { await onSave(d) } finally { setSaving(false) }
-  }, [onSave, d, todayIsoStr])
+    try { await onSave({ ...d, date: dateNow() }) } finally { setSaving(false) }
+  }
 
-  const dirty = isDirty(d, initial, HO_MAPPING)
+  const dirty = pmuDone && !locked && isDirty(d, initial, HO_MAPPING)
 
   return (
     <SectionCard
@@ -269,15 +264,25 @@ const HoBlock = memo(function HoBlock({ initial, onSave }) {
       subtitle="Your review at the SIDBI HO stage."
       action={<SavedChip status={initial.hoRecommendation} date={initial.hoRecommendationDate} />}
     >
+      {!pmuDone && (
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
+          PMU has not recorded a recommendation yet. You can record yours after that.
+        </Alert>
+      )}
+      {locked && (
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          The committee decision is already recorded, so this recommendation can no longer be changed.
+        </Alert>
+      )}
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 4 }}>
-          <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} label="Recommendation" />
+          <RecommendationSelect value={d.recommendation} onChange={set('recommendation')} label="Recommendation" disabled={!pmuDone || locked} />
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
-          <DateField value={d.date} onChange={set('date')} label="Date" inputProps={{ max: todayIsoStr }} />
+          <DateField value={locked ? (initial.hoRecommendationDate || '').slice(0, 10) : dateNow()} label="Date" />
         </Grid>
         <Grid size={{ xs: 12, sm: 5 }}>
-          <TextInput value={d.remarks} onChange={set('remarks')} label="Remarks" />
+          <TextInput value={d.remarks} onChange={set('remarks')} label="Remarks" disabled={!pmuDone || locked} />
         </Grid>
       </Grid>
       {error && (
@@ -289,19 +294,16 @@ const HoBlock = memo(function HoBlock({ initial, onSave }) {
 })
 
 const COMMITTEE_MAPPING = [
-  ['recommendation', 'committeeRecommendation', false],
-  ['date', 'committeeDate', true],
-  ['remarks', 'committeeRemarks', false],
-  ['committeeMom', 'committeeMom', false],
+  ['recommendation', 'committeeRecommendation'],
+  ['remarks', 'committeeRemarks'],
+  ['committeeMom', 'committeeMom'],
 ]
 
 const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, hoRecommendationSaved = false }) {
-  // UAT 2026-12-17 — Committee date auto-fills with today and is
-  // read-only. Combined with `hoRecommendationSaved` gate below, this
-  // guarantees committee date ≥ HO date automatically.
+  // UAT 2026-12-17 — the committee date is the day the decision is recorded.
+  // With the `hoRecommendationSaved` gate below it can't fall before HO's.
   const [d, setD] = useState({
     recommendation: committeeDecisionOf(initial),
-    date: (initial.committeeDate || '').slice(0, 10) || todayIso(),
     remarks: initial.committeeRemarks || '',
     // UAT 2026-10-01 — committee MoM filename (goes into backend
     // `committeeMom` column). Pre-seed from the DTO so an existing file
@@ -317,21 +319,23 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
     setD((p) => ({ ...p, [k]: v }))
     if (error) setError('')
   }, [error])
-  // UAT 2026-09-30 — same "no future date" rule as HO / PMU: a
-  // committee can't record a decision dated in the future.
-  const todayIsoStr = todayIso()
-  const save = useCallback(async () => {
+  const dateNow = () => decisionDate({
+    savedDate: initial.committeeDate,
+    changed: d.recommendation !== committeeDecisionOf(initial),
+    previousStageDate: initial.hoRecommendationDate,
+  })
+  const save = async () => {
     if (!hoRecommendationSaved) {
       setError('Save the HO recommendation first.')
       return
     }
-    if (d.date && d.date > todayIsoStr) {
-      setError('Committee date cannot be in the future.')
+    if (!d.recommendation) {
+      setError('Choose the committee decision.')
       return
     }
     setSaving(true)
-    try { await onSave(d) } finally { setSaving(false) }
-  }, [onSave, d, todayIsoStr, hoRecommendationSaved])
+    try { await onSave({ ...d, date: dateNow() }) } finally { setSaving(false) }
+  }
 
   // MoM upload — the file goes to the server immediately against this BSE record's id; the
   // returned filename sits in `d.committeeMom` and gets persisted on the
@@ -355,7 +359,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
   }, [bseId])
   const viewMom = () => d.committeeMom && bseId && viewFile(bseId, 'bse', bseId, d.committeeMom)
 
-  const dirty = isDirty(
+  const dirty = hoRecommendationSaved && isDirty(
     d,
     { ...initial, committeeRecommendation: committeeDecisionOf(initial) },
     COMMITTEE_MAPPING,
@@ -386,10 +390,10 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 8 }}>
-          <DateField value={d.date} onChange={set('date')} label="Committee date" inputProps={{ max: todayIsoStr }} />
+          <DateField value={dateNow()} label="Committee date" />
         </Grid>
         <Grid size={12}>
-          <TextInput value={d.remarks} onChange={set('remarks')} label="Committee remarks" multiline />
+          <TextInput value={d.remarks} onChange={set('remarks')} label="Committee remarks" multiline disabled={!hoRecommendationSaved} />
         </Grid>
         {/* MoM upload row — UAT 2026-10-01. */}
         <Grid size={12}>
@@ -426,7 +430,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
               size="small"
               variant="outlined"
               startIcon={uploading ? <CircularProgress size={14} /> : <CloudUploadOutlinedIcon />}
-              disabled={uploading || !bseId}
+              disabled={uploading || !bseId || !hoRecommendationSaved}
               onClick={pickMom}
               sx={{ textTransform: 'none', fontWeight: 600 }}
             >
@@ -639,17 +643,18 @@ const DateField = memo(function DateField({ value, onChange, label, inputProps, 
       InputProps={{ readOnly: !editable }}
       inputProps={inputProps}
       disabled={disabled}
-      helperText={editable ? undefined : "Auto-filled with today's date"}
+      helperText={editable ? undefined : 'Set automatically when you save'}
     />
   )
 })
 
-const TextInput = memo(function TextInput({ value, onChange, label, placeholder, helperText, multiline }) {
+const TextInput = memo(function TextInput({ value, onChange, label, placeholder, helperText, multiline, disabled }) {
   return (
     <TextField
       fullWidth size="small" label={label}
       placeholder={placeholder}
       helperText={helperText}
+      disabled={disabled}
       multiline={!!multiline}
       minRows={multiline ? 2 : undefined}
       value={value}
@@ -716,11 +721,10 @@ function SavedChip({ status, date }) {
 // Detects whether the current draft matches the DTO's saved values. Used to
 // gate the Save button + show the "Unsaved changes" hint.
 function isDirty(d, initial, mapping) {
-  for (const [draftKey, dtoKey, sliceDate] of mapping) {
+  for (const [draftKey, dtoKey] of mapping) {
     const draftVal = d[draftKey] ?? ''
     const savedVal = initial[dtoKey] ?? ''
-    const norm = sliceDate ? String(savedVal).slice(0, 10) : savedVal
-    if (String(draftVal) !== String(norm)) return true
+    if (String(draftVal) !== String(savedVal)) return true
   }
   return false
 }

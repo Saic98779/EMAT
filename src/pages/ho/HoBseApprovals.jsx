@@ -98,7 +98,7 @@ export default function HoBseApprovals() {
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table sx={{ '& tbody tr:last-of-type td': { border: 0 } }}>
             <TableHead>
               <TableRow>
@@ -124,8 +124,9 @@ export default function HoBseApprovals() {
                   </TableCell>
                   <TableCell><Typography variant="body2">{r.ia}</Typography></TableCell>
                   <TableCell>
-                    <Chip size="small" color="success"
-                      label={`PMU · ${r.raw?.pmuRecommendation || 'Recommended'}`}
+                    <Chip size="small"
+                      color={pmuOf(r) === 'recommended' ? 'success' : pmuOf(r) === 'not recommended' ? 'error' : 'default'}
+                      label={`PMU · ${r.raw?.pmuRecommendation || 'Pending'}`}
                       sx={{ fontWeight: 600 }} />
                   </TableCell>
                   <TableCell align="right">

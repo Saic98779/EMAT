@@ -13,7 +13,8 @@ import { alpha } from '@mui/material/styles'
 import { PageHeader, Mono } from '../../components/shared'
 import { useAuth } from '../../auth'
 import {
-  useBseByUserSelected,
+  useMyVendor,
+  useBseByVendorSelected,
   useBseAttendanceByRecommendation,
   useCreateBseAttendance,
   useUpdateBseAttendance,
@@ -40,7 +41,9 @@ const YEARS = [CURRENT_YEAR + 1, CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 
 
 export default function MyResourcesAttendance() {
   const { user } = useAuth()
-  const bsesQ = useBseByUserSelected(user?.userId)
+  // BSEs are linked to the vendor record, not to the login.
+  const vendorQ = useMyVendor(user?.userId)
+  const bsesQ = useBseByVendorSelected(vendorQ.data?.id)
 
   const now = new Date()
   const [month, setMonth] = useState(now.getMonth() + 1)
@@ -51,7 +54,8 @@ export default function MyResourcesAttendance() {
   const [target, setTarget] = useState(null)
 
   const rows = useMemo(() => bsesQ.data || [], [bsesQ.data])
-  const initialLoading = bsesQ.isLoading && rows.length === 0
+  const initialLoading = vendorQ.isLoading || (bsesQ.isLoading && rows.length === 0)
+  const missingVendor = !vendorQ.isLoading && !vendorQ.data
 
   return (
     <Box>
@@ -79,6 +83,15 @@ export default function MyResourcesAttendance() {
 
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
+      ) : missingVendor ? (
+        <Alert severity="warning">
+          Your login isn&apos;t linked to a vendor record yet. Ask the administrator to add
+          a vendor with the same email as your account.
+        </Alert>
+      ) : bsesQ.error ? (
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => bsesQ.refetch()}>Retry</Button>}>
+          {bsesQ.error.message || 'Failed to load resources'}
+        </Alert>
       ) : rows.length === 0 ? (
         <EmptyState />
       ) : (

@@ -87,7 +87,7 @@ export default function HoCapacityBuildingReview() {
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+        <Card variant="outlined" sx={{ overflowX: 'auto' }}>
           <Table sx={{
             '& thead th': {
               bgcolor: 'grey.50', color: 'text.secondary',

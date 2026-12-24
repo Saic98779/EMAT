@@ -78,7 +78,7 @@ export default function HoDisbursementApprovals() {
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table sx={{ '& tbody tr:last-of-type td': { border: 0 } }}>
             <TableHead>
               <TableRow>

@@ -28,7 +28,7 @@ import { workingDaysInMonth } from '../../apis/bseAttendance'
 //
 // Data sources:
 //   • Vendor autofill  ← useMyVendor(user.userId)
-//   • Resource list    ← useBseByUserSelected(user.userId) — the
+//   • Resource list    ← useBseByVendorSelected(vendor.id) — the
 //                        committee-selected BSEs mapped to this vendor.
 //   • Post             ← POST /bse-salary
 //
@@ -666,6 +666,7 @@ const ResourceSelection = memo(function ResourceSelection({
                 <TableCell sx={{ fontWeight: 700, py: 1 }}>Industry Association</TableCell>
                 <TableCell sx={{ fontWeight: 700, py: 1 }}>Mobile</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700, py: 1 }}>Gross Sal (₹)</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700, py: 1 }}>Approved TA (₹)</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -708,6 +709,9 @@ const ResourceRow = memo(function ResourceRow({ resource, checked, onToggle }) {
       <TableCell><Mono>{resource.mobileNumber || '—'}</Mono></TableCell>
       <TableCell align="right">
         <Mono>{formatMoney(grossSalaryOf(resource))}</Mono>
+      </TableCell>
+      <TableCell align="right">
+        <Mono>{formatMoney(resource.approvedTravelAllowance) || '—'}</Mono>
       </TableCell>
     </TableRow>
   )

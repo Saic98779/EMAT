@@ -261,7 +261,7 @@ export default function UsersManagement() {
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card sx={{ borderRadius: 2, overflow: 'hidden' }}>
+        <Card sx={{ borderRadius: 2, overflowX: 'auto' }}>
           <Table sx={{
             '& thead th': {
               bgcolor: 'grey.50',

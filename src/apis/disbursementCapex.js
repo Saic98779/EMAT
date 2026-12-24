@@ -1,4 +1,5 @@
 import { apiFetch } from '../api'
+import { withSortedInvoices } from '../utils/invoices'
 
 // Backend `disbursement-capex-controller`. Owns per-IA CAPEX reimbursement
 // notes: BSE raises the request → GT Field Manager records verification
@@ -161,8 +162,9 @@ function shapeInvoice(r = {}) {
 // mirrors `flattenInvoiceForList` in `disbursementCapacityBuilding.js`.
 // Reads the new `invoices: []` array from the response; falls back to the
 // original flat shape for records written before the refactor.
-export function flattenInvoiceForList(dto = {}) {
-  if (!dto || typeof dto !== 'object') return dto
+export function flattenInvoiceForList(raw = {}) {
+  if (!raw || typeof raw !== 'object') return raw
+  const dto = withSortedInvoices(raw)
   const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
   const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
   // Prefer the backend's explicit `disbursementSought` header total, else

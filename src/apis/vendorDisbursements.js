@@ -1,4 +1,5 @@
 import { apiFetch } from '../api'
+import { withSortedInvoices } from '../utils/invoices'
 
 // Backend `bse-salary-controller`. Owns the per-BSE monthly salary
 // disbursement notes (created by MPA login, reviewed by SIDBI HO).
@@ -374,8 +375,9 @@ export function toCorrectionPatch(dto, { invoiceDate, invoiceNumber, rows }) {
 //   invoices[].valueOfServiceItemsSupplied → invoiceValue     (sum)
 //   invoices[].igstAt18Percent             → gstAmount        (sum)
 //   invoices[].totalAmount                 → totalAmount      (sum)
-export function flattenInvoiceForList(dto = {}) {
-  if (!dto || typeof dto !== 'object') return dto
+export function flattenInvoiceForList(raw = {}) {
+  if (!raw || typeof raw !== 'object') return raw
+  const dto = withSortedInvoices(raw)
   const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
   const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
   const sumAcross = (key) => (dto.invoices || []).reduce(

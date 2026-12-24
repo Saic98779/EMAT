@@ -22,14 +22,15 @@ import { deskOf, stepLabel, stepOf } from '../../apis/stageTransitions'
 // current review state at a glance. Row-expandable so the user can see the
 // Annexure I details without navigating away.
 //
-// Source: GET /vendor-disbursements, filtered client-side by `createdBy` on
-// `useMyVendorDisbursements(user.username)`. When backend ships a `/mine`
-// endpoint, swap the hook internals — no UI change.
+// Source: GET /bse-salary, filtered to the agency's own vendor record.
 
 export default function MyDisbursements() {
   const { user } = useAuth()
-  const { data: rows = [], isLoading, isFetching, error, refetch } = useMyVendorDisbursements(user?.username)
-  const vendor = useMyVendor(user?.userId).data
+  const vendorQ = useMyVendor(user?.userId)
+  const vendor = vendorQ.data
+  const notesQ = useMyVendorDisbursements(vendor?.id)
+  const { data: rows, isFetching, error, refetch } = notesQ
+  const isLoading = notesQ.isLoading || vendorQ.isLoading
   const [q, setQ] = useState('')
   const [expanded, setExpanded] = useState(() => new Set())
 

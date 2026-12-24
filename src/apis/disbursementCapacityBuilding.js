@@ -1,4 +1,5 @@
 import { apiFetch } from '../api'
+import { withSortedInvoices } from '../utils/invoices'
 
 // Backend `disbursement-note-capacity-building-ia-controller`. Owns per-IA
 // "Capacity Building of IA members" disbursement notes: BSE raises the
@@ -276,8 +277,9 @@ export function toFormValues(dto = {}) {
 // Mirror the first row back up so the existing GT / SDE / HO list screens
 // keep working without a parallel refactor. Also surfaces the invoice
 // count so the row can show "+2 more" when a note has several events.
-export function flattenInvoiceForList(dto = {}) {
-  if (!dto || typeof dto !== 'object') return dto
+export function flattenInvoiceForList(raw = {}) {
+  if (!raw || typeof raw !== 'object') return raw
+  const dto = withSortedInvoices(raw)
   const first = Array.isArray(dto.invoices) && dto.invoices[0] || null
   const invoiceCount = Array.isArray(dto.invoices) ? dto.invoices.length : 0
   // Backend 2026-12-06 renamed the response's IA-name column from

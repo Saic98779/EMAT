@@ -91,7 +91,7 @@ export function ApprovalQueue({ module, desk, title, query, renderDetails, rende
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+        <Card variant="outlined" sx={{ overflowX: 'auto' }}>
           <Table sx={{
             '& thead th': {
               bgcolor: 'grey.50', color: 'text.secondary',
@@ -198,7 +198,7 @@ export function RaisedNotes({ module, rows, editingId, onEdit, disabled }) {
   if (rows.length === 0) return null
   const raiser = FLOWS[module].desks[0]
   return (
-    <Card variant="outlined" sx={{ mb: 2.5 }}>
+    <Card variant="outlined" sx={{ mb: 2.5, overflowX: 'auto' }}>
       <Typography variant="subtitle1" fontWeight={700} sx={{ px: 2.5, pt: 2, pb: 1 }}>Notes already raised</Typography>
       <Table size="small">
         <TableHead>

@@ -7,21 +7,20 @@ import RefreshIcon from '@mui/icons-material/Refresh'
 import SearchIcon from '@mui/icons-material/Search'
 import { PageHeader, Mono } from '../../components/shared'
 import { useAuth } from '../../auth'
-import { useMyVendor, useBseByUserSelected } from '../../queries'
+import { useMyVendor, useBseByVendorSelected } from '../../queries'
 
 // Manpower Agency workspace — "View My Resources".
-// Grid per spec: S.No · IA Name · Resource Name · Mob No · Email · Selection Date.
-// Source: GET /bse-recommendations/user/{userId}/selected — filtered
+// Approved salary, TA and joining date come from HO Maker; the agency issues
+// the letter of appointment from them.
+// Source: GET /bse-recommendations/vendor/{vendorId}/selected — filtered
 // to committee-selected BSEs mapped to the logged-in vendor.
 export default function MyResources() {
   const { user } = useAuth()
 
-  // Vendor is still resolved for the header display (name / logo etc.), but
-  // the BSE list now keys off `user.userId` directly — backend switched from
-  // vendor-linked to user-linked BSE assignment. No round-trip to /vendor is
-  // needed to know which BSEs are ours.
+  // BSEs are linked to the vendor record, not to the login, so the vendor is
+  // looked up first.
   const vendorQ = useMyVendor(user?.userId)
-  const bsesQ = useBseByUserSelected(user?.userId)
+  const bsesQ = useBseByVendorSelected(vendorQ.data?.id)
 
   const [q, setQ] = useState('')
   const rows = useMemo(() => {
@@ -48,7 +47,7 @@ export default function MyResources() {
           <Button variant="outlined"
             startIcon={refetching ? <CircularProgress size={16} /> : <RefreshIcon />}
             onClick={() => bsesQ.refetch()}
-            disabled={!user?.userId || bsesQ.isLoading}>
+            disabled={!vendorQ.data?.id || bsesQ.isLoading}>
             {refetching ? 'Refreshing…' : 'Refresh'}
           </Button>
         }
@@ -77,7 +76,7 @@ export default function MyResources() {
       {initialLoading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
       ) : (
-        <Card>
+        <Card sx={{ overflowX: 'auto' }}>
           <Table sx={{ '& tbody tr:last-of-type td': { border: 0 } }}>
             <TableHead>
               <TableRow>
@@ -86,13 +85,15 @@ export default function MyResources() {
                 <TableCell>Resource Name</TableCell>
                 <TableCell>Mob No</TableCell>
                 <TableCell>Email</TableCell>
-                <TableCell>Selection Date</TableCell>
+                <TableCell align="right">Approved Salary (₹/month)</TableCell>
+                <TableCell align="right">Approved TA (₹/month)</TableCell>
+                <TableCell>Date of Joining</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {rows.length === 0 && !bsesQ.error && (
                 <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
                     <Typography color="text.secondary">
                       {q ? `No resources match “${q}”.` : 'No selected BSEs mapped to you yet.'}
                     </Typography>
@@ -109,7 +110,9 @@ export default function MyResources() {
                   </TableCell>
                   <TableCell><Mono>{r.mobileNumber || '—'}</Mono></TableCell>
                   <TableCell><Mono>{r.emailId || '—'}</Mono></TableCell>
-                  <TableCell>{formatDate(r.dateOfJoining || r.createdAt)}</TableCell>
+                  <TableCell align="right"><Mono>{formatMoney(r.approvedSalary)}</Mono></TableCell>
+                  <TableCell align="right"><Mono>{formatMoney(r.approvedTravelAllowance)}</Mono></TableCell>
+                  <TableCell>{formatDate(r.dateOfJoining)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -118,6 +121,10 @@ export default function MyResources() {
       )}
     </Box>
   )
+}
+
+function formatMoney(v) {
+  return v == null || v === '' ? '—' : Number(v).toLocaleString('en-IN')
 }
 
 function formatDate(iso) {

@@ -420,6 +420,14 @@ export const makeInPrincipleSchema = ({
   ],
 })
 
+// Employment statuses that fit the Prior Experience answer. Until it is
+// answered, all of them are offered.
+export const employmentStatusesFor = (experience) => {
+  if (experience === 'Yes') return ['Working', 'Resigned']
+  if (experience === 'No') return ['Fresher']
+  return ['Working', 'Resigned', 'Fresher']
+}
+
 // ── BSE Candidate Proposal (GT Field Manager — new BSE onboarding) ──────────
 // Factory:
 //   `approvedIAs`   — plain strings; IAs already cleared at In-Principle stage
@@ -505,6 +513,7 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       // Error surfaces on the Prior Experience field so the Field Manager
       // sees the fix next to the field they just changed.
       { name: 'experience_status', label: 'Prior Experience', type: 'select', options: ['Yes', 'No'], span: 12, required: true,
+        dependsOn: ['employment_status'],
         validate: (v, values) => {
           const emp = values?.employment_status
           if (v === 'Yes' && emp === 'Fresher')
@@ -546,7 +555,9 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
       // visibility is already gated via `showIf: employment_status === …`
       // below. Expected-salary's base-comparison guard also skips for
       // freshers (no baseline to compare against).
-      { name: 'employment_status', label: 'Employment Status', type: 'select', options: ['Working', 'Resigned', 'Fresher'], span: 12, required: true,
+      { name: 'employment_status', label: 'Employment Status', type: 'select', span: 12, required: true,
+        dependsOn: ['experience_status'],
+        optionsFrom: (v) => employmentStatusesFor(v.experience_status),
         // Same cross-check as Prior Experience but anchored on this field,
         // so whichever the user touches last gets the hint.
         validate: (v, values) => {
@@ -632,15 +643,9 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
     // flow is authored by the Field Manager so that's what the header reads.
     { n: 7, title: 'Field Manager Recommendation', fields: [
       { name: 'recommendation', label: 'Recommendation Status', type: 'radio',
-        options: ['Recommended', 'Not Recommended'], span: 6, required: true },
-      // UAT 2026-12-17 — Recommendation Date is always "today" so reviewers
-      // have an accurate TAT anchor. Field renders read-only so the user
-      // sees exactly what will be submitted but can't backdate.
-      // `default: 'today'` is a sentinel expanded by `defaultsFor` in
-      // FormRenderer.jsx into the current ISO date on mount.
-      { name: 'recommendation_date', label: 'Recommendation Date', type: 'date', span: 6, required: true,
-        maxDate: 'today', readOnly: true, default: 'today',
-        help: 'Auto-filled with today\'s date — kept consistent so TAT reporting stays reliable.' },
+        options: ['Recommended', 'Not Recommended'], span: 12, required: true },
+      // The recommendation date is not asked for: BseCandidate.jsx sends the
+      // date of submission, so it can't be backdated and TAT stays accurate.
     ] },
   ],
 })

@@ -45,7 +45,6 @@ import {
   listBseRecommendationsByHoStatus,
   listBseRecommendationsByMappedStatus,
   listBseRecommendationsByRegistration,
-  listBseByUserSelected,
   listBseByVendorSelected,
   listMyIndustryAssociations,
   createBseRecommendation,
@@ -167,7 +166,6 @@ export const keys = {
     byHoStatus: (status) => ['bse', 'ho-status', status],
     byMappedStatus: (status) => ['bse', 'mapped', status],
     byRegistration: (regId) => ['bse', 'byRegistration', regId],
-    byUserSelected: (userId) => ['bse', 'byUserSelected', String(userId)],
     // Cached lookup for "the recommendation belonging to the logged-in BSE
     // user" — resolved via bseName search + email/mobile disambiguation.
     forBseLogin: (id) => ['bse', 'forBseLogin', String(id)],
@@ -706,23 +704,10 @@ export function useBseByRegistration(regId) {
   })
 }
 
-// Active BSE recommendations mapped to a vendor and marked as selected —
-// the vendor's own resource pool (View My Resources + Raise Disbursement).
-// Returns the raw DTOs (not `fromDto`-adapted) because we want the extra
-// vendor-side fields like `iaSelected`, `vendorName`, `createdAt`.
-export function useBseByUserSelected(userId) {
-  return useQuery({
-    queryKey: keys.bse.byUserSelected(userId),
-    enabled: userId != null,
-    queryFn: ({ signal }) => listBseByUserSelected(userId, { signal }).then(unwrapList),
-  })
-}
-
 // Vendor-scoped selected BSEs — 2026-12-08 preferred source.
 // GET /bse-recommendations/vendor/{vendorId}/selected returns every BSE
 // whose `vendorId` points at this vendor AND whose `iaSelected` flag is
-// true. Mirrors `useBseByUserSelected` but keyed by the vendor's own PK
-// so the MPA form no longer depends on the (now-fragile) user-id anchor.
+// true. (`/user/{userId}/selected` returns 404 for every agency login.)
 export function useBseByVendorSelected(vendorId) {
   return useQuery({
     queryKey: ['bse-recommendations', 'vendor-selected', vendorId],
@@ -1007,22 +992,16 @@ export function useVendorDisbursements() {
   })
 }
 
-// Filtered view — only the disbursements raised by the currently signed-in
-// user. Backend doesn't expose a "mine" endpoint yet, and `createdBy` is
-// currently stamped with the auth admin (not the MPA username), so we fall
-// back to the unfiltered list until backend threads the real user through.
-// When backend adds `GET /bse-salary/mine` (or filters server-side by JWT),
-// swap this hook's body — nothing else changes.
-export function useMyVendorDisbursements(username) {
+// The signed-in agency's own notes. The backend returns every agency's, so
+// they are matched on the vendor; nothing is shown until that is known.
+export function useMyVendorDisbursements(vendorId) {
   const q = useVendorDisbursements()
-  const uname = (username || '').toLowerCase()
-  const all = q.data || []
-  const matched = uname
-    ? all.filter((d) => (d.createdBy || '').toLowerCase() === uname)
-    : []
-  // If nothing matches by createdBy, fall through to the full list so MPA
-  // still sees their notes. Server-side scoping will replace this.
-  return { ...q, data: matched.length > 0 ? matched : all }
+  const data = useMemo(
+    () => (vendorId == null ? []
+      : (q.data || []).filter((d) => String(d.vendorId) === String(vendorId))),
+    [q.data, vendorId],
+  )
+  return { ...q, data }
 }
 
 export function useVendorDisbursement(id) {

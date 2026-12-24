@@ -83,25 +83,10 @@ export function listBseRecommendationsByRegistration(registrationId, { signal } 
   )
 }
 
-// GET /bse-recommendations/user/{userId}/selected
-// Active BSE recommendations linked to `userId` (the MANPOWER_AGENCY user)
-// and flagged `iaSelected`. Feeds the MPA workspace — the disbursement
-// note's BSE picker + "View My Resources" + attendance list.
-//
-// (Was `/vendor/{uuid}/selected` before the backend vendor→user migration.)
-export function listBseByUserSelected(userId, { signal } = {}) {
-  return apiFetch(
-    `${PATH}/user/${encodeURIComponent(userId)}/selected`,
-    { signal },
-  )
-}
-
 // GET /bse-recommendations/vendor/{vendorId}/selected
-// Active BSE recommendations mapped to a specific vendor (via the
-// `vendorId` FK added on CreateBseRecommendationRequest 2026-12-06) where
-// the recommendation is marked `iaSelected = true`. Preferred over the
-// by-user variant above because the MPA's vendor record is the single
-// authoritative anchor for the roster in the salary-disbursement note.
+// Active BSE recommendations mapped to a vendor (`vendorId` FK) and marked
+// `iaSelected = true`. Feeds every Manpower Agency screen: resources,
+// attendance and the salary note's BSE picker.
 export function listBseByVendorSelected(vendorId, { signal } = {}) {
   return apiFetch(
     `${PATH}/vendor/${encodeURIComponent(vendorId)}/selected`,
@@ -277,6 +262,23 @@ export function toUpdatePayload(patch = {}) {
   if (patch.latitude !== undefined) out.latitude = num(patch.latitude)
   if (patch.longitude !== undefined) out.longitude = num(patch.longitude)
   return out
+}
+
+// ── Decision dates ──────────────────────────────────────────────────────────
+
+// Local date — toISOString() is UTC, i.e. yesterday before 05:30 IST.
+export function todayIso() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// The date a reviewer's decision carries: the day it is made, never picked.
+// Editing only the remarks keeps the recorded date, unless that date is
+// earlier than the previous stage's (older records), which can't be right.
+export function decisionDate({ savedDate, changed, previousStageDate }) {
+  const saved = (savedDate || '').slice(0, 10)
+  const earliest = (previousStageDate || '').slice(0, 10)
+  return saved && !changed && saved >= earliest ? saved : todayIso()
 }
 
 // ── Coercion helpers ────────────────────────────────────────────────────────

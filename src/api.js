@@ -262,9 +262,10 @@ const ENDPOINT_PII_MAP = [
   //          `details[].iaId` and `details[].bseId`. Walker recurses into
   //          the `details` array, so listing the field names once catches
   //          both locations.
+  //        • `selectedBseIds` is a list of the same encrypted ids.
   //        • 2026-12-24: `details[].id` added on PUT to match existing rows.
   { matchPath: (p) => p.startsWith('/bse-salary'),
-    fields: ['id', 'vendorId', 'bseId', 'iaId'] },
+    fields: ['id', 'vendorId', 'bseId', 'iaId', 'selectedBseIds'] },
 
   // 14. DisbursementCapexRequest — Create + Update use same DTO
   { matchPath: (p) => p.startsWith('/disbursement-capex'),
@@ -418,6 +419,13 @@ async function encryptWalk(node, fields) {
       if (v == null) { out[k] = v; continue }
       if (fields.has(k) && (typeof v === 'string' || typeof v === 'number')) {
         out[k] = await encryptString(String(v))
+      } else if (fields.has(k) && Array.isArray(v)) {
+        // A list of ids, e.g. `selectedBseIds: [12, 15]`.
+        out[k] = await Promise.all(v.map((item) => (
+          typeof item === 'string' || typeof item === 'number'
+            ? encryptString(String(item))
+            : encryptWalk(item, fields)
+        )))
       } else if (typeof v === 'object') {
         out[k] = await encryptWalk(v, fields)
       } else {
