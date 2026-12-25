@@ -324,6 +324,27 @@ export function detailsOf(dto) {
   return Array.isArray(rows) ? rows : []
 }
 
+// The note that already covers a BSE's salary for a month, if any. A BSE is
+// paid once a month, so a note that was sent back also counts: it is corrected,
+// not raised again. `month` is the full English name.
+export function noteForMonth(notes, bseId, month, year) {
+  return notes.find((n) => detailsOf(n).some((r) => (
+    r.bseId != null && String(r.bseId) === String(bseId)
+      && isSalaryMonth(r.salaryMonth ?? n.salaryMonth, r.salaryYear ?? n.salaryYear, month, year)
+  )))
+}
+
+// Older rows keep the year inside `salaryMonth`: 'December-2026' or '2026-12'.
+function isSalaryMonth(stored, storedYear, month, year) {
+  const m = String(stored ?? '')
+  const iso = m.match(/^(\d{4})-(\d{2})$/)
+  if (iso) {
+    const name = new Date(2000, Number(iso[2]) - 1, 1).toLocaleString('en-US', { month: 'long' })
+    return name === month && iso[1] === String(year)
+  }
+  return m.startsWith(month) && String(storedYear ?? m.match(/\d{4}/)?.[0]) === String(year)
+}
+
 // A stored row → the shape `netSalOf` works on. TDS has no column of its own,
 // so it is whatever the stored payment leaves unexplained. Rows from before
 // `monthlySalary` existed get their gross worked back from the payment.

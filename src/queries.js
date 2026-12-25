@@ -64,7 +64,7 @@ import { listFiles, FILE_STAGE } from './apis/files'
 import { listPincodeStates, listPincodeDistricts } from './apis/pincodes'
 import { validatePan } from './apis/validations'
 import {
-  listVendorDisbursements, getVendorDisbursement,
+  listVendorDisbursements, getVendorDisbursement, createVendorDisbursement,
   updateVendorDisbursement, reviewerUpdateVendorDisbursement,
   deleteVendorDisbursement,
   flattenInvoiceForList as flattenSalaryForList,
@@ -974,8 +974,8 @@ export function useFilesByIa(iaId) {
 }
 
 // ── Vendor disbursements (HO Maker review) ────────────────────────────────
-// MPA raises disbursements via `createVendorDisbursement`; HO Maker reviews
-// them through the list + detail + PUT hooks below.
+// MPA raises disbursements; HO Maker reviews them through the list + detail +
+// PUT hooks below.
 
 export function useVendorDisbursements() {
   return useQuery({
@@ -1000,6 +1000,15 @@ export function useMyVendorDisbursements(vendorId) {
     [q.data, vendorId],
   )
   return { ...q, data }
+}
+
+// Refetches on failure too: a refused note usually means the list was stale.
+export function useCreateVendorDisbursement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values) => createVendorDisbursement(values),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.vendorDisbursements.all }),
+  })
 }
 
 export function useVendorDisbursement(id) {

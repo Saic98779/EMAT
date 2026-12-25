@@ -15,8 +15,10 @@ import { useAuth } from '../../auth'
 import {
   useMyVendor, useBseByVendorSelected, useBseAttendanceForRecommendations,
   useVendorDisbursedTillDate, useAppraisalGrantProposals,
+  useCreateVendorDisbursement, useMyVendorDisbursements,
 } from '../../queries'
-import { SIDBI_GSTIN, createVendorDisbursement, netSalOf } from '../../apis/vendorDisbursements'
+import { SIDBI_GSTIN, netSalOf, noteForMonth } from '../../apis/vendorDisbursements'
+import { StageChip } from '../../components/DeskApproval'
 import { workingDaysInMonth } from '../../apis/bseAttendance'
 
 // Raise Salary Disbursement Note — Manpower Agency / Vendor screen.
@@ -89,17 +91,31 @@ export default function MpaRaiseDisbursement() {
   const [month, setMonth] = useState(monthNow)
   const [year, setYear] = useState(CURRENT_YEAR)
 
+  // BSEs whose salary for this month is already on a note. The backend refuses
+  // a second one, so they can't be picked.
+  const { data: myNotes } = useMyVendorDisbursements(vendor?.id)
+  const raisedById = useMemo(() => {
+    const m = new Map()
+    for (const r of resources) {
+      const note = noteForMonth(myNotes, r.id, month, year)
+      if (note) m.set(r.id, note)
+    }
+    return m
+  }, [myNotes, resources, month, year])
+  const createNote = useCreateVendorDisbursement()
+
   // Multi-BSE selection — backend now accepts one note carrying multiple
   // BSEs (each detail row has its own bseId). Selection state is a Set of
   // ids so toggling is cheap and the order stays stable. Auto-prunes any
-  // ids that disappear from the resource list (e.g. demapped mid-session).
+  // ids that disappear from the resource list (e.g. demapped mid-session) or
+  // turn out to be raised already for the chosen month.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   useEffect(() => {
     setSelectedIds((prev) => {
-      const alive = new Set([...prev].filter((id) => resources.some((r) => r.id === id)))
+      const alive = new Set([...prev].filter((id) => !raisedById.has(id) && resources.some((r) => r.id === id)))
       return alive.size === prev.size ? prev : alive
     })
-  }, [resources])
+  }, [resources, raisedById])
 
   // Annexure row overrides — user edits to PF/TDS/Deductions/etc. Keyed by
   // BSE id so switching selection preserves any per-BSE edits.
@@ -121,10 +137,11 @@ export default function MpaRaiseDisbursement() {
   }, [])
   const toggleAllResources = useCallback(() => {
     setSelectedIds((prev) => {
-      if (prev.size === resources.length) return new Set()
-      return new Set(resources.map((r) => r.id))
+      const open = resources.filter((r) => !raisedById.has(r.id))
+      if (prev.size === open.length) return new Set()
+      return new Set(open.map((r) => r.id))
     })
-  }, [resources])
+  }, [resources, raisedById])
 
   // TDS applicability is chosen by the MPA per disbursement (below in the
   // Vendor Details block). Declared early so the memo below can zero out the
@@ -248,7 +265,7 @@ export default function MpaRaiseDisbursement() {
       // The flat invoice fields collapse into `invoices: InvoiceDto[]` inside
       // the adapter. We still pass them flat here for backwards compatibility
       // with the current single-invoice UI.
-      await createVendorDisbursement({
+      await createNote.mutateAsync({
         vendorId: vendor.id,
         natureOfPayment,
         invoiceDate, invoiceNumber, invoiceValue,
@@ -353,6 +370,7 @@ export default function MpaRaiseDisbursement() {
           year={year} setYear={setYear}
           resources={resources}
           selectedIds={selectedIds}
+          raisedById={raisedById}
           onToggle={toggleResource}
           onToggleAll={toggleAllResources}
           error={showAllErrors ? errors.resources : ''}
@@ -591,11 +609,12 @@ const DisbursementSummary = memo(function DisbursementSummary({ step, total, nat
 // below (Vendor Details, Annexure I).
 
 const ResourceSelection = memo(function ResourceSelection({
-  step, month, setMonth, year, setYear, resources, selectedIds, onToggle, onToggleAll,
+  step, month, setMonth, year, setYear, resources, selectedIds, raisedById, onToggle, onToggleAll,
   error = '',
 }) {
   const selectedCount = selectedIds.size
-  const allSelected = resources.length > 0 && selectedCount === resources.length
+  const openCount = resources.filter((r) => !raisedById.has(r.id)).length
+  const allSelected = openCount > 0 && selectedCount === openCount
   const someSelected = selectedCount > 0 && !allSelected
 
   return (
@@ -607,6 +626,12 @@ const ResourceSelection = memo(function ResourceSelection({
       />
       {error && (
         <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>
+      )}
+      {raisedById.size > 0 && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {raisedById.size} of {resources.length} BSEs already on a salary note for {month} {year}.
+          {' '}A BSE can have only one salary note for a month.
+        </Alert>
       )}
 
       {/* Toolbar — month + year picker + selection indicator */}
@@ -621,10 +646,10 @@ const ResourceSelection = memo(function ResourceSelection({
           {YEARS.map((y) => <MenuItem key={y} value={y}>{y}</MenuItem>)}
         </TextField>
         <Box sx={{ flexGrow: 1 }} />
-        {resources.length > 0 && (
+        {openCount > 0 && (
           <Typography variant="body2" color="text.secondary">
             {selectedCount > 0
-              ? <><Box component="span" sx={{ fontWeight: 700, color: 'primary.dark' }}>{selectedCount}</Box>{' of '}{resources.length}{' selected'}</>
+              ? <><Box component="span" sx={{ fontWeight: 700, color: 'primary.dark' }}>{selectedCount}</Box>{' of '}{openCount}{' selected'}</>
               : <>Pick one or more BSEs below</>}
           </Typography>
         )}
@@ -661,6 +686,7 @@ const ResourceSelection = memo(function ResourceSelection({
                     checked={allSelected}
                     indeterminate={someSelected}
                     onChange={onToggleAll}
+                    disabled={openCount === 0}
                     inputProps={{ 'aria-label': 'Select all resources' }}
                   />
                 </TableCell>
@@ -674,6 +700,7 @@ const ResourceSelection = memo(function ResourceSelection({
             <TableBody>
               {resources.map((r) => (
                 <ResourceRow key={r.id} resource={r}
+                  note={raisedById.get(r.id)}
                   checked={selectedIds.has(r.id)} onToggle={onToggle} />
               ))}
             </TableBody>
@@ -685,15 +712,16 @@ const ResourceSelection = memo(function ResourceSelection({
 })
 
 // Single BSE row. Multi-select via checkbox — click anywhere on the row to
-// toggle. Selected row gets a subtle tinted background.
-const ResourceRow = memo(function ResourceRow({ resource, checked, onToggle }) {
+// toggle. Selected row gets a subtle tinted background. `note` is the salary
+// note that already covers this BSE for the month; the row is then locked.
+const ResourceRow = memo(function ResourceRow({ resource, note, checked, onToggle }) {
   const handleClick = useCallback(() => onToggle(resource.id), [onToggle, resource.id])
   return (
     <TableRow
-      hover
-      onClick={handleClick}
+      hover={!note}
+      onClick={note ? undefined : handleClick}
       sx={{
-        cursor: 'pointer',
+        cursor: note ? 'default' : 'pointer',
         bgcolor: checked ? 'primary.50' : 'inherit',
         '& td': { borderColor: 'divider' },
       }}
@@ -702,11 +730,20 @@ const ResourceRow = memo(function ResourceRow({ resource, checked, onToggle }) {
         <Checkbox
           size="small"
           checked={checked}
+          disabled={!!note}
           onClick={(e) => e.stopPropagation()}
           onChange={handleClick}
         />
       </TableCell>
-      <TableCell sx={{ fontWeight: 600 }}>{resource.bseName || '—'}</TableCell>
+      <TableCell sx={{ fontWeight: 600 }}>
+        {resource.bseName || '—'}
+        {note && (
+          <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap" sx={{ mt: 0.5 }}>
+            <Typography variant="caption" color="text.secondary">Already raised: {note.invoiceNumber || 'no invoice number'}</Typography>
+            <StageChip module="bseSalary" dto={note} />
+          </Stack>
+        )}
+      </TableCell>
       <TableCell>{resource.industryAssociationName || '—'}</TableCell>
       <TableCell><Mono>{resource.mobileNumber || '—'}</Mono></TableCell>
       <TableCell align="right">
