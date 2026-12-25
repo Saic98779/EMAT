@@ -387,6 +387,7 @@ export function fromDto(dto, appraisal = null) {
     branch: dto.sidbiBranch || '—',
     status,
     stage,
+    l1Approved,
     // Backend sometimes emits `"STAGE.SUB_STAGE"` and sometimes just
     // `"SUB_STAGE"` — collapse to the bare key so downstream code doing
     // straight `===` checks (row action, workflow derivation) works

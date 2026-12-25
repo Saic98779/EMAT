@@ -29,7 +29,7 @@ import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE, toFormValues } from '../../apis/disb
 // agency picks which event's IA this note is for.
 //
 // Rows 10-12 and 14 (amount recommended, account code, PMU event comments,
-// recommendation) are NOT captured here — GT PMU and SIDBI HO Maker fill them
+// recommendation) are NOT captured here — PMU and SIDBI HO Maker fill them
 // on their own review screens. A note that comes back is corrected here and
 // submitted again.
 
@@ -181,7 +181,7 @@ export default function MpaCapacityBuildingOfficials() {
       } else {
         await create.mutateAsync(values)
       }
-      setToast({ kind: 'success', msg: 'Capacity building note submitted. The entry has moved to GT PMU.' })
+      setToast({ kind: 'success', msg: 'Capacity building note submitted. The entry has moved to PMU.' })
       startNew()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
@@ -195,7 +195,7 @@ export default function MpaCapacityBuildingOfficials() {
 
       <PageHeader
         title="Capacity Building of IA Officials"
-        subtitle="Raise the disbursement note. It goes to GT PMU, then SIDBI HO Maker, then SIDBI HO Checker."
+        subtitle="Raise the disbursement note. It goes to PMU, then SIDBI HO Maker, then SIDBI HO Checker."
       />
 
       <RaisedNotes
@@ -209,7 +209,7 @@ export default function MpaCapacityBuildingOfficials() {
             severity="info" sx={{ mb: 1.5 }}
             action={<Button color="inherit" size="small" onClick={startNew} disabled={busy}>Cancel</Button>}
           >
-            Correcting note {note.invoiceNumber}. Submitting sends the same note to GT PMU again.
+            Correcting note {note.invoiceNumber}. Submitting sends the same note to PMU again.
           </Alert>
           <StageRemark module="capacityBuildingOfficials" dto={note} />
         </Box>
@@ -409,7 +409,7 @@ export default function MpaCapacityBuildingOfficials() {
           disabled={!!problem || busy}
           onClick={submit}
         >
-          {busy ? 'Submitting…' : note ? 'Resubmit to GT PMU' : 'Submit for Approval'}
+          {busy ? 'Submitting…' : note ? 'Resubmit to PMU' : 'Submit for Approval'}
         </Button>
       </Paper>
 

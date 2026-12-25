@@ -12,11 +12,11 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn'
 import EditNoteIcon from '@mui/icons-material/EditNote'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import { PageHeader, StatusChip, Mono } from '../../components/shared'
 import StatusFilterBar from '../../components/StatusFilterBar'
 import { deleteIndustryAssociation } from '../../apis/industryAssociations'
+import { IA_STATUS_FILTERS } from '../../apis/iaStatusFilters'
 import { useIAs, useBranchesByStates, keys } from '../../queries'
 import { useAuth } from '../../auth'
 
@@ -56,54 +56,6 @@ const CE_ACTIONABLE_STAGES = new Set([
   'ACTION_PLAN_SUBMITTED',                // CE approve/revert on the action plan
   'DETAILED_APPRAISAL_APPROVAL_BY_SDE',   // CE comments before HO Maker
 ])
-
-// Life-cycle buckets for the shared IA list page. Each bucket matches
-// on the record's `currentStage` (backend enum) — cheaper + more
-// accurate than pattern-matching the display `status` string. Keep the
-// order aligned with the actual workflow so the filter reads like a
-// timeline (Draft → L1 → Matrix → Action Plan → L2 → Approved).
-const IA_STATUS_FILTERS = [
-  { key: 'all',        label: 'All',                tone: 'default' },
-  { key: 'eligibility',label: 'Eligibility',        tone: 'info',    stages: new Set(['ELIGIBILITY_MATRIX']) },
-  { key: 'l1',         label: 'In-Principle (L1)',  tone: 'info',    stages: new Set([
-    'IN_PRINCIPLE_APPROVAL_OF_IA_SUBMITTED',
-    'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_APPROVAL',
-  ]) },
-  { key: 'sustain',    label: 'Sustainability',     tone: 'info',    stages: new Set([
-    'SUSTAINABILITY_MATRIX_SUBMITTED',
-    'SUSTAINABILITY_MATRIX_APPROVED',
-  ]) },
-  { key: 'action_plan',label: 'Action Plan',        tone: 'info',    stages: new Set([
-    'ACTION_PLAN_SUBMITTED',
-    'CLUSTER_EXPERT_APPROVED',
-    'SUSTAINABILITY_MATRIX_AND_ACTION_PLAN_COMPLETED',
-  ]) },
-  { key: 'l2',         label: 'Detailed Appraisal', tone: 'info',    stages: new Set([
-    'DETAILED_APPRAISAL_SUBMITTED',
-    'DETAILED_APPRAISAL_APPROVAL_BY_SDE',
-    'DETAILED_APPRAISAL_CE_COMMENTS_SUBMITTED',
-    'DETAILED_APPRAISAL_APPROVAL_BY_HO_MAKER',
-  ]) },
-  { key: 'approved',   label: 'Approved',           tone: 'success', stages: new Set([
-    'DETAILED_APPRAISAL_APPROVAL_BY_HO_CHECKER',
-    'DOCUMENTATION_OF_IA',
-  ]) },
-  { key: 'reverted',   label: 'Reverted',           tone: 'warning', stages: new Set([
-    'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REVERTED',
-    'SUSTAINABILITY_MATRIX_REVERTED',
-    'CLUSTER_EXPERT_REVERTED',
-    'DETAILED_APPRAISAL_REVERTED_BY_SDE',
-    'DETAILED_APPRAISAL_REVERTED_BY_HO_MAKER',
-    'DETAILED_APPRAISAL_REVERTED_BY_HO_CHECKER',
-  ]) },
-  { key: 'rejected',   label: 'Rejected',           tone: 'error',   stages: new Set([
-    'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REJECTED',
-    'SUSTAINABILITY_MATRIX_REJECTED',
-    'DETAILED_APPRAISAL_REJECTED_BY_SDE',
-    'DETAILED_APPRAISAL_REJECTED_BY_HO_MAKER',
-    'DETAILED_APPRAISAL_REJECTED_BY_HO_CHECKER',
-  ]) },
-]
 
 // Timestamp used to sort the list — accept either `raw.createdAt` (backend
 // primary source) or `raw.updatedAt` as a fallback. Returns 0 when parsing
@@ -254,13 +206,6 @@ function rowAction(ia, navigate, basePath, { isClusterExpert = false } = {}) {
         onClick={go(ws('appraisal'))} sx={ACTION_SX}>Complete Detailed Appraisal</Button>
     )
   }
-
-  // Fully approved — hand-off to disbursement (still legacy route for now).
-  if (st === 'Approved')
-    return (
-      <Button size="small" variant="outlined" color="primary" startIcon={<PaymentsOutlinedIcon />}
-        onClick={go(`/gt/ias/${ia.id}/capex`)} sx={ACTION_SX}>Disburse</Button>
-    )
 
   return view
 }

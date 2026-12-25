@@ -1,94 +1,128 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Box, Grid, Stack, Typography, Button, Card, CardContent, Divider, Avatar,
+  Alert, Box, Grid, Stack, Typography, Button, CircularProgress, Divider, Avatar,
 } from '@mui/material'
-import AddIcon from '@mui/icons-material/Add'
 import EastIcon from '@mui/icons-material/East'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
-import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined'
-import { LineChart } from '@mui/x-charts/LineChart'
-import { StatCard, StatBars, SectionCard, GreetingBanner, StatusChip } from '../../components/shared'
-import { bseStats } from '../../data'
-import AttendanceCalendar from './AttendanceCalendar'
+import { StatCard, SectionCard, GreetingBanner } from '../../components/shared'
+import { statValue } from '../../components/DashboardCards'
+import { StageChip, formatDate, formatMoney } from '../../components/DeskApproval'
+import {
+  useBseAttendanceByRecommendation, useBseAttendanceManualRequestsByRecommendation,
+  useBseMyIndustryAssociations, useDisbursementCapacityBuilding, useDisbursementCapex,
+  useMyBseRecommendation,
+} from '../../queries'
+import { deskOf } from '../../apis/stageTransitions'
+import { attendanceIndexByDay, todayIso, workingDaysInMonth } from '../../apis/bseAttendance'
 import { useAuth } from '../../auth'
+import { CalendarGrid } from './BseAttendance'
+
+const KIND = {
+  capex: { label: 'CAPEX', to: '/bse/capex/new' },
+  capacityBuildingIa: { label: 'Capacity Building', to: '/bse/capacity-building/new' },
+}
 
 export default function BseDashboard() {
   const navigate = useNavigate()
-  const { roleInfo } = useAuth()
-  const s = bseStats
+  const { user, roleInfo } = useAuth()
+
+  const meQ = useMyBseRecommendation(user)
+  const attendanceQ = useBseAttendanceByRecommendation(meQ.data?.id)
+  const requestsQ = useBseAttendanceManualRequestsByRecommendation(meQ.data?.id)
+  const iasQ = useBseMyIndustryAssociations()
+  const capexQ = useDisbursementCapex()
+  const cbQ = useDisbursementCapacityBuilding()
+  // The by-IA endpoints return a single note, so the full lists are narrowed
+  // down to this BSE's Industry Associations.
+  const myNotes = useMemo(() => {
+    const ids = new Set((iasQ.data || []).map((r) => String(r.registration?.id)))
+    return [
+      ...(capexQ.data || []).map((n) => ({ ...n, module: 'capex' })),
+      ...(cbQ.data || []).map((n) => ({ ...n, module: 'capacityBuildingIa' })),
+    ]
+      .filter((n) => ids.has(String(n.registrationId)))
+      .sort((a, b) => (b.invoiceDate || '').localeCompare(a.invoiceDate || ''))
+  }, [iasQ.data, capexQ.data, cbQ.data])
+
+  // The attendance lists only start once the BSE record is found.
+  const attendance = { isLoading: meQ.isLoading || attendanceQ.isLoading, error: meQ.error || attendanceQ.error }
+  const requests = { isLoading: meQ.isLoading || requestsQ.isLoading, error: meQ.error || requestsQ.error }
+  const notes = {
+    isLoading: iasQ.isLoading || capexQ.isLoading || cbQ.isLoading,
+    error: iasQ.error || capexQ.error || cbQ.error,
+  }
+
+  const now = new Date()
+  const month = now.getMonth() + 1
+  const year = now.getFullYear()
+  const byDay = useMemo(() => attendanceIndexByDay(attendanceQ.data, month, year), [attendanceQ.data, month, year])
+  const approved = myNotes.filter((n) => deskOf(n.module, n) === 'DONE').length
 
   return (
     <Box>
       <GreetingBanner
-        date="Monday, 22 June 2026"
         greeting={`Hi, ${roleInfo.user.name.split(' ')[0]}`}
-        subtitle="Log field visits, raise attendance for off-site days, and track your IA disbursements."
-        badge="🔥 16-day streak"
+        subtitle="Mark your attendance and track the disbursement notes of your Industry Associations."
       />
 
       <Grid container spacing={2.5}>
-        {s.cards.map((c) => (
-          <Grid size={{ xs: 12, sm: 6, md: 3 }} key={c.label}><StatCard {...c} /></Grid>
-        ))}
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <StatCard icon="calendar" accent="success" label="Days attended this month"
+            value={statValue(attendance, workingDaysInMonth(attendanceQ.data, month, year))} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <StatCard icon="clock" accent="warning" label="Attendance requests pending"
+            value={statValue(requests, (requestsQ.data || []).filter((r) => r.isApproved == null).length)} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <StatCard icon="money" accent="info" label="Notes in progress"
+            value={statValue(notes, myNotes.length - approved)} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <StatCard icon="shield" accent="secondary" label="Notes approved" value={statValue(notes, approved)} />
+        </Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
-        <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="My recent requests">
-            <Stack divider={<Divider />}>
-              {s.recent.map((r) => (
-                <Stack key={r.title} direction="row" alignItems="center" spacing={2} sx={{ py: 1.5, px: 1, mx: -1, borderRadius: 2, '&:hover': { bgcolor: 'action.hover' } }}>
-                  <Avatar variant="rounded" sx={{ bgcolor: 'primary.light', color: 'primary.dark', width: 40, height: 40 }}><PaymentsOutlinedIcon fontSize="small" /></Avatar>
-                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <Typography fontWeight={600} fontSize="0.92rem">{r.title}</Typography>
-                    <Typography variant="body2" color="text.secondary">{r.meta}</Typography>
-                  </Box>
-                  <StatusChip status={r.badge} />
-                </Stack>
-              ))}
-            </Stack>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <SectionCard title="Disbursement notes" subtitle="Latest notes raised for your Industry Associations">
+            {notes.error ? (
+              <Alert severity="warning">{notes.error.message || "Couldn't load the notes."}</Alert>
+            ) : notes.isLoading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>
+            ) : myNotes.length === 0 ? (
+              <Typography color="text.secondary">No notes raised yet.</Typography>
+            ) : (
+              <Stack divider={<Divider />}>
+                {myNotes.slice(0, 6).map((n) => (
+                  <Stack key={`${n.module}-${n.id}`} direction="row" alignItems="center" spacing={2}
+                    onClick={() => navigate(KIND[n.module].to)}
+                    sx={{ py: 1.5, px: 1, mx: -1, borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
+                    <Avatar variant="rounded" sx={{ bgcolor: 'primary.light', color: 'primary.dark', width: 40, height: 40 }}><PaymentsOutlinedIcon fontSize="small" /></Avatar>
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography fontWeight={600} fontSize="0.92rem" noWrap>{KIND[n.module].label} · {n.invoiceNumber || '—'}</Typography>
+                      <Typography variant="body2" color="text.secondary">₹{formatMoney(n.totalAmount)} · {formatDate(n.invoiceDate)}</Typography>
+                    </Box>
+                    <StageChip module={n.module} dto={n} />
+                  </Stack>
+                ))}
+              </Stack>
+            )}
           </SectionCard>
         </Grid>
 
-        <Grid size={{ xs: 12, md: 5 }}>
-          <SectionCard title="Attendance this month" subtitle="Jun 1 – Jun 22, 2026">
-            <StatBars rows={s.attendanceMonth} />
+        <Grid size={{ xs: 12, md: 6 }}>
+          <SectionCard
+            title={`Attendance — ${now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`}
+            action={<Button size="small" endIcon={<EastIcon />} onClick={() => navigate('/bse/attendance')}>Attendance</Button>}
+          >
+            {attendance.error
+              ? <Alert severity="warning">{attendance.error.message || "Couldn't load your attendance."}</Alert>
+              : !attendance.isLoading && !meQ.data
+                ? <Alert severity="warning">No BSE record matches your login email.</Alert>
+                : <CalendarGrid month={month} year={year} byDay={byDay} today={todayIso()} />}
           </SectionCard>
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Attendance — June 2026" subtitle="Field-visit & branch days, tracked daily">
-            <AttendanceCalendar />
-          </SectionCard>
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Stack spacing={2.5}>
-            <Card sx={{ color: '#fff', border: 0, position: 'relative', overflow: 'hidden', background: (t) => `linear-gradient(140deg, ${t.palette.secondary.dark}, ${t.palette.secondary.main})` }}>
-              <CardContent sx={{ p: 3 }}>
-                <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
-                  <BoltOutlinedIcon fontSize="small" />
-                  <Typography variant="overline" sx={{ color: 'rgba(255,255,255,0.8)' }}>Current streak</Typography>
-                </Stack>
-                <Stack direction="row" alignItems="baseline" spacing={1}>
-                  <Typography variant="h3" fontWeight={800}>{s.streak.days}</Typography>
-                  <Typography sx={{ color: 'rgba(255,255,255,0.85)' }}>working days</Typography>
-                </Stack>
-                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.75)', mt: 0.5 }}>{s.streak.note}</Typography>
-              </CardContent>
-            </Card>
-            <SectionCard title="Field expense" subtitle="Claimed · last 5 weeks">
-              <LineChart
-                height={170}
-                xAxis={[{ scaleType: 'point', data: s.expense.labels }]}
-                series={[{ data: s.expense.data, color: 'var(--mui-palette-secondary-main)', area: true, showMark: true, curve: 'monotoneX' }]}
-                yAxis={[{ width: 44 }]}
-                margin={{ top: 10, bottom: 20, left: 0, right: 8 }}
-                grid={{ horizontal: true }}
-                sx={{ '& .MuiAreaElement-root': { fillOpacity: 0.15 } }}
-              />
-            </SectionCard>
-          </Stack>
         </Grid>
       </Grid>
     </Box>

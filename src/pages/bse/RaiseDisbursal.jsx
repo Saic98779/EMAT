@@ -5,13 +5,14 @@ import {
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import EastIcon from '@mui/icons-material/East'
-import { disbursalCategories } from '../../data'
 import { useData } from '../../store'
+
+const disbursalCategories = ['Travel & Per-diem', 'Documentation', 'Field Allowance', 'Miscellaneous']
 
 export default function RaiseDisbursal() {
   const navigate = useNavigate()
   const { addDisbursal } = useData()
-  const [form, setForm] = useState({ category: disbursalCategories[0], amount: '', date: '22 Jun 2026', purpose: '' })
+  const [form, setForm] = useState({ category: disbursalCategories[0], amount: '', date: '', purpose: '' })
   const [toast, setToast] = useState(false)
   const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }))
 

@@ -78,7 +78,11 @@ export function StatusChip({ status, size = 'small' }) {
 }
 
 // Gradient hero header for dashboards.
-export function GreetingBanner({ date, greeting, subtitle, action, badge }) {
+const longToday = () => new Date().toLocaleDateString('en-GB', {
+  weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+})
+
+export function GreetingBanner({ date = longToday(), greeting, subtitle, action, badge }) {
   return (
     <Card sx={{
       mb: 3, color: 'common.white', position: 'relative', overflow: 'hidden', border: 0,

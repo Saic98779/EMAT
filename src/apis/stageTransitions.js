@@ -54,7 +54,7 @@ export const DESK_LABEL = {
   BSE: 'BSE',
   MPA: 'Manpower Agency',
   GT: 'Field Manager',
-  PMU: 'GT PMU',
+  PMU: 'PMU',
   SDE: 'SIDBI SDE',
   HO_MAKER: 'SIDBI HO Maker',
   HO_CHECKER: 'SIDBI HO Checker',

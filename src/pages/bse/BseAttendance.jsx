@@ -15,7 +15,7 @@ import { PageHeader } from '../../components/shared'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import { useAuth } from '../../auth'
 import {
-  useBseAttendanceList,
+  useBseAttendanceByRecommendation,
   useCreateBseAttendance,
   useUpdateBseAttendance,
   useBseAttendanceManualRequestsByRecommendation,
@@ -23,7 +23,7 @@ import {
   useMyBseRecommendation,
 } from '../../queries'
 import {
-  workingDaysInMonth, attendanceIndexByDay,
+  attendanceBlock, todayIso, workingDaysInMonth, attendanceIndexByDay,
 } from '../../apis/bseAttendance'
 import {
   getCurrentPosition, haversineMeters, formatDistance, GeolocationError,
@@ -62,22 +62,12 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export default function BseAttendance() {
   const { user } = useAuth()
 
-  // Straight to the attendance controller — GET /bse-attendance returns
-  // the rows the backend chooses to expose to this token (in production
-  // this is expected to be scoped to the logged-in BSE; the frontend
-  // doesn't second-guess that scoping). The parent `bseRecommendationId`
-  // needed for POST / PUT is derived from those returned rows.
-  const attendanceQ = useBseAttendanceList()
-  const rows = useMemo(() => attendanceQ.data || [], [attendanceQ.data])
-  // Resolve the BSE's own recommendation id. Prefer the id inferred from
-  // returned attendance rows (cheap, no extra request); fall back to a
-  // lookup of the logged-in user's BSE record so a brand-new BSE with an
-  // empty attendance history can still mark their first day.
+  // GET /bse-attendance returns every BSE's rows, so the signed-in user's own
+  // record is looked up first and only its attendance is read and written.
   const myBseQ = useMyBseRecommendation(user)
-  const recommendationId = useMemo(
-    () => pickRecommendationId(rows) || myBseQ.data?.id || null,
-    [rows, myBseQ.data],
-  )
+  const recommendationId = myBseQ.data?.id || null
+  const attendanceQ = useBseAttendanceByRecommendation(recommendationId)
+  const rows = useMemo(() => attendanceQ.data || [], [attendanceQ.data])
   const manualQ = useBseAttendanceManualRequestsByRecommendation(recommendationId)
   const createAttendance = useCreateBseAttendance()
   const updateAttendance = useUpdateBseAttendance()
@@ -98,6 +88,7 @@ export default function BseAttendance() {
     () => rows.find((r) => r?.attendanceDate === today) || null,
     [rows, today],
   )
+  const blocked = attendanceBlock(today, myBseQ.data?.dateOfJoining)
   const isCheckedIn = !!todaysRow?.inTime && !todaysRow?.outTime
   const isCheckedOut = !!todaysRow?.inTime && !!todaysRow?.outTime
 
@@ -155,7 +146,7 @@ export default function BseAttendance() {
   const daysMarked = workingDaysInMonth(rows, month, year)
   const totalDays = daysInMonth(month, year)
 
-  if (attendanceQ.isLoading) {
+  if (myBseQ.isLoading || attendanceQ.isLoading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
   }
 
@@ -166,6 +157,17 @@ export default function BseAttendance() {
         subtitle={`Mark your In / Out each day — ${user?.name || 'BSE'}.`}
       />
 
+      {myBseQ.error || attendanceQ.error ? (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {(myBseQ.error || attendanceQ.error).message || "Couldn't load your attendance."}
+        </Alert>
+      ) : !recommendationId && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          No BSE record matches your login, so attendance can&apos;t be marked. The email on your
+          login must be the same as on your BSE record. Please contact your Field Manager.
+        </Alert>
+      )}
+
       {/* Today card — hero for the primary action. Colour shifts with
           state so the BSE knows at a glance whether they've marked In. */}
       <TodayCard
@@ -174,7 +176,8 @@ export default function BseAttendance() {
         isCheckedOut={isCheckedOut}
         onIn={() => setConfirm({ kind: 'in' })}
         onOut={() => setConfirm({ kind: 'out' })}
-        inDisabled={createAttendance.isPending || !!todaysRow || !recommendationId}
+        blocked={blocked}
+        inDisabled={createAttendance.isPending || !!todaysRow || !recommendationId || !!attendanceQ.error || !!blocked}
         outDisabled={updateAttendance.isPending || !isCheckedIn || !recommendationId}
         greeting={greetingFor(now)}
         dateLabel={longDate(now)}
@@ -241,6 +244,7 @@ export default function BseAttendance() {
               </Stack>
               <Button fullWidth size="medium" variant="outlined" color="warning"
                 startIcon={<EditCalendarOutlinedIcon />}
+                disabled={!recommendationId || !!blocked}
                 onClick={() => setManualOpen(true)}
                 sx={{ textTransform: 'none', fontWeight: 700, mt: 1 }}>
                 Request manual attendance
@@ -263,6 +267,7 @@ export default function BseAttendance() {
         open={manualOpen}
         onClose={() => setManualOpen(false)}
         recommendationId={recommendationId}
+        dateOfJoining={myBseQ.data?.dateOfJoining}
         onToast={setToast}
       />
 
@@ -351,14 +356,14 @@ export default function BseAttendance() {
 // ── Today hero ─────────────────────────────────────────────────────────────
 const TodayCard = memo(function TodayCard({
   todaysRow, isCheckedIn, isCheckedOut, onIn, onOut, inDisabled, outDisabled,
-  greeting, dateLabel,
+  greeting, dateLabel, blocked,
 }) {
   const tone = isCheckedIn ? 'success' : isCheckedOut ? 'info' : 'primary'
   const statusLabel = isCheckedIn
     ? `Checked in since ${short(todaysRow.inTime)}`
     : isCheckedOut
       ? `Day closed · ${short(todaysRow.inTime)} → ${short(todaysRow.outTime)} · ${formatDurationHM(todaysRow.inTime, todaysRow.outTime)}`
-      : 'Not yet marked for today.'
+      : blocked || 'Not yet marked for today.'
 
   return (
     <Card sx={(t) => ({
@@ -438,7 +443,7 @@ function longDate(d) {
 }
 
 // ── Calendar ───────────────────────────────────────────────────────────────
-const CalendarGrid = memo(function CalendarGrid({ month, year, byDay, today }) {
+export const CalendarGrid = memo(function CalendarGrid({ month, year, byDay, today }) {
   const cells = useMemo(() => buildCells(month, year), [month, year])
 
   return (
@@ -558,7 +563,7 @@ function StatusChip({ value }) {
   return <Chip size="small" color="warning" variant="outlined" icon={<HourglassEmptyIcon />} label="Pending" />
 }
 
-function ManualRequestDialog({ open, onClose, recommendationId, onToast }) {
+function ManualRequestDialog({ open, onClose, recommendationId, dateOfJoining, onToast }) {
   const createM = useCreateBseAttendanceManualRequest()
   const [date, setDate] = useState(todayIso())
   const [inTime, setInTime] = useState('09:00')
@@ -570,8 +575,9 @@ function ManualRequestDialog({ open, onClose, recommendationId, onToast }) {
       onToast({ severity: 'warning', msg: 'Please give a reason for the manual entry.' })
       return
     }
-    if (date > todayIso()) {
-      onToast({ severity: 'warning', msg: 'Manual requests can\'t be for a future date.' })
+    const blocked = attendanceBlock(date, dateOfJoining)
+    if (blocked) {
+      onToast({ severity: 'warning', msg: blocked })
       return
     }
     try {
@@ -599,7 +605,7 @@ function ManualRequestDialog({ open, onClose, recommendationId, onToast }) {
           <TextField size="small" fullWidth type="date" label="Date"
             InputLabelProps={{ shrink: true }} value={date}
             onChange={(e) => setDate(e.target.value)}
-            inputProps={{ max: todayIso() }}
+            inputProps={{ min: String(dateOfJoining || '').slice(0, 10) || undefined, max: todayIso() }}
             disabled={busy} />
           <Stack direction="row" spacing={1.5}>
             <TextField size="small" fullWidth type="time" label="In Time"
@@ -630,34 +636,6 @@ function ManualRequestDialog({ open, onClose, recommendationId, onToast }) {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-// Pick the recommendation id the current attendance page should target
-// for POST / PUT. If the backend returns multiple recommendationIds
-// (e.g. a stub environment where /bse-attendance is unscoped), take the
-// one that appears most often — that's the "primary" attendance owner.
-function pickRecommendationId(rows) {
-  if (!Array.isArray(rows) || rows.length === 0) return null
-  const counts = new Map()
-  for (const r of rows) {
-    const id = r?.bseRecommendationId
-    if (!id) continue
-    counts.set(id, (counts.get(id) || 0) + 1)
-  }
-  let top = null
-  let topN = 0
-  for (const [id, n] of counts) {
-    if (n > topN) { top = id; topN = n }
-  }
-  return top
-}
-
-function todayIso() {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
 function currentHHMM() {
   const d = new Date()
   const hh = String(d.getHours()).padStart(2, '0')

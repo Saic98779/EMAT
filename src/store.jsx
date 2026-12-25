@@ -1,9 +1,4 @@
 import { createContext, useCallback, useContext, useState } from 'react'
-import {
-  disbursals as seedDisbursals,
-  attendanceRequests as seedAttendance, fieldVisits as seedVisits,
-  salaryRequests as seedSalaryRequests,
-} from './data'
 import { listIndustryAssociations, fromDto as iaFromDto } from './apis/industryAssociations'
 import { listAppraisals } from './apis/industryAssociationAppraisals'
 import { listBseRecommendations, fromDto as bseFromDto } from './apis/bseRecommendations'
@@ -61,10 +56,10 @@ export function DataProvider({ children }) {
       setIasLoading(false)
     }
   }, [])
-  const [disbursals, setDisbursals] = useState(seedDisbursals)
-  const [attendance, setAttendance] = useState(seedAttendance)
-  const [visits, setVisits] = useState(seedVisits)
-  const [salaryRequests, setSalaryRequests] = useState(seedSalaryRequests)
+  const [disbursals, setDisbursals] = useState([])
+  const [attendance, setAttendance] = useState([])
+  const [visits, setVisits] = useState([])
+  const [salaryRequests, setSalaryRequests] = useState([])
   const [bseCandidates, setBseCandidates] = useState([])
   const [bseCandidatesLoading, setBseCandidatesLoading] = useState(false)
   const [bseCandidatesError, setBseCandidatesError] = useState(null)
@@ -134,23 +129,6 @@ export function DataProvider({ children }) {
   const setDisbursalStatus = (id, status, flow) =>
     setDisbursals((prev) => prev.map((d) => (d.id === id ? { ...d, status, ...(flow ? { flow } : {}) } : d)))
 
-  // GT disburses a BSE salary (via manpower agency) → recorded as a disbursal.
-  const addSalary = (f) => {
-    const id = nextId('DSB', disbursals)
-    const d = {
-      id,
-      amount: parseFloat(f.amount_recommended) || 0,
-      title: `BSE salary — ${f.bse_name || 'BSE'} · ${f.salary_month || ''}`.trim(),
-      who: f.bse_name || 'BSE',
-      category: 'BSE Salary',
-      date: today(),
-      status: 'Disbursed',
-      flow: `Manpower agency · ${f.manpower_name || '—'}`,
-    }
-    setDisbursals((prev) => [d, ...prev])
-    return id
-  }
-
   const setAttendanceStatus = (id, status) =>
     setAttendance((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)))
 
@@ -177,23 +155,6 @@ export function DataProvider({ children }) {
   // GT reviews an IA salary request — records comments and a decision.
   const reviewSalaryRequest = (id, status, comments) =>
     setSalaryRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status, gtComments: comments } : r)))
-
-  // GT disburses a CAPEX purchase for an IA → recorded as a disbursal.
-  const addCapex = (f) => {
-    const id = nextId('DSB', disbursals)
-    const d = {
-      id,
-      amount: parseFloat(f.amount_recommended) || 0,
-      title: `CAPEX — ${f.ia_name || 'IA'}${f.invoice_number ? ` · Inv ${f.invoice_number}` : ''}`,
-      who: f.ia_name || 'IA',
-      category: 'CAPEX',
-      date: today(),
-      status: 'Disbursed',
-      flow: 'CAPEX purchase · IA premises verified',
-    }
-    setDisbursals((prev) => [d, ...prev])
-    return id
-  }
 
   // GT Field Manager proposes a new BSE candidate for an approved IA.
   const addBseCandidate = (f) => {
@@ -268,7 +229,7 @@ export function DataProvider({ children }) {
     bseCandidatesLoading, bseCandidatesError, refreshBseCandidates,
     disbursals, attendance, visits, salaryRequests, bseCandidates, mpaRequests,
     submitAppraisal, setIAStatus, addDisbursal, setDisbursalStatus, setAttendanceStatus,
-    addSalary, addCapex, addSalaryRequest, reviewSalaryRequest, addBseCandidate, addMpaRequest, addBseCapexRequest,
+    addSalaryRequest, reviewSalaryRequest, addBseCandidate, addMpaRequest, addBseCapexRequest,
   }
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

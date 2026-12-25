@@ -4,7 +4,6 @@ import {
   Box, Grid, Card, CardContent, Stack, Typography, Avatar, Button,
   CircularProgress, Alert, Chip, TextField, InputAdornment,
 } from '@mui/material'
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
 import SearchIcon from '@mui/icons-material/Search'
 import ClearIcon from '@mui/icons-material/Clear'
@@ -94,22 +93,13 @@ export default function BseTeam() {
         title="BSE team"
         subtitle="Business Support Executives reporting to your field team."
         action={
-          <Stack direction="row" spacing={1.5}>
-            <Button
-              variant="outlined"
-              startIcon={<PersonAddAlt1OutlinedIcon />}
-              onClick={() => navigate('/gt/team/candidate/new')}
-            >
-              Propose BSE
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<PaymentsOutlinedIcon />}
-              onClick={() => navigate('/gt/team/salary')}
-            >
-              Disburse Salary
-            </Button>
-          </Stack>
+          <Button
+            variant="contained"
+            startIcon={<PersonAddAlt1OutlinedIcon />}
+            onClick={() => navigate('/gt/team/candidate/new')}
+          >
+            Propose BSE
+          </Button>
         }
       />
 
@@ -181,17 +171,6 @@ export default function BseTeam() {
                     <Stat label="Expected salary" value={m.expectedSalary ? `₹${m.expectedSalary}` : '—'} />
                     <Stat label="Recommendation" value={m.recommendation} />
                   </Stack>
-
-                  <Button
-                    size="small"
-                    fullWidth
-                    variant="outlined"
-                    startIcon={<PaymentsOutlinedIcon />}
-                    sx={{ mt: 2 }}
-                    onClick={(e) => { e.stopPropagation(); navigate('/gt/team/salary') }}
-                  >
-                    Disburse salary
-                  </Button>
                 </CardContent>
               </Card>
             </Grid>

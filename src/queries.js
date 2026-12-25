@@ -71,7 +71,7 @@ import {
   getVendorDisbursedTillDate,
 } from './apis/vendorDisbursements'
 import {
-  listBseAttendance, getBseAttendance, createBseAttendance,
+  getBseAttendance, createBseAttendance,
   updateBseAttendance, deleteBseAttendance,
   listBseAttendanceByRecommendation,
 } from './apis/bseAttendance'
@@ -751,16 +751,17 @@ export function useMyBseRecommendation(me) {
       const raw = await searchBseRecommendations(fullName, { signal })
       const rows = unwrapList(raw)
       if (!rows.length) return null
-      // Prefer email match, then mobile, then a single-name-match fallback.
-      const byEmail = email
-        ? rows.find((r) => String(r.emailId || '').trim().toLowerCase() === email)
-        : null
-      if (byEmail) return byEmail
+      // Email first, then mobile. Never the name alone: attendance is saved
+      // against this record, and two people can share a name. Someone proposed
+      // more than once has several records, so the joined one wins.
+      const sameEmail = email
+        ? rows.filter((r) => String(r.emailId || '').trim().toLowerCase() === email)
+        : []
+      if (sameEmail.length) return sameEmail.find((r) => r.dateOfJoining) || sameEmail[0]
       const byMobile = mobile
         ? rows.find((r) => String(r.mobileNumber || '').trim() === mobile)
         : null
-      if (byMobile) return byMobile
-      return rows.length === 1 ? rows[0] : null
+      return byMobile || null
     },
   })
 }
@@ -977,9 +978,10 @@ export function useFilesByIa(iaId) {
 // MPA raises disbursements; HO Maker reviews them through the list + detail +
 // PUT hooks below.
 
-export function useVendorDisbursements() {
+export function useVendorDisbursements({ enabled = true } = {}) {
   return useQuery({
     queryKey: keys.vendorDisbursements.lists(),
+    enabled,
     // Backend 2026-12-06 moved the flat invoice columns inside an
     // `invoices[]` array. MPA + HO Maker review screens still read the flat
     // fields on list rows — mirror the first invoice back up + sum the money
@@ -1626,13 +1628,6 @@ export function useBseAttendanceForRecommendations(recommendationIds = []) {
   ids.forEach((id, i) => { byId[id] = results[i]?.data || [] })
   const isLoading = results.some((r) => r.isLoading)
   return { byId, isLoading }
-}
-
-export function useBseAttendanceList() {
-  return useQuery({
-    queryKey: keys.bseAttendance.lists(),
-    queryFn: ({ signal }) => listBseAttendance({ signal }).then(unwrapList),
-  })
 }
 
 export function useBseAttendance(id) {

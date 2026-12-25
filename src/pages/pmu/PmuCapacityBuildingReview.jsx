@@ -32,7 +32,7 @@ function EventReviewPanel({ dto, onDone }) {
   }
 
   return (
-    <SubCard title="GT PMU — Your decision" accent="primary">
+    <SubCard title="PMU — Your decision" accent="primary">
       <TextField
         fullWidth multiline minRows={4} size="small" required
         label="Comments on event organisation and its outcome and impact"

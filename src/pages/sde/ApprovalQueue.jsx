@@ -11,6 +11,7 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { PageHeader } from '../../components/shared'
+import { isL1Pending, isL2Pending } from '../../apis/iaStatusFilters'
 import {
   useIAs,
   useAppraisals,
@@ -19,8 +20,8 @@ import {
 } from '../../queries'
 
 // Queues shown here:
-//   L1 pending — IAs with stage 0 in the shared IA list
-//   L2 pending — appraisals with isSidbeApproved !== true
+//   L1 pending — IAs submitted for in-principle approval
+//   L2 pending — detailed appraisals submitted for the SDE's approval
 //   BSE PMU review — technically the PMU role's queue; kept here as a
 //     cross-visibility surface for SDE. Filtered client-side (see below).
 // Approvals themselves happen on the Review pages, not inline — SDE should
@@ -42,28 +43,18 @@ export default function ApprovalQueue() {
   // pending status. Same pattern PmuQueue / HoBseApprovals use.
   const pmuQ = useBseList()
 
-  // L1 buckets keyed off isSidbeApproved. Backend regressed Aug '26 to
-  // default new records to `false` instead of `null`, so a bare `false`
-  // no longer implies "SDE rejected". We treat `false` as rejected ONLY
-  // when the audit user is stamped (`sidbeApprovedByUserId != null`) —
-  // matches the same guard used in `industryAssociations.js#fromDto`.
-  // Anything without a stamped decision (null OR bare false) → pending.
+  // L1 buckets go by the workflow stage. An IA that was sent back, or that the
+  // Field Manager hasn't submitted yet, isn't waiting for the SDE.
   const l1Rejected = useMemo(
-    () => sortNewestFirst((iasQ.data || []).filter((i) =>
-      i.raw?.isSidbeApproved === false && i.raw?.sidbeApprovedByUserId != null)),
+    () => sortNewestFirst((iasQ.data || []).filter((i) => i.currentStage === 'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_REJECTED')),
     [iasQ.data],
   )
   const l1Approved = useMemo(
-    () => sortNewestFirst((iasQ.data || []).filter((i) => i.raw?.isSidbeApproved === true)),
+    () => sortNewestFirst((iasQ.data || []).filter((i) => i.l1Approved)),
     [iasQ.data],
   )
   const l1Pending = useMemo(
-    () => sortNewestFirst((iasQ.data || []).filter((i) => {
-      const v = i.raw?.isSidbeApproved
-      if (v === true) return false
-      if (v === false && i.raw?.sidbeApprovedByUserId != null) return false
-      return true
-    })),
+    () => sortNewestFirst((iasQ.data || []).filter(isL1Pending)),
     [iasQ.data],
   )
   // Resolve branch ids → branch names across all L1 buckets so any row can
@@ -78,8 +69,9 @@ export default function ApprovalQueue() {
   }, [iasQ.data])
   const l2Pending = useMemo(
     () => {
+      const waiting = new Set((iasQ.data || []).filter(isL2Pending).map((i) => String(i.id)))
       const list = (apprsQ.data || [])
-        .filter((a) => !a.approved)
+        .filter((a) => waiting.has(String(a.registrationId)))
         .map((a) => ({ ...a, iaName: iaNameById.get(a.registrationId) || a.iaName }))
       // Appraisal DTOs carry their own createdAt/updatedAt — sort newest-first.
       return [...list].sort((a, b) => {
@@ -89,7 +81,7 @@ export default function ApprovalQueue() {
         return (Number(b.id) || 0) - (Number(a.id) || 0)
       })
     },
-    [apprsQ.data, iaNameById],
+    [apprsQ.data, iasQ.data, iaNameById],
   )
   const pmuPending = useMemo(
     () => (pmuQ.data || []).filter((r) => {

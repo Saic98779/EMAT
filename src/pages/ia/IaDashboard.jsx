@@ -20,7 +20,6 @@ export default function IaDashboard() {
   return (
     <Box>
       <GreetingBanner
-        date="Monday, 22 June 2026"
         greeting={roleInfo.user.title}
         subtitle="Raise BSE salary disbursement requests, attach invoices, and track their approval by the Field Manager."
         badge="Industry Association"

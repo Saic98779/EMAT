@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import {
   Box, Drawer, AppBar, Toolbar, List, ListItem, ListItemButton, ListItemIcon,
-  ListItemText, Typography, Avatar, Badge, IconButton, InputBase, Stack, Divider,
+  ListItemText, Typography, Avatar, IconButton, InputBase, Stack, Divider,
   Chip, Menu, MenuItem, useMediaQuery, Collapse,
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
@@ -12,10 +12,8 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined'
-import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined'
 import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import SearchIcon from '@mui/icons-material/Search'
-import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone'
 import LogoutIcon from '@mui/icons-material/Logout'
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
@@ -25,7 +23,9 @@ import CircleIcon from '@mui/icons-material/Circle'
 import { useAuth } from '../auth'
 import Logo from './Logo'
 import sidbiLogo from '../assets/sidbi-logo.png'
-import { useIAs, useAppraisals, useBseAttendanceManualRequestList } from '../queries'
+import { useIAs, useBseAttendanceManualRequestList, useVendorDisbursements } from '../queries'
+import { deskOf } from '../apis/stageTransitions'
+import { isL1Pending, isL2Pending } from '../apis/iaStatusFilters'
 import { unpackHoDecision } from '../apis/industryAssociationAppraisals'
 import { DIA_MONITORING_FORMS } from '../pages/gt/diaMonitoring/schemas'
 
@@ -34,7 +34,7 @@ const DRAWER_WIDTH = 288
 const ICONS = {
   home: HomeOutlinedIcon, doc: DescriptionOutlinedIcon, groups: GroupsOutlinedIcon,
   calendar: CalendarMonthOutlinedIcon, payments: PaymentsOutlinedIcon, inbox: InboxOutlinedIcon,
-  route: RouteOutlinedIcon, personAdd: PersonAddAltOutlinedIcon,
+  personAdd: PersonAddAltOutlinedIcon,
 }
 
 // Per-role navigation. `meta` drives the top-bar overline/title per path.
@@ -44,7 +44,7 @@ export const NAV = {
     { icon: 'doc', label: 'IA Onboarding', path: '/gt/ias', overline: 'Industry Association Onboarding', title: 'Industry Association Onboarding' },
     { icon: 'groups', label: 'BSE Team', path: '/gt/team', overline: 'Team', title: 'BSE team' },
     { icon: 'personAdd', label: 'BSE Onboarding', path: '/gt/team/candidate/new', overline: 'Team', title: 'Propose BSE Candidate' },
-    { icon: 'inbox', label: 'Salary Requests', path: '/gt/salary-requests', badge: 1, overline: 'Disbursement', title: 'BSE Salary Requests' },
+    { icon: 'inbox', label: 'Salary Requests', path: '/gt/salary-requests', overline: 'Disbursement', title: 'BSE Salary Requests' },
     { icon: 'calendar', label: 'Attendance', path: '/gt/attendance', overline: 'Field ops', title: 'Attendance' },
     // 2026-12-08 — "Disbursals" hidden from GT sidebar. The page is 100%
     // static mock data (src/data.js) with no backend integration. Route
@@ -91,7 +91,6 @@ export const NAV = {
   ],
   bse: [
     { icon: 'home', label: 'Dashboard', path: '/bse', overline: 'Overview', title: 'Dashboard' },
-    { icon: 'route', label: 'My Field Visits', path: '/bse/visits', overline: 'Field ops', title: 'My field visits' },
     { icon: 'calendar', label: 'Attendance', path: '/bse/attendance', overline: 'Field ops', title: 'Attendance' },
     // Hidden 2026-12-08 — static mock data, no live backend. See GT entry above.
     // { icon: 'payments', label: 'Disbursals', path: '/bse/disbursals', overline: 'Field ops', title: 'Disbursals' },
@@ -289,9 +288,6 @@ export default function AppLayout() {
             sx={{ height: 48, width: 'auto', objectFit: 'contain', display: { xs: 'none', md: 'block' } }}
           />
           <Divider orientation="vertical" flexItem sx={{ my: 0.75, display: { xs: 'none', md: 'block' } }} />
-          <IconButton>
-            <Badge badgeContent={role === 'bse' ? 3 : 4} color="error"><NotificationsNoneIcon /></Badge>
-          </IconButton>
           <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ display: { xs: 'none', md: 'inline-flex' } }}>
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main', fontSize: '0.8rem' }}>{roleInfo?.user.initials}</Avatar>
           </IconButton>
@@ -349,18 +345,14 @@ function useLiveBadges(role) {
   const isHo = role === 'ho'
   const isGt = role === 'gt'
   const iasQ = useIAs({ enabled: isSde || isHo })
-  const apprsQ = useAppraisals({ enabled: isSde })
   // GT approves BSE manual-attendance requests. Backend has no "pending"
   // filter on the approval-status endpoint (Boolean-only), so we fetch
   // the full list and count `isApproved == null` client-side.
   const manualReqsQ = useBseAttendanceManualRequestList({ enabled: isGt })
+  const salaryQ = useVendorDisbursements({ enabled: isGt })
 
   if (isSde) {
-    const ias = iasQ.data || []
-    const apprs = apprsQ.data || []
-    const l1 = ias.filter((i) => (i.stage ?? 0) === 0).length
-    const l2 = apprs.filter((a) => !a.approved).length
-    return { '/sde/queue': l1 + l2 }
+    return { '/sde/queue': (iasQ.data || []).filter((i) => isL1Pending(i) || isL2Pending(i)).length }
   }
   if (isHo) {
     // Awaiting HO decision = Cluster Expert has commented but HO hasn't
@@ -373,7 +365,8 @@ function useLiveBadges(role) {
   }
   if (isGt) {
     const pending = (manualReqsQ.data || []).filter((r) => r?.isApproved == null).length
-    return { '/gt/attendance': pending }
+    const salary = (salaryQ.data || []).filter((r) => deskOf('bseSalary', r) === 'GT').length
+    return { '/gt/attendance': pending, '/gt/salary-requests': salary }
   }
   return {}
 }

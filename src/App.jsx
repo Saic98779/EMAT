@@ -7,9 +7,7 @@ import ChangePassword from './pages/auth/ChangePassword'
 
 import GtDashboard from './pages/gt/GtDashboard'
 import IndustryAssociations from './pages/gt/IndustryAssociations'
-import CapexNote from './pages/gt/CapexNote'
 import BseTeam from './pages/gt/BseTeam'
-import BseSalary from './pages/gt/BseSalary'
 import BseCandidate from './pages/gt/BseCandidate'
 import BseCandidateDetail from './pages/gt/BseCandidateDetail'
 import GtSalaryRequests from './pages/gt/GtSalaryRequests'
@@ -22,7 +20,6 @@ import Vendors from './pages/sde/Vendors'
 import AdminUsers from './pages/admin/UsersManagement'
 
 import BseDashboard from './pages/bse/BseDashboard'
-import MyFieldVisits from './pages/bse/MyFieldVisits'
 import BseAttendance from './pages/bse/BseAttendance'
 import BseDisbursals from './pages/bse/BseDisbursals'
 import RaiseDisbursal from './pages/bse/RaiseDisbursal'
@@ -187,11 +184,11 @@ export default function App() {
             the SDE workspace until it's ported too. */}
         <Route path="/gt/ias/:id/sustainability" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><GtLegacyToWorkspace tab="sustainability" /></DenyRawRoles>} />
         <Route path="/gt/ias/:id/appraisal" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><GtLegacyToWorkspace tab="appraisal" /></DenyRawRoles>} />
-        <Route path="/gt/ias/:id/capex" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><CapexNote /></DenyRawRoles>} />
+        <Route path="/gt/ias/:id/capex" element={<Navigate to="/gt/capex" replace />} />
         {/* Legacy detail route → workspace overview. */}
         <Route path="/gt/ias/:id" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><GtLegacyToWorkspace /></DenyRawRoles>} />
         <Route path="/gt/team" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><BseTeam /></DenyRawRoles>} />
-        <Route path="/gt/team/salary" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><BseSalary /></DenyRawRoles>} />
+        <Route path="/gt/team/salary" element={<Navigate to="/gt/salary-requests" replace />} />
         <Route path="/gt/team/candidate/new" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><BseCandidate /></DenyRawRoles>} />
         <Route path="/gt/team/:uuid" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><BseCandidateDetail /></DenyRawRoles>} />
         <Route path="/gt/salary-requests" element={<DenyRawRoles roles={['GT_PMU']} to="/gt"><GtSalaryRequests /></DenyRawRoles>} />
@@ -321,7 +318,6 @@ export default function App() {
       {/* BSE — field officer */}
       <Route element={<Protected role="bse"><AppLayout /></Protected>}>
         <Route path="/bse" element={<BseDashboard />} />
-        <Route path="/bse/visits" element={<MyFieldVisits />} />
         <Route path="/bse/attendance" element={<BseAttendance />} />
         <Route path="/bse/disbursals" element={<BseDisbursals />} />
         <Route path="/bse/disbursals/new" element={<RaiseDisbursal />} />

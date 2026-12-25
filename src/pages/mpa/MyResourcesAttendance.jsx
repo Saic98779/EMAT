@@ -20,7 +20,8 @@ import {
   useUpdateBseAttendance,
   useDeleteBseAttendance,
 } from '../../queries'
-import { workingDaysInMonth } from '../../apis/bseAttendance'
+import { formatDate } from '../../components/DeskApproval'
+import { attendanceBlock, todayIso, workingDaysInMonth } from '../../apis/bseAttendance'
 
 // Vendor / Consultancy — "View Attendance of My Resources".
 // Vendor fills attendance for each of their BSEs directly. One record = one
@@ -281,6 +282,7 @@ function AttendanceDialog({ target, month, year, onClose }) {
                 {cells.map((c) => {
                   if (c.empty) return <Box key={c.key} />
                   const existing = byDate[c.date]
+                  const blocked = attendanceBlock(c.date, target?.dateOfJoining)
                   return (
                     <DayCard
                       key={c.key}
@@ -288,7 +290,8 @@ function AttendanceDialog({ target, month, year, onClose }) {
                       date={c.date}
                       weekday={c.weekday}
                       existing={existing}
-                      onClick={() => setDayEditor({ date: c.date, existing })}
+                      blocked={blocked}
+                      onClick={() => setDayEditor({ date: c.date, existing, blocked })}
                     />
                   )
                 })}
@@ -300,6 +303,11 @@ function AttendanceDialog({ target, month, year, onClose }) {
                 <Legend color="divider" outline label="Not marked" />
                 <Legend color="primary.main" outline label="Today" />
               </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                {target?.dateOfJoining
+                  ? `Only days from the joining date (${formatDate(target.dateOfJoining)}) up to today can be marked.`
+                  : 'Only days up to today can be marked.'}
+              </Typography>
             </>
           )}
         </DialogContent>
@@ -313,6 +321,7 @@ function AttendanceDialog({ target, month, year, onClose }) {
         open={!!dayEditor}
         date={dayEditor?.date}
         existing={dayEditor?.existing}
+        blocked={dayEditor?.blocked}
         recommendationId={target?.id}
         onClose={() => setDayEditor(null)}
       />
@@ -325,16 +334,20 @@ function AttendanceDialog({ target, month, year, onClose }) {
 // • Today gets a solid primary-blue ring so it's easy to find.
 // • Present days: green fill + big check icon + times underneath.
 // • Not marked: neutral outline + only the day number.
-const DayCard = memo(function DayCard({ day, date, weekday, existing, onClick }) {
+// • Blocked days (future, or before joining) can't be opened, unless they were
+//   marked earlier: those stay open so the entry can be removed.
+const DayCard = memo(function DayCard({ day, date, weekday, existing, blocked, onClick }) {
   const isPresent = !!existing
   const isWeekend = weekday === 0 || weekday === 6
   const isToday = date === todayIso()
+  const disabled = !!blocked && !isPresent
 
   return (
     <Box
-      onClick={onClick}
-      role="button" tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
+      onClick={disabled ? undefined : onClick}
+      role="button" tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled} title={blocked || undefined}
+      onKeyDown={(e) => { if (disabled) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
       sx={{
         minHeight: 78,
         p: 0.75, borderRadius: 1.5,
@@ -347,10 +360,11 @@ const DayCard = memo(function DayCard({ day, date, weekday, existing, onClick })
           : isWeekend
             ? alpha(t.palette.text.primary, 0.03)
             : 'background.paper',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.45 : 1,
         transition: 'border-color .12s, background-color .12s, box-shadow .12s, transform .05s',
         outline: 'none',
-        '&:hover': {
+        '&:hover': disabled ? undefined : {
           borderColor: 'primary.main',
           boxShadow: 1,
           transform: 'translateY(-1px)',
@@ -429,16 +443,8 @@ function short(t) {
   return s.length >= 5 ? s.slice(0, 5) : s
 }
 
-function todayIso() {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
 // ── Per-day add/edit/delete dialog ──────────────────────────────────────────
-function DayEditorDialog({ open, date, existing, recommendationId, onClose }) {
+function DayEditorDialog({ open, date, existing, blocked, recommendationId, onClose }) {
   const createM = useCreateBseAttendance()
   const updateM = useUpdateBseAttendance()
   const deleteM = useDeleteBseAttendance()
@@ -490,7 +496,7 @@ function DayEditorDialog({ open, date, existing, recommendationId, onClose }) {
   }, [deleteM, existing, recommendationId, onClose])
 
   const hours = durationHours(inTime, outTime)
-  const canSave = !!inTime && !!outTime && hours != null && hours > 0
+  const canSave = !blocked && !!inTime && !!outTime && hours != null && hours > 0
 
   return (
     <>
@@ -514,6 +520,7 @@ function DayEditorDialog({ open, date, existing, recommendationId, onClose }) {
         </Stack>
 
         <DialogContent sx={{ px: 2.5, pt: 1, pb: 2 }}>
+          {blocked && <Alert severity="warning" sx={{ mb: 2 }}>{blocked} Please remove this entry.</Alert>}
           <Stack direction="row" spacing={1.5}>
             <TextField size="small" fullWidth type="time" label="In time"
               InputLabelProps={{ shrink: true }}

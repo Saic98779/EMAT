@@ -62,6 +62,27 @@ export function toPayload(v = {}) {
 
 // ── Client-side helpers ────────────────────────────────────────────────────
 
+export function todayIso() {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
+// Why a BSE can't be marked present on `date` (YYYY-MM-DD), or '' when they
+// can. Marked days count as working days on the salary note. A record without
+// a joining date is only checked against today.
+export function attendanceBlock(date, dateOfJoining) {
+  if (date > todayIso()) return "Attendance can't be marked for a future date."
+  const joined = String(dateOfJoining || '').slice(0, 10)
+  if (joined && date < joined) {
+    const label = new Date(`${joined}T00:00:00`)
+      .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    return `Attendance can be marked from the joining date, ${label}.`
+  }
+  return ''
+}
+
 // Count of attendance rows falling within a given calendar month.
 // month is 1-12; year is a four-digit int.
 export function workingDaysInMonth(rows = [], month, year) {

@@ -60,7 +60,7 @@ function NoteDetails({ dto }) {
       </SubCard>
 
       {dto.gtCommentsOnEventOutcomeImpact && (
-        <SubCard title="GT PMU — Event Organisation, Outcome & Impact">
+        <SubCard title="PMU — Event Organisation, Outcome & Impact">
           <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{dto.gtCommentsOnEventOutcomeImpact}</Typography>
         </SubCard>
       )}

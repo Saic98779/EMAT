@@ -392,7 +392,7 @@ function patchNatureOfPayment(text, iaName, eventName, liveTotal, disbursedTillD
   const disbursedN = Number(disbursedTillDate)
   if (Number.isFinite(disbursedN) && disbursedN === 0) {
     out = out.replace(
-      /Rs\.0\/- has already been disbursed(?: towards _{2,}\.?)?/g,
+      /Rs\.0\/- has already been disbursed(?: towards _{2,})?\.*/g,
       'Rs.0/- has already been disbursed.',
     )
   }
