@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom'
 import {
   Box, Grid, Stack, Typography, TextField, Button, Alert, CircularProgress,
-  IconButton, Tooltip, Link,
+  IconButton, InputAdornment, Tooltip, Link,
 } from '@mui/material'
 import LoginIcon from '@mui/icons-material/Login'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import { alpha, useTheme } from '@mui/material/styles'
 import AuthHero from '../components/AuthHero'
 import { useAuth } from '../auth'
@@ -40,6 +42,7 @@ export default function Login() {
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [captchaAnswer, setCaptchaAnswer] = useState('')
   const [captcha, setCaptcha] = useState(null) // { captchaId, image }
   const [captchaLoading, setCaptchaLoading] = useState(false)
@@ -135,12 +138,27 @@ export default function Login() {
             <TextField
               name="password"
               label="Password"
-              type="password"
+              type={showPw ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               disabled={busy}
               fullWidth
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => setShowPw((s) => !s)}
+                      edge="end"
+                      tabIndex={-1}
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      disabled={busy}
+                    >
+                      {showPw ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
             />
 
             {/* Captcha — image on the left (dominant), answer input + refresh

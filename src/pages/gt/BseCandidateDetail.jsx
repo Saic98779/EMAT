@@ -118,17 +118,60 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
             </Typography>
           </Stack>
 
-          <Grid container spacing={2}>
+          <Typography variant="overline" color="text.secondary" display="block" sx={{ mt: 1 }}>Candidate profile</Typography>
+          <Grid container spacing={2} sx={{ mt: 0 }}>
             <Field label="Mobile" value={view.mobile} />
             <Field label="Email" value={view.email} />
             <Field label="Qualification" value={view.qualification} />
-            <Field label="Experience" value={view.experience} />
+            <Field label="Prior experience" value={view.experienceStatus} />
+            <Field label="Experience (y / m)" value={view.experience} />
             <Field label="Employment status" value={view.employmentStatus} />
             <Field label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
             <Field label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
             <Field label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
             <Field label="Resume status" value={view.resumeStatus} />
           </Grid>
+
+          <Divider sx={{ my: 2 }} />
+          <Typography variant="overline" color="text.secondary" display="block">Posting</Typography>
+          <Grid container spacing={2} sx={{ mt: 0 }}>
+            <Field label="State" value={dto.state} />
+            <Field label="District" value={dto.district} />
+            {(dto.latitude != null || dto.longitude != null) && (
+              <Field label="Geotag (lat, long)"
+                value={`${dto.latitude ?? '—'}, ${dto.longitude ?? '—'}`} />
+            )}
+          </Grid>
+
+          <Divider sx={{ my: 2 }} />
+          <Typography variant="overline" color="text.secondary" display="block">Offer letter vendor</Typography>
+          <Grid container spacing={2} sx={{ mt: 0 }}>
+            <Field label="Vendor" value={dto.vendorName} />
+            <Field label="Manpower Agency user" value={dto.userName} />
+            <Field label="Selected for this IA" value={dto.iaSelected == null ? '—' : dto.iaSelected ? 'Yes' : 'No'} />
+          </Grid>
+
+          {/* Onboarding block — appears once the committee selects the
+              candidate and HO captures the approved salary / TA / DOJ /
+              contract window. */}
+          {(dto.approvedSalary != null || dto.dateOfJoining
+            || dto.contractStartDate || dto.iaMapped != null) && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="overline" color="text.secondary" display="block">Onboarding</Typography>
+              <Grid container spacing={2} sx={{ mt: 0 }}>
+                <Field label="Approved monthly salary"
+                  value={dto.approvedSalary != null ? `₹${dto.approvedSalary.toLocaleString('en-IN')}` : '—'} />
+                <Field label="Approved travel allowance"
+                  value={dto.approvedTravelAllowance != null ? `₹${dto.approvedTravelAllowance.toLocaleString('en-IN')}` : '—'} />
+                <Field label="Date of joining" value={formatIsoDate(dto.dateOfJoining)} />
+                <Field label="Contract start" value={formatIsoDate(dto.contractStartDate)} />
+                <Field label="Contract end" value={formatIsoDate(dto.contractEndDate)} />
+                <Field label="IA mapped" value={dto.iaMapped == null ? '—' : dto.iaMapped ? 'Yes' : 'No'} />
+                <Field label="Offer letter" value={dto.offerLetter || '—'} />
+              </Grid>
+            </>
+          )}
         </CardContent>
       </Card>
 
@@ -172,9 +215,16 @@ function Field({ label, value }) {
   return (
     <Grid size={{ xs: 6, sm: 4, md: 3 }}>
       <Typography variant="overline" color="text.secondary" display="block">{label}</Typography>
-      <Typography fontWeight={500}>{value ?? '—'}</Typography>
+      <Typography fontWeight={500}>{value || value === 0 ? value : '—'}</Typography>
     </Grid>
   )
+}
+
+function formatIsoDate(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function StageRow({ label, status, date, remarks }) {

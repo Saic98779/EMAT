@@ -512,11 +512,34 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
         return 'Date of joining cannot be earlier than the committee approval date.'
       }
     }
+    // UAT 2026-12-25 — contract start cannot predate the joining date.
+    // Only enforced when both are present; the picker's `min` below also
+    // blocks it visually, this catches paste / DevTools bypass.
+    if (d.contractStartDate && d.dateOfJoining && d.contractStartDate < d.dateOfJoining) {
+      return 'Contract start date cannot be before the date of joining.'
+    }
+    // Same-day start / end is explicitly called out by the UAT — the
+    // existing `<=` check below already rejects it, keeping the two rules
+    // in one message.
     if (d.contractStartDate && d.contractEndDate && d.contractEndDate <= d.contractStartDate) {
-      return 'Contract end date must be after the contract start date.'
+      return 'Contract end date must be after the contract start date (they cannot be the same).'
     }
     return ''
   }, [d, dojLocked, todayIsoStr, committeeApprovalIso])
+
+  // UAT 2026-12-25 — contract-date picker `min` bounds.
+  //   Start: ≥ Date of Joining
+  //   End:   > Contract Start (next day), so the native picker won't let the
+  //          user land on the same day. The `+1 day` math stays in the
+  //          user's local timezone which is fine for ISO dates.
+  const addOneDay = (iso) => {
+    if (!iso) return undefined
+    const d = new Date(iso + 'T00:00:00')
+    d.setDate(d.getDate() + 1)
+    return d.toISOString().slice(0, 10)
+  }
+  const contractStartMin = d.dateOfJoining || undefined
+  const contractEndMin = addOneDay(d.contractStartDate)
 
   const save = useCallback(async () => {
     const problem = validate()
@@ -588,6 +611,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
             value={d.contractStartDate}
             onChange={set('contractStartDate')}
             label="Contract start date"
+            inputProps={contractStartMin ? { min: contractStartMin } : undefined}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
@@ -596,7 +620,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
             value={d.contractEndDate}
             onChange={set('contractEndDate')}
             label="Contract end date"
-            inputProps={d.contractStartDate ? { min: d.contractStartDate } : undefined}
+            inputProps={contractEndMin ? { min: contractEndMin } : undefined}
           />
         </Grid>
       </Grid>

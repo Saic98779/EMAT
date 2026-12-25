@@ -241,7 +241,9 @@ export function RaisedNotes({ module, rows, editingId, onEdit, disabled, showIa 
 
 // Approve / send-back buttons for a desk. `beforeMove(approved, remark)` saves
 // the desk's own fields first: if it fails the note stays where it is.
-export function DeskDecision({ module, dto, desk, approveLabel, problem, beforeMove, onDone }) {
+// `approveRemark` is an optional comment that rides along with the approve
+// move (shows up as `stageRemark` on the note for later desks to see).
+export function DeskDecision({ module, dto, desk, approveLabel, problem, approveRemark, beforeMove, onDone }) {
   const move = useMoveNote(module)
   const [askRemark, setAskRemark] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -280,7 +282,7 @@ export function DeskDecision({ module, dto, desk, approveLabel, problem, beforeM
         </Button>
         <Button variant="contained" disabled={busy || !!problem}
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
-          onClick={() => run(approve)}>
+          onClick={() => run(approve, approveRemark?.trim() || undefined)}>
           {approveLabel}
         </Button>
       </Stack>
@@ -307,17 +309,32 @@ export const syncStatus = ({ setStatus, desk, dto }) => async (approved, remarks
 }
 
 // Decision panel for the two SIDBI HO desks, which only approve or send back.
+// An optional remark rides with the approve move so the next desk (HO Checker
+// or the raiser on final approval) can see what this desk said.
 export function HoDecisionPanel({ module, dto, desk, beforeMove, onDone }) {
   const isChecker = desk === 'HO_CHECKER'
+  const [remark, setRemark] = useState('')
   return (
     <SubCard title={`${isChecker ? 'HO Checker' : 'HO Maker'} — Your decision`} accent="primary">
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         {isChecker
           ? 'Your approval is final and completes this disbursement note.'
           : 'Approving sends this note to HO Checker for the final decision.'}
       </Typography>
+      <TextField
+        fullWidth size="small" multiline minRows={2}
+        label="Comments (optional)"
+        placeholder={isChecker
+          ? 'Any note to record with the final approval…'
+          : 'Any note to forward to HO Checker…'}
+        value={remark}
+        onChange={(e) => setRemark(e.target.value)}
+        inputProps={{ maxLength: 255 }}
+        helperText={`${remark.length}/255`}
+      />
       <DeskDecision
         module={module} dto={dto} desk={desk} beforeMove={beforeMove} onDone={onDone}
+        approveRemark={remark}
         approveLabel={isChecker ? 'Approve' : 'Approve & send to HO Checker'}
       />
     </SubCard>
