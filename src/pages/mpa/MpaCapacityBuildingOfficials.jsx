@@ -8,29 +8,44 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { PageHeader } from '../../components/shared'
+import { RaisedNotes, StageRemark } from '../../components/DeskApproval'
 import { useAuth } from '../../auth'
 import {
-  useCreateCapacityBuildingOfficials, useCapacityBuildingOfficials,
-  useCapacityBuildingOfficialsByRegistration, useIAs,
+  useCreateCapacityBuildingOfficials, useUpdateCapacityBuildingOfficials,
+  useCapacityBuildingOfficials, useMoveNote, useIAs,
   useMyVendor,
   useAppraisalGrantProposal,
   useDisbursementCapacityBuildingDisbursedTillDate,
 } from '../../queries'
-import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE } from '../../apis/disbursementCapacityBuildingOfficials'
+import { SIDBI_GSTIN, DEFAULT_ACCOUNT_CODE, toFormValues } from '../../apis/disbursementCapacityBuildingOfficials'
 
 // Event Management Agency workspace — Disbursement Note for Capacity Building
 // of IA officials.
 //
-// The note format marks rows 1-5 and 9 as "autofilled based on login
-// information": the agency name comes from the logged-in vendor record, and
-// the GSTIN / sanction / disbursed / TDS figures come from that IA's current
-// officials record. The IA itself isn't a row on the format, but the backend
-// keys the note on `registrationId`, so the agency picks which event's IA
-// this note is for.
+// The agency name and GSTIN come from the logged-in vendor record, the
+// sanctioned and disbursed amounts from the IA's own endpoints. The vendor
+// record has no TDS flag, so the agency states it here. The IA itself isn't a
+// row on the format, but the backend keys the note on `registrationId`, so the
+// agency picks which event's IA this note is for.
 //
 // Rows 10-12 and 14 (amount recommended, account code, PMU event comments,
-// recommendation) are NOT captured here — GT PMU and SIDBI HO Maker populate
-// them via PUT on their own review screens.
+// recommendation) are NOT captured here — GT PMU and SIDBI HO Maker fill them
+// on their own review screens. A note that comes back is corrected here and
+// submitted again.
+
+const EMPTY = {
+  registrationId: '',
+  gstinNotApplicableReason: '',
+  sanctionedAmount: '',
+  disbursedTillDate: '',
+  natureOfPayment: '',
+  invoiceDate: '',
+  invoiceNumber: '',
+  valueOfServiceItemsSupplied: '',
+  tdsApplicable: '',
+  tdsNotApplicableReason: '',
+  compliancePreDisbursementTerms: '',
+}
 
 export default function MpaCapacityBuildingOfficials() {
   const navigate = useNavigate()
@@ -39,9 +54,14 @@ export default function MpaCapacityBuildingOfficials() {
   const iaQ = useIAs()
   const myVendorQ = useMyVendor(user?.userId)
   const create = useCreateCapacityBuildingOfficials()
+  const update = useUpdateCapacityBuildingOfficials()
+  const move = useMoveNote('capacityBuildingOfficials')
+  const busy = create.isPending || update.isPending || move.isPending
 
   // Row 1 — the agency is whoever is logged in.
   const agencyName = myVendorQ.data?.vendorName || ''
+  const gstinOfAgency = myVendorQ.data?.gstNo || ''
+  const vendorGstReason = myVendorQ.data?.gstNotApplicableReason || ''
 
   const iaOptions = useMemo(() => {
     const rows = iaQ.data || []
@@ -51,38 +71,19 @@ export default function MpaCapacityBuildingOfficials() {
       .sort((a, b) => String(a.label).localeCompare(String(b.label)))
   }, [iaQ.data])
 
-  const [v, setV] = useState({
-    registrationId: '',
-    gstinOfAgency: '',
-    gstinNotApplicableReason: '',
-    sanctionedAmount: '',
-    disbursedTillDate: '',
-    natureOfPayment: '',
-    invoiceDate: '',
-    invoiceNumber: '',
-    valueOfServiceItemsSupplied: '',
-    tdsApplicable: '',
-    tdsNotApplicableReason: '',
-    compliancePreDisbursementTerms: '',
-  })
+  const [v, setV] = useState(EMPTY)
+  // The note being corrected, or null when raising a new one.
+  const [note, setNote] = useState(null)
   const [toast, setToast] = useState(null)
 
   const set = useCallback((name, value) => {
     setV((prev) => (prev[name] === value ? prev : { ...prev, [name]: value }))
   }, [])
 
-  const regQ = useCapacityBuildingOfficialsByRegistration(v.registrationId)
-  const priorNotes = useMemo(() => {
-    if (!v.registrationId) return []
-    if (regQ.error) {
-      return (listQ.data || []).filter((r) => r?.registrationId === v.registrationId)
-    }
-    const d = regQ.data
-    if (!d) return []
-    return Array.isArray(d) ? d : [d]
-  }, [regQ.data, regQ.error, listQ.data, v.registrationId])
-  const priorSummary = useMemo(() => summarisePriorNotes(priorNotes), [priorNotes])
-  const regLoading = regQ.isLoading && !regQ.error
+  const myNotes = useMemo(
+    () => (listQ.data || []).filter((r) => r.createdBy && r.createdBy === user?.username),
+    [listQ.data, user?.username],
+  )
 
   // 2026-12-08 — authoritative "Sanctioned Amount" + "Disbursed till Date"
   // sources. Backend split the IA grant into three columns + exposes a
@@ -93,47 +94,12 @@ export default function MpaCapacityBuildingOfficials() {
   const grantProposalQ = useAppraisalGrantProposal(v.registrationId)
   const disbursedTillDateQ = useDisbursementCapacityBuildingDisbursedTillDate(v.registrationId)
 
-  const prefilledForRef = useRef(null)
-
   const onIaChange = useCallback((id) => {
-    prefilledForRef.current = null
-    setV((prev) => ({
-      ...prev,
-      registrationId: id,
-      gstinOfAgency: '',
-      gstinNotApplicableReason: '',
-      sanctionedAmount: '',
-      disbursedTillDate: '',
-      tdsApplicable: '',
-      tdsNotApplicableReason: '',
-    }))
+    setV((prev) => ({ ...prev, registrationId: id, sanctionedAmount: '', disbursedTillDate: '' }))
   }, [])
 
-  // Prefill once per IA switch, as soon as the by-registration query settles.
-  useEffect(() => {
-    if (!v.registrationId) return
-    if (regQ.isLoading) return
-    if (prefilledForRef.current === v.registrationId) return
-
-    setV((prev) => ({
-      ...prev,
-      gstinOfAgency: priorSummary.gstinOfAgency ?? '',
-      gstinNotApplicableReason: priorSummary.gstinNotApplicableReason ?? '',
-      // sanctionedAmount + disbursedTillDate intentionally not set here —
-      // 2026-12-08 they come from dedicated endpoints (grantProposal +
-      // disbursed-till-date), overlaid by the two effects below. Mixing
-      // the two sources caused a race: the overlay fired first with the
-      // real number, then this effect overwrote it with `priorSummary`'s
-      // (empty) value a tick later.
-      tdsApplicable: priorSummary.tdsApplicable ?? '',
-      tdsNotApplicableReason: priorSummary.tdsNotApplicableReason ?? '',
-    }))
-    prefilledForRef.current = v.registrationId
-  }, [v.registrationId, regQ.isLoading, priorSummary])
-
   // Authoritative sanctioned amount — overlays once the grant-proposal
-  // endpoint resolves. Returns null on IAs with no appraisal yet; the main
-  // prefill above stays in place for those.
+  // endpoint resolves. Returns null on IAs with no appraisal yet.
   useEffect(() => {
     if (!v.registrationId) return
     if (grantProposalQ.isLoading) return
@@ -154,8 +120,8 @@ export default function MpaCapacityBuildingOfficials() {
   const value = num(v.valueOfServiceItemsSupplied)
   const igst = value != null ? +(value * 0.18).toFixed(2) : null
   const total = value != null ? +(value * 1.18).toFixed(2) : null
-  // No "not applicable" boolean on the backend — a non-empty reason is the flag.
-  const gstinNotApplicable = !!String(v.gstinNotApplicableReason || '').trim()
+  // The reason on the vendor record stands until the agency types its own.
+  const gstinReason = gstinOfAgency ? '' : (v.gstinNotApplicableReason || vendorGstReason)
 
   // Row 7 tracks the running amount until the agency edits the wording — after
   // that it's theirs, and only the explicit reset button re-seeds it.
@@ -177,22 +143,47 @@ export default function MpaCapacityBuildingOfficials() {
     set('natureOfPayment', suggestedNature)
   }
 
-  const problem = validate(v, agencyName)
+  const startNew = () => {
+    natureTouchedRef.current = false
+    setNote(null)
+    setV({ ...EMPTY, natureOfPayment: natureOfPaymentTemplate({ currentAmount: null }) })
+  }
+
+  const startEdit = (dto) => {
+    const f = toFormValues(dto)
+    // Standard wording keeps following the amount; the agency's own doesn't.
+    natureTouchedRef.current = f.natureOfPayment !== natureOfPaymentTemplate({ currentAmount: num(f.totalAmount) })
+    setNote(dto)
+    setV({
+      ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, f[k] ?? ''])),
+      invoiceDate: f.invoiceDate.slice(0, 10),
+    })
+  }
+
+  const problem = validate(v, { agencyName, gstinOfAgency, gstinReason })
 
   const submit = async () => {
     if (problem) { setToast({ kind: 'warning', msg: problem }); return }
+    const values = {
+      ...(note ? toFormValues(note) : null),
+      ...v,
+      eventManagementAgencyName: agencyName,
+      gstinOfAgency,
+      gstinNotApplicableReason: gstinReason,
+      gstinOfSidbi: SIDBI_GSTIN,
+      accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
+      disbursementSought: total,
+    }
     try {
-      await create.mutateAsync({
-        ...v,
-        eventManagementAgencyName: agencyName,
-        gstinOfSidbi: SIDBI_GSTIN,
-        accountCodeForPayment: DEFAULT_ACCOUNT_CODE,
-        disbursementSought: total,
-        igstAt18Percent: igst,
-        totalAmount: total,
-      })
-      setToast({ kind: 'success', msg: 'Capacity building (IA officials) note submitted.' })
-      setTimeout(() => navigate('/mpa/disbursements'), 1200)
+      if (note) {
+        await update.mutateAsync({ id: note.id, values })
+        await move.mutateAsync({ id: note.id, step: 'RAISED' })
+      } else {
+        await create.mutateAsync(values)
+      }
+      setToast({ kind: 'success', msg: 'Capacity building note submitted. The entry has moved to GT PMU.' })
+      startNew()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
       setToast({ kind: 'error', msg: e?.message || 'Failed to submit the note.' })
     }
@@ -204,8 +195,25 @@ export default function MpaCapacityBuildingOfficials() {
 
       <PageHeader
         title="Capacity Building of IA Officials"
-        subtitle="Raise the disbursement note. Routes to PMU (event comments) → SIDBI HO Maker (recommendation)."
+        subtitle="Raise the disbursement note. It goes to GT PMU, then SIDBI HO Maker, then SIDBI HO Checker."
       />
+
+      <RaisedNotes
+        module="capacityBuildingOfficials" rows={myNotes} showIa
+        editingId={note?.id} onEdit={startEdit} disabled={busy}
+      />
+
+      {note && (
+        <Box sx={{ mb: 2.5 }}>
+          <Alert
+            severity="info" sx={{ mb: 1.5 }}
+            action={<Button color="inherit" size="small" onClick={startNew} disabled={busy}>Cancel</Button>}
+          >
+            Correcting note {note.invoiceNumber}. Submitting sends the same note to GT PMU again.
+          </Alert>
+          <StageRemark module="capacityBuildingOfficials" dto={note} />
+        </Box>
+      )}
 
       <Stack spacing={2.5}>
 
@@ -222,26 +230,21 @@ export default function MpaCapacityBuildingOfficials() {
               <ReadField label="GSTIN of SIDBI" value={SIDBI_GSTIN} helperText="Autofilled" />
             </Grid>
 
-            <Grid size={{ xs: 12, md: 6 }}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <ReadField
                 label="GSTIN of the Agency"
-                value={v.gstinOfAgency}
-                helperText="Autofilled from the agency record"
+                value={gstinOfAgency || (myVendorQ.isLoading ? '' : 'Not applicable')}
+                helperText="Autofilled from your vendor record"
               />
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ReadField
-                label="GSTIN Applicability"
-                value={gstinNotApplicable ? 'Not Applicable' : v.gstinOfAgency ? 'Applicable' : null}
-                helperText="Autofilled from the agency record"
-              />
-            </Grid>
-            {gstinNotApplicable && (
-              <Grid size={12}>
-                <ReadField
+            {!gstinOfAgency && !myVendorQ.isLoading && (
+              <Grid size={{ xs: 12, md: 8 }}>
+                <TextField
+                  fullWidth size="small" required
                   label="Reason GSTIN not applicable"
-                  value={v.gstinNotApplicableReason}
-                  helperText="Autofilled from the agency record"
+                  value={gstinReason}
+                  onChange={(e) => set('gstinNotApplicableReason', e.target.value)}
+                  helperText="Your vendor record has no GSTIN."
                 />
               </Grid>
             )}
@@ -258,7 +261,7 @@ export default function MpaCapacityBuildingOfficials() {
                 helperText={iaQ.isLoading
                   ? 'Loading Industry Associations…'
                   : "Which IA's officials the event was run for."}
-                disabled={iaQ.isLoading}
+                disabled={iaQ.isLoading || !!note}
               >
                 {iaOptions.length === 0 && !iaQ.isLoading && (
                   <MenuItem value="" disabled>No Industry Associations available</MenuItem>
@@ -272,9 +275,6 @@ export default function MpaCapacityBuildingOfficials() {
         </SectionCard>
 
         <SectionCard n={2} title="Grant & Disbursement Totals">
-          {v.registrationId && (
-            <PriorNotesBanner loading={regLoading} summary={priorSummary} />
-          )}
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 4 }}>
               <ReadMoneyField
@@ -356,18 +356,23 @@ export default function MpaCapacityBuildingOfficials() {
         <SectionCard n={5} title="TDS & Compliance">
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 4 }}>
-              <ReadField
+              <TextField
+                select fullWidth size="small" required
                 label="Applicability of TDS"
-                value={v.tdsApplicable === true ? 'Yes' : v.tdsApplicable === false ? 'No' : null}
-                helperText="Autofilled from the agency record"
-              />
+                value={v.tdsApplicable === '' ? '' : v.tdsApplicable ? 'yes' : 'no'}
+                onChange={(e) => set('tdsApplicable', e.target.value === 'yes')}
+              >
+                <MenuItem value="yes">Yes — TDS applicable</MenuItem>
+                <MenuItem value="no">No — not applicable</MenuItem>
+              </TextField>
             </Grid>
             {v.tdsApplicable === false && (
               <Grid size={{ xs: 12, md: 8 }}>
-                <ReadField
+                <TextField
+                  fullWidth size="small" required
                   label="Reason TDS not applicable"
                   value={v.tdsNotApplicableReason}
-                  helperText="Autofilled from the agency record"
+                  onChange={(e) => set('tdsNotApplicableReason', e.target.value)}
                 />
               </Grid>
             )}
@@ -400,11 +405,11 @@ export default function MpaCapacityBuildingOfficials() {
         <Button color="inherit" onClick={() => navigate('/mpa/disbursements')}>Cancel</Button>
         <Button
           variant="contained"
-          startIcon={create.isPending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
-          disabled={!!problem || create.isPending}
+          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+          disabled={!!problem || busy}
           onClick={submit}
         >
-          {create.isPending ? 'Submitting…' : 'Submit for Approval'}
+          {busy ? 'Submitting…' : note ? 'Resubmit to GT PMU' : 'Submit for Approval'}
         </Button>
       </Paper>
 
@@ -442,31 +447,6 @@ const SectionCard = memo(function SectionCard({ n, title, children }) {
       </CardContent>
     </Card>
   )
-})
-
-// 2026-12-08 — error + empty-state branches dropped on request. The
-// dedicated-endpoint 4xx/5xx warning leaked a backend detail that didn't
-// help the agency, and the "no officials note yet" copy is noise now that
-// sanctioned + disbursed come from their own authoritative endpoints
-// (grant-proposal + /disbursed-till-date) rather than the prior-note
-// summary. Only the loading + success states remain.
-const PriorNotesBanner = memo(function PriorNotesBanner({ loading, summary }) {
-  if (loading) {
-    return (
-      <Alert severity="info" variant="outlined" sx={{ mb: 2 }} icon={<CircularProgress size={16} />}>
-        Loading this IA's capacity building record…
-      </Alert>
-    )
-  }
-  if (summary.count > 0) {
-    return (
-      <Alert severity="success" variant="outlined" sx={{ mb: 2 }}>
-        GSTIN, sanctioned amount, disbursed-till-date and TDS applicability
-        autofilled from this IA's current officials record.
-      </Alert>
-    )
-  }
-  return null
 })
 
 const MoneyField = memo(function MoneyField({ label, value, onChange, readOnly, required, helperText }) {
@@ -534,13 +514,16 @@ Detail about the event ____________
 The present disbursement is of Rs.${fmt(currentAmount)}/- towards the organisation of ____________. The event impact assessment report has been submitted and is placed below.`
 }
 
-function validate(v, agencyName) {
+function validate(v, { agencyName, gstinOfAgency, gstinReason }) {
   if (!agencyName) return "Couldn't resolve your agency from your login."
+  if (!gstinOfAgency && !gstinReason.trim()) return 'Give the reason GSTIN is not applicable.'
   if (!v.registrationId) return 'Pick the Industry Association.'
   if (!v.natureOfPayment?.trim()) return 'Enter the nature of payment.'
   if (!v.invoiceDate) return 'Enter the invoice date.'
   if (!v.invoiceNumber?.trim()) return 'Enter the invoice number.'
-  if (num(v.valueOfServiceItemsSupplied) == null) return 'Enter the value of service / items supplied.'
+  if (!(num(v.valueOfServiceItemsSupplied) > 0)) return 'Enter the value of service / items supplied.'
+  if (v.tdsApplicable === '') return 'Choose whether TDS is applicable.'
+  if (v.tdsApplicable === false && !v.tdsNotApplicableReason.trim()) return 'Give the reason TDS is not applicable.'
   if (!v.compliancePreDisbursementTerms?.trim()) return 'Describe pre-disbursement compliance.'
   const sanctioned = num(v.sanctionedAmount)
   const already = num(v.disbursedTillDate)
@@ -564,33 +547,4 @@ function num(v) {
 function fmt(v) {
   const n = num(v)
   return n == null ? '____' : n.toLocaleString('en-IN')
-}
-
-// Surface whatever the backend reports on the newest note for this IA. No
-// aggregation — once backend maintains these as authoritative IA-level
-// fields, this goes away.
-function summarisePriorNotes(rows) {
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return {
-      count: 0,
-      gstinOfAgency: null, gstinNotApplicableReason: null,
-      sanctionedAmount: null, disbursedTillDate: null,
-      tdsApplicable: null, tdsNotApplicableReason: null,
-    }
-  }
-  const sorted = [...rows].sort((a, b) => {
-    const da = a?.invoiceDate || ''
-    const db = b?.invoiceDate || ''
-    return db.localeCompare(da)
-  })
-  const latest = sorted[0] || {}
-  return {
-    count: rows.length,
-    gstinOfAgency: latest.gstinOfAgency || null,
-    gstinNotApplicableReason: latest.gstinNotApplicableReason || null,
-    sanctionedAmount: num(latest.sanctionedAmount),
-    disbursedTillDate: num(latest.disbursedTillDate),
-    tdsApplicable: typeof latest.tdsApplicable === 'boolean' ? latest.tdsApplicable : null,
-    tdsNotApplicableReason: latest.tdsNotApplicableReason || null,
-  }
 }

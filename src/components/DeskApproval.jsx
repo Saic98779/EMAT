@@ -14,8 +14,9 @@ import UndoIcon from '@mui/icons-material/Undo'
 import { PageHeader } from './shared'
 import { useMoveNote } from '../queries'
 import {
-  DESK_LABEL, FLOWS, deskAfter, deskOf, movesOf, stepLabel, stepOf,
+  DESK_LABEL, FLOWS, deskAfter, deskOf, isApproved, movesOf, stepLabel, stepOf,
 } from '../apis/stageTransitions'
+import { CONTENT_STATUS } from '../apis/contentStatus'
 
 // Shared pieces of the disbursement approval flows. `module` is a key of
 // FLOWS, which holds the order of the desks for each kind of note.
@@ -36,7 +37,7 @@ export function ApprovalQueue({ module, desk, title, query, renderDetails, rende
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase()
     return (tab === 'mine' ? mine : rows)
-      .filter((r) => !term || [r.invoiceNumber, r.industryAssociationName, r.detailsOfItems, r.natureOfPayment]
+      .filter((r) => !term || [r.invoiceNumber, r.industryAssociationName, r.eventManagementAgencyName, r.detailsOfItems, r.natureOfPayment]
         .some((f) => (f || '').toLowerCase().includes(term)))
       .sort((a, b) => (b.invoiceDate || '').localeCompare(a.invoiceDate || ''))
   }, [rows, mine, tab, q])
@@ -169,6 +170,9 @@ function NoteRow({ module, dto, isOpen, onToggle, children }) {
         </TableCell>
         <TableCell>
           <Typography fontWeight={700} fontSize="0.95rem">{dto.industryAssociationName || '—'}</Typography>
+          {dto.eventManagementAgencyName && (
+            <Typography variant="caption" color="text.secondary">{dto.eventManagementAgencyName}</Typography>
+          )}
         </TableCell>
         <TableCell>
           <Typography variant="body2">{dto.invoiceNumber || '—'}</Typography>
@@ -193,8 +197,9 @@ function NoteRow({ module, dto, isOpen, onToggle, children }) {
 }
 
 // The raiser's own notes with where each one is now. Notes that came back can
-// be corrected and submitted again.
-export function RaisedNotes({ module, rows, editingId, onEdit, disabled }) {
+// be corrected and submitted again. `showIa` is for raisers with more than one
+// Industry Association.
+export function RaisedNotes({ module, rows, editingId, onEdit, disabled, showIa }) {
   if (rows.length === 0) return null
   const raiser = FLOWS[module].desks[0]
   return (
@@ -204,6 +209,7 @@ export function RaisedNotes({ module, rows, editingId, onEdit, disabled }) {
         <TableHead>
           <TableRow>
             <TableCell sx={{ pl: 2.5 }}>Invoice</TableCell>
+            {showIa && <TableCell>Industry Association</TableCell>}
             <TableCell>Date</TableCell>
             <TableCell align="right">Total (₹)</TableCell>
             <TableCell>Stage</TableCell>
@@ -214,6 +220,7 @@ export function RaisedNotes({ module, rows, editingId, onEdit, disabled }) {
           {rows.map((r) => (
             <TableRow key={r.id} selected={r.id === editingId}>
               <TableCell sx={{ pl: 2.5 }}>{r.invoiceNumber || '—'}</TableCell>
+              {showIa && <TableCell>{r.industryAssociationName || '—'}</TableCell>}
               <TableCell>{formatDate(r.invoiceDate)}</TableCell>
               <TableCell align="right">{formatMoney(r.totalAmount)}</TableCell>
               <TableCell><StageChip module={module} dto={r} /></TableCell>
@@ -286,6 +293,17 @@ export function DeskDecision({ module, dto, desk, approveLabel, problem, beforeM
       )}
     </>
   )
+}
+
+// `beforeMove` for notes that also have a status of their own. It becomes
+// APPROVED only with the final approval, and stops being so if an approved
+// note is sent back. `setStatus` is the module's status mutation.
+export const syncStatus = ({ setStatus, desk, dto }) => async (approved, remarks) => {
+  if (approved && desk === 'HO_CHECKER') {
+    await setStatus.mutateAsync({ id: dto.id, status: CONTENT_STATUS.APPROVED })
+  } else if (!approved && isApproved(dto)) {
+    await setStatus.mutateAsync({ id: dto.id, status: CONTENT_STATUS.REVERT, remarks })
+  }
 }
 
 // Decision panel for the two SIDBI HO desks, which only approve or send back.

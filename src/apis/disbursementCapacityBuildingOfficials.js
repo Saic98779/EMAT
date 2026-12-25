@@ -4,8 +4,9 @@ import { apiFetch } from '../api'
 // "Capacity Building of IA officials" disbursement notes, raised by the event
 // management agency that ran the event:
 //   Event Management Agency raises → GT PMU records comments on the event and
-//   its impact (via PUT) → SIDBI HO Maker records amount recommended +
-//   recommendation (also via PUT).
+//   its impact → SIDBI HO Maker records the amount recommended → SIDBI HO
+//   Checker gives the final approval. Each move goes through PATCH /{id}/stage
+//   (see ./stageTransitions.js).
 //
 // Same 14-row format as ./disbursementCapacityBuilding.js (IA members), but a
 // different party at every step: the note is keyed on the agency rather than
@@ -17,10 +18,9 @@ const PATH = '/disbursement-note-capacity-building-ia-officials'
 export const SIDBI_GSTIN = '09AABCS3480N5ZS'
 export const DEFAULT_ACCOUNT_CODE = 'EX1909010'
 
-// `recommendation` is a free-text column on the backend; these are the only
-// two values the UI writes.
+// `recommendation` is a free-text column on the backend; set when HO Maker
+// recommends the note, cleared when it is sent back.
 export const RECOMMENDED = 'Recommended'
-export const NOT_RECOMMENDED = 'Not Recommended'
 
 // GET /disbursement-note-capacity-building-ia-officials → all notes.
 export function listCapacityBuildingOfficials({ signal } = {}) {
@@ -30,15 +30,6 @@ export function listCapacityBuildingOfficials({ signal } = {}) {
 // GET /disbursement-note-capacity-building-ia-officials/{id}
 export function getCapacityBuildingOfficials(id, { signal } = {}) {
   return apiFetch(`${PATH}/${encodeURIComponent(id)}`, { signal })
-}
-
-// GET …/registration/{registrationId} → all notes raised against one IA.
-// Drives the agency form's autofills.
-export function listCapacityBuildingOfficialsByRegistration(registrationId, { signal } = {}) {
-  return apiFetch(
-    `${PATH}/registration/${encodeURIComponent(registrationId)}`,
-    { signal },
-  )
 }
 
 // POST — feeds `MpaCapacityBuildingOfficials.jsx`.
@@ -154,19 +145,6 @@ export function toFormValues(dto = {}) {
     accountCodeForPayment: dto.accountCodeForPayment ?? DEFAULT_ACCOUNT_CODE,
     recommendation: dto.recommendation ?? '',
   }
-}
-
-// Lifecycle stage derived from the mutable review columns, since the backend
-// doesn't expose a status enum for these notes.
-//   • Agency Submitted — no PMU comments, no HO recommendation
-//   • PMU Commented    — PMU comments present, HO recommendation missing
-//   • Recommended / Not Recommended — HO Maker has decided
-export function stageOf(dto = {}) {
-  const rec = String(dto.recommendation || '').trim().toLowerCase()
-  if (rec === RECOMMENDED.toLowerCase()) return RECOMMENDED
-  if (rec) return NOT_RECOMMENDED
-  if (dto.gtCommentsOnEventOutcomeImpact) return 'PMU Commented'
-  return 'Agency Submitted'
 }
 
 // ── Coercion helpers ──────────────────────────────────────────────────────

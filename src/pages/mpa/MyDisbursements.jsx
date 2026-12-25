@@ -221,12 +221,18 @@ function ExpandedDetail({ d, rows, isMine }) {
         <SubCard title="Invoice Summary">
           <Grid container spacing={2.5}>
             <SnippetCell label="Salary Month"   value={rows[0]?.salaryMonth} />
-            <SnippetCell label="GSTIN (Agency)" value={d.gstinOfAgency} mono />
+            <SnippetCell label="TDS applicable" value={d.tdsApplicable === true ? 'Yes' : d.tdsApplicable === false ? 'No' : null} />
             <SnippetCell label="Value of Service" value={formatMoney(d.invoiceValue)} prefix="₹" />
             <SnippetCell label="IGST @18%"      value={formatMoney(d.gstAmount)} prefix="₹" />
             <SnippetCell label="Total"          value={formatMoney(d.totalAmount)} prefix="₹" strong />
             <SnippetCell label="Compliance"     value={d.complianceTerms} />
           </Grid>
+          {d.tdsNotApplicableReason && (
+            <Typography variant="body2" sx={{ mt: 2 }}>Reason TDS not applicable: {d.tdsNotApplicableReason}</Typography>
+          )}
+          {d.gstinNotApplicableReason && (
+            <Typography variant="body2" sx={{ mt: 1 }}>Reason GSTIN not applicable: {d.gstinNotApplicableReason}</Typography>
+          )}
         </SubCard>
 
         {/* Annexure I */}

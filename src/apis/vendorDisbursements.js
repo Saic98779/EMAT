@@ -1,6 +1,9 @@
 import { apiFetch } from '../api'
 import { withSortedInvoices } from '../utils/invoices'
 
+// Fixed for every note, never user-entered.
+export const SIDBI_GSTIN = '09AABCS3480N5ZS'
+
 // Backend `bse-salary-controller`. Owns the per-BSE monthly salary
 // disbursement notes (created by MPA login, reviewed by SIDBI HO).
 //
@@ -78,7 +81,7 @@ export function getVendorDisbursedTillDate(vendorId, { signal } = {}) {
 // 2026-12-06 — backend removed most of the vendor-identity + ledger fields
 // (gstinOfAgency, reasonForNoGstin, gstinOfSdbi, sanctionedAmount,
 // disbursedTillDate, detailsOfItems, invoiceValue/gstAmount/totalAmount at
-// top level, tdsApplicable/tdsNotApplicableReason). The flat invoice fields
+// top level). The flat invoice fields
 // were folded into an `invoices: InvoiceDto[]` array and the vendor relation
 // now sits on `vendorId`. Running totals surface via the new
 // GET /bse-salary/vendor/{vendorId}/disbursed-till-date endpoint.
@@ -127,6 +130,11 @@ export function toPayload(v = {}) {
     selectedBseIds,
 
     invoices: buildInvoiceRows(v),
+
+    // Back on the backend DTOs since 2026-12-25.
+    tdsApplicable: bool(v.tdsApplicable),
+    tdsNotApplicableReason: v.tdsApplicable === false ? str(v.tdsNotApplicableReason) : null,
+    gstinNotApplicableReason: str(v.gstinNotApplicableReason),
 
     complianceTerms: yesNoLabel(v.complianceTerms),
 
@@ -343,14 +351,16 @@ export function toEditableRow(r = {}) {
 
 // PUT body for a note the agency corrects after it was sent back. `rows` is
 // null when no salary row changed, and is then left out of the request.
-export function toCorrectionPatch(dto, { invoiceDate, invoiceNumber, rows }) {
+// `reasons` holds the TDS / GSTIN "not applicable" reasons the form shows.
+export function toCorrectionPatch(dto, { invoiceDate, invoiceNumber, reasons, rows }) {
   const [first = {}, ...rest] = Array.isArray(dto.invoices) ? dto.invoices : []
   const invoice = { ...first, invoiceDate, invoiceNumber }
-  if (!rows) return { invoices: [toInvoice(invoice), ...rest] }
+  if (!rows) return { ...reasons, invoices: [toInvoice(invoice), ...rest] }
   const payload = toPayload({
     natureOfPayment: dto.natureOfPayment, salaryMonth: dto.salaryMonth, salaryYear: dto.salaryYear, rows,
   })
   return {
+    ...reasons,
     disbursementSoughtIn: payload.disbursementSoughtIn,
     details: payload.details,
     // The invoice value is always the total of the salary rows.

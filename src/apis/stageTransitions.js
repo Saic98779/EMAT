@@ -9,6 +9,7 @@ import { apiFetch } from '../api'
 //   /bse-salary/{id}/stage
 //   /disbursement-capex/{id}/stage
 //   /disbursement-note-capacity-building-ia/{id}/stage
+//   /disbursement-note-capacity-building-ia-officials/{id}/stage (2026-12-25)
 //   /dia-enhancement/{id}/stage
 //   /dia-exposure-visit/{id}/stage
 //
@@ -21,6 +22,7 @@ const STAGE_MODULES = {
   bseSalary:            '/bse-salary',
   capex:                '/disbursement-capex',
   capacityBuildingIa:   '/disbursement-note-capacity-building-ia',
+  capacityBuildingOfficials: '/disbursement-note-capacity-building-ia-officials',
   diaEnhancement:       '/dia-enhancement',
   diaExposureVisit:     '/dia-exposure-visit',
 }
@@ -52,13 +54,15 @@ export const DESK_LABEL = {
   BSE: 'BSE',
   MPA: 'Manpower Agency',
   GT: 'Field Manager',
+  PMU: 'GT PMU',
   SDE: 'SIDBI SDE',
   HO_MAKER: 'SIDBI HO Maker',
   HO_CHECKER: 'SIDBI HO Checker',
 }
 
-// Backend calls the SDE's steps SIDBI_*.
-const STEP_PREFIX = { GT: 'GT', SDE: 'SIDBI', HO_MAKER: 'HO_MAKER', HO_CHECKER: 'HO_CHECKER' }
+// Backend calls the SDE's steps SIDBI_*. GT PMU takes the GT_* steps in the
+// flow it reviews.
+const STEP_PREFIX = { GT: 'GT', PMU: 'GT', SDE: 'SIDBI', HO_MAKER: 'HO_MAKER', HO_CHECKER: 'HO_CHECKER' }
 
 // `desks` runs from the raiser to the final approver. `legacyStep` places
 // notes that have no stage of their own (raised before the stages existed, or
@@ -81,6 +85,18 @@ export const FLOWS = {
     legacyStep: (dto) => (
       dto.status === 'APPROVED' || dto.recommendation === true ? 'SIDBI_APPROVED'
       : dto.status || dto.recommendation === false ? 'SIDBI_REVERT'
+      : dto.gtCommentsOnEventOutcomeImpact ? 'GT_APPROVED'
+      : 'RAISED'),
+  },
+  // IA officials notes share the Capacity Building stages, but go from the
+  // agency to GT PMU and skip the SDE.
+  capacityBuildingOfficials: {
+    stage: 'DISBURSEMENT_CAPACITY_BUILDING',
+    raised: 'RAISED',
+    desks: ['MPA', 'PMU', 'HO_MAKER', 'HO_CHECKER'],
+    legacyStep: (dto) => (
+      isApproved(dto) || dto.recommendation === 'Recommended' ? 'HO_MAKER_APPROVED'
+      : dto.status || dto.recommendation ? 'HO_MAKER_REVERT'
       : dto.gtCommentsOnEventOutcomeImpact ? 'GT_APPROVED'
       : 'RAISED'),
   },

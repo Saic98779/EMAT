@@ -103,7 +103,6 @@ import {
 } from './apis/disbursementCapacityBuilding'
 import {
   listCapacityBuildingOfficials, getCapacityBuildingOfficials,
-  listCapacityBuildingOfficialsByRegistration,
   createCapacityBuildingOfficials, updateCapacityBuildingOfficials,
   deleteCapacityBuildingOfficials,
 } from './apis/disbursementCapacityBuildingOfficials'
@@ -219,7 +218,6 @@ export const keys = {
     all: ['capacity-building-officials'],
     lists: () => ['capacity-building-officials', 'list'],
     detail: (id) => ['capacity-building-officials', 'detail', id],
-    byRegistration: (regId) => ['capacity-building-officials', 'byRegistration', regId],
   },
   actionPlans: {
     all: ['action-plans'],
@@ -1165,6 +1163,7 @@ export function useStages() {
 const FLOW_KEYS = {
   capex: keys.capex.all,
   capacityBuildingIa: keys.capacityBuilding.all,
+  capacityBuildingOfficials: keys.capacityBuildingOfficials.all,
   bseSalary: keys.vendorDisbursements.all,
 }
 export function useMoveNote(module) {
@@ -1286,12 +1285,14 @@ export function useDeleteDisbursementCapacityBuilding() {
   })
 }
 
-// ── Capacity building, IA officials (Agency raise → PMU comment → HO recommend) ──
+// ── Capacity building, IA officials (Agency → GT PMU → HO Maker → HO Checker) ──
 
 export function useCapacityBuildingOfficials() {
   return useQuery({
     queryKey: keys.capacityBuildingOfficials.lists(),
-    queryFn: ({ signal }) => listCapacityBuildingOfficials({ signal }).then(unwrapList),
+    // The shared approval screens read the IA name as `industryAssociationName`.
+    queryFn: ({ signal }) => listCapacityBuildingOfficials({ signal })
+      .then((res) => unwrapList(res).map((r) => ({ ...r, industryAssociationName: r.registrationName }))),
   })
 }
 
@@ -1300,16 +1301,6 @@ export function useCapacityBuildingOfficialsOne(id) {
     queryKey: keys.capacityBuildingOfficials.detail(id),
     enabled: !!id,
     queryFn: ({ signal }) => getCapacityBuildingOfficials(id, { signal }),
-  })
-}
-
-// Same single-object-vs-list caveat as the other disbursement endpoints — no
-// `unwrapList` here; the component coerces whichever shape comes back.
-export function useCapacityBuildingOfficialsByRegistration(registrationId) {
-  return useQuery({
-    queryKey: keys.capacityBuildingOfficials.byRegistration(registrationId),
-    enabled: !!registrationId,
-    queryFn: ({ signal }) => listCapacityBuildingOfficialsByRegistration(registrationId, { signal }),
   })
 }
 
@@ -1334,7 +1325,7 @@ export function useUpdateCapacityBuildingOfficials() {
 
 // PATCH /disbursement-note-capacity-building-ia-officials/{id}/status —
 // sibling of the members-side status hook, wired for the HO Maker's
-// Approve / Reject / Revert flow. PUT still handles amendments.
+// own status column. PUT still handles amendments.
 export function useUpdateCapacityBuildingOfficialsStatus() {
   const qc = useQueryClient()
   return useMutation({

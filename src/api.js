@@ -159,7 +159,7 @@ const ENDPOINT_PII_MAP = [
   //    Must stay first: the prefix entries below also match these paths
   //    and would leave `stageId` in plain text.
   { method: 'PATCH',
-    matchPath: (p) => /\/(bse-salary|disbursement-capex|disbursement-note-capacity-building-ia|dia-enhancement|dia-exposure-visit)\/[^/]+\/stage$/.test(p),
+    matchPath: (p) => /\/(bse-salary|disbursement-capex|disbursement-note-capacity-building-ia(?:-officials)?|dia-enhancement|dia-exposure-visit)\/[^/]+\/stage$/.test(p),
     fields: ['stageId'] },
 
   // 1. CreateUserRequest

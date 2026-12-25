@@ -48,7 +48,7 @@ export default function MpaCorrectDisbursement() {
           : editable || submitting
             ? (
               <CorrectionForm
-                key={id} dto={dto} onDone={back}
+                key={id} dto={dto} vendor={vendorQ.data} onDone={back}
                 submitting={submitting} setSubmitting={setSubmitting}
               />
             )
@@ -64,11 +64,21 @@ const EDITABLE = [
   ['additionalAmount', 'Additional (₹)'],
 ]
 
-function CorrectionForm({ dto, onDone, submitting, setSubmitting }) {
+const REASONS = [
+  ['tdsNotApplicableReason', 'Reason TDS not applicable'],
+  ['gstinNotApplicableReason', 'Reason GSTIN not applicable'],
+]
+
+function CorrectionForm({ dto, vendor, onDone, submitting, setSubmitting }) {
   const [original] = useState(() => detailsOf(dto).map(toEditableRow))
   const [rows, setRows] = useState(original)
   const [invoiceDate, setInvoiceDate] = useState((dto.invoices?.[0]?.invoiceDate || '').slice(0, 10))
   const [invoiceNumber, setInvoiceNumber] = useState(dto.invoices?.[0]?.invoiceNumber || '')
+  // Only the reasons that apply to this note, by backend column.
+  const [reasons, setReasons] = useState(() => ({
+    ...(dto.tdsApplicable === false && { tdsNotApplicableReason: dto.tdsNotApplicableReason || '' }),
+    ...(!vendor.gstNo && { gstinNotApplicableReason: dto.gstinNotApplicableReason || '' }),
+  }))
   const [toast, setToast] = useState(null)
   const update = useReviewerUpdateVendorDisbursement()
   const move = useMoveNote('bseSalary')
@@ -84,6 +94,9 @@ function CorrectionForm({ dto, onDone, submitting, setSubmitting }) {
     if (!invoiceDate) return 'Enter the invoice date.'
     if (invoiceDate > today) return 'Invoice date can\'t be in the future.'
     if (!invoiceNumber.trim()) return 'Enter the invoice number.'
+    for (const [key, label] of REASONS) {
+      if (key in reasons && !reasons[key].trim()) return `Enter: ${label}.`
+    }
     for (const r of rows) {
       const name = r.bseName || 'a BSE'
       if (EDITABLE.some(([key]) => Number(r[key]) < 0)) return `Amounts and days can't be negative for ${name}.`
@@ -100,7 +113,7 @@ function CorrectionForm({ dto, onDone, submitting, setSubmitting }) {
       await update.mutateAsync({
         id: dto.id,
         patch: toCorrectionPatch(dto, {
-          invoiceDate, invoiceNumber, rows: rows === original ? null : rows,
+          invoiceDate, invoiceNumber, reasons, rows: rows === original ? null : rows,
         }),
       })
       await move.mutateAsync({ id: dto.id, step: 'RAISED' })
@@ -135,6 +148,15 @@ function CorrectionForm({ dto, onDone, submitting, setSubmitting }) {
             <Typography variant="caption" color="text.secondary">Invoice total with IGST @18%</Typography>
             <Typography fontWeight={700}>₹{formatMoney(+(total * 1.18).toFixed(2))}</Typography>
           </Grid>
+          {REASONS.filter(([key]) => key in reasons).map(([key, label]) => (
+            <Grid key={key} size={12}>
+              <TextField
+                fullWidth size="small" required label={label}
+                value={reasons[key]}
+                onChange={(e) => setReasons((prev) => ({ ...prev, [key]: e.target.value }))}
+              />
+            </Grid>
+          ))}
         </Grid>
       </SubCard>
 

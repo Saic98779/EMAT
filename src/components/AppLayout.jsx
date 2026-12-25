@@ -130,6 +130,7 @@ export const NAV = {
     { icon: 'doc', label: 'CAPEX Approvals', path: '/sde/capex-approvals', overline: 'Approvals', title: 'CAPEX Approvals' },
     { icon: 'payments', label: 'Vendor Disbursements', path: '/sde/vendor-disbursements', overline: 'Approvals', title: 'Vendor Disbursements' },
     { icon: 'doc', label: 'CB — IA Members', path: '/sde/capacity-building-approvals', overline: 'Approvals', title: 'Capacity Building (IA Members) Approvals' },
+    { icon: 'doc', label: 'CB — IA Officials', path: '/sde/capacity-building-officials', overline: 'Approvals', title: 'Capacity Building (IA Officials) Approvals' },
     { icon: 'inbox', label: 'Content Approvals', path: '/checker', overline: 'Approvals', title: 'Content Approvals (HO Checker)' },
   ],
   // GT_PMU rides the /gt workspace but only sees the PMU review screens.
@@ -155,9 +156,7 @@ export const NAV = {
   mpa: [
     { icon: 'payments', label: 'Raise Disbursement Note', path: '/mpa/disburse', overline: 'Disbursement', title: 'Salary Disbursement Request' },
     { icon: 'inbox', label: 'Disbursement Notes', path: '/mpa/disbursements', overline: 'Disbursement', title: 'My Disbursement Notes' },
-    // Hidden from MPA sidebar 2026-12-08. Route still registered in
-    // App.jsx so existing deep-links keep working.
-    // { icon: 'doc', label: 'Capacity Building', path: '/mpa/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Officials' },
+    { icon: 'doc', label: 'Capacity Building', path: '/mpa/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Officials' },
     { icon: 'groups', label: 'View My Resources', path: '/mpa/resources', overline: 'Resources', title: 'My Resources' },
     { icon: 'calendar', label: 'View Attendance', path: '/mpa/attendance', overline: 'Resources', title: 'Attendance of My Resources' },
     { icon: 'personAdd', label: 'Profile', path: '/mpa/profile', overline: 'Account', title: 'Vendor Profile' },

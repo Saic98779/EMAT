@@ -221,6 +221,16 @@ function ReviewDialog({ open, row, gtUsername, onClose, onToast }) {
 
       <DialogContent dividers>
         {row.stageRemark && <Box sx={{ mb: 2 }}><StageRemark module="bseSalary" dto={row} /></Box>}
+        {(row.tdsNotApplicableReason || row.gstinNotApplicableReason) && (
+          <Box sx={{ mb: 2 }}>
+            {row.tdsNotApplicableReason && (
+              <Typography variant="body2">Reason TDS not applicable: {row.tdsNotApplicableReason}</Typography>
+            )}
+            {row.gstinNotApplicableReason && (
+              <Typography variant="body2">Reason GSTIN not applicable: {row.gstinNotApplicableReason}</Typography>
+            )}
+          </Box>
+        )}
         {details.length === 0 ? (
           <Alert severity="info">No BSE rows on this note.</Alert>
         ) : (

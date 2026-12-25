@@ -16,7 +16,7 @@ import {
   useMyVendor, useBseByVendorSelected, useBseAttendanceForRecommendations,
   useVendorDisbursedTillDate, useAppraisalGrantProposals,
 } from '../../queries'
-import { createVendorDisbursement, netSalOf } from '../../apis/vendorDisbursements'
+import { SIDBI_GSTIN, createVendorDisbursement, netSalOf } from '../../apis/vendorDisbursements'
 import { workingDaysInMonth } from '../../apis/bseAttendance'
 
 // Raise Salary Disbursement Note — Manpower Agency / Vendor screen.
@@ -49,7 +49,6 @@ const MONTHS = [
 const CURRENT_YEAR = new Date().getFullYear()
 const YEARS = [CURRENT_YEAR + 1, CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2]
 
-const SIDBI_GSTIN = '09AABCS3480N5ZS'
 const DEFAULT_ACCOUNT_CODE = 'EX1909010'
 
 // Stable empty-list reference. Used as the fallback when the resources query
@@ -243,8 +242,8 @@ export default function MpaRaiseDisbursement() {
     setBusy(true)
     try {
       // Backend 2026-12-06: `vendorId` is now a required top-level FK; the
-      // vendor-identity columns (gstinOfAgency, reasonForNoGstin, gstinOfSdbi,
-      // sanctionedAmount, disbursedTillDate, tdsApplicable+reason, detailsOfItems)
+      // vendor-identity columns (gstinOfAgency, gstinOfSdbi, sanctionedAmount,
+      // disbursedTillDate, detailsOfItems)
       // were all stripped — those live on the vendor record / IA profile now.
       // The flat invoice fields collapse into `invoices: InvoiceDto[]` inside
       // the adapter. We still pass them flat here for backwards compatibility
@@ -255,6 +254,9 @@ export default function MpaRaiseDisbursement() {
         invoiceDate, invoiceNumber, invoiceValue,
         accountCode: DEFAULT_ACCOUNT_CODE,
         complianceTerms: compliance ? 'Yes' : 'No',
+        tdsApplicable,
+        tdsNotApplicableReason,
+        gstinNotApplicableReason: vendor.gstNo ? null : reasonForNoGstin,
         // 2026-12-21 — backend now wants explicit `salaryMonth` + `salaryYear`
         // at the top level (previously one composite "YYYY-MM" string).
         salaryMonth: month,

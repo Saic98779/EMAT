@@ -9,9 +9,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { SectionCard, Mono } from '../../components/shared'
 import { DeskDecision, HoDecisionPanel, StageChip, StageRemark } from '../../components/DeskApproval'
 import {
-  useReviewerUpdateVendorDisbursement, useVendorDisbursedTillDate, useVendorDisbursement,
+  useReviewerUpdateVendorDisbursement, useVendor, useVendorDisbursedTillDate, useVendorDisbursement,
 } from '../../queries'
-import { detailsOf, toInvoice } from '../../apis/vendorDisbursements'
+import { SIDBI_GSTIN, detailsOf, toInvoice } from '../../apis/vendorDisbursements'
 import { deskOf, isApproved } from '../../apis/stageTransitions'
 import { useAuth } from '../../auth'
 
@@ -228,21 +228,22 @@ export default function HoDisbursementReview() {
 
 const VendorDetails = memo(function VendorDetails({ dto }) {
   const disbursedTillDateQ = useVendorDisbursedTillDate(dto.vendorId)
+  const vendorQ = useVendor(dto.vendorId)
   return (
     <SectionCard title="Vendor Details" subtitle="As submitted by the Manpower Agency (read-only for HO).">
       <Grid container spacing={2}>
         <ReadField label="Manpower Agency Name" value={dto.manpowerAgencyName} span={6} />
-        <ReadField label="GSTIN of the Agency" value={dto.gstinOfAgency} span={3} mono />
-        <ReadField label="GSTIN of SIDBI" value={dto.gstinOfSdbi} span={3} mono />
-        {dto.reasonForNoGstin && (
-          <ReadField label="GSTIN N/A reason" value={dto.reasonForNoGstin} span={12} />
+        <ReadField label="GSTIN of the Agency" value={vendorQ.data?.gstNo || (dto.gstinNotApplicableReason ? 'Not applicable' : null)} span={3} mono />
+        <ReadField label="GSTIN of SIDBI" value={SIDBI_GSTIN} span={3} mono />
+        {dto.gstinNotApplicableReason && (
+          <ReadField label="Reason GSTIN not applicable" value={dto.gstinNotApplicableReason} span={12} />
         )}
         <ReadField label="Sanctioned Amount" value={formatMoneyStr(dto.sanctionedAmount)} span={3} />
         <ReadField label="Disbursed till date" value={formatMoneyStr(disbursedTillDateQ.data)} span={3} />
         <ReadField label="Applicability of TDS" value={yesNo(dto.tdsApplicable)} span={3} />
         <ReadField label="Verified by (Field Manager)" value={dto.verifiedBy} span={3} />
         {dto.tdsNotApplicableReason && (
-          <ReadField label="TDS N/A reason" value={dto.tdsNotApplicableReason} span={3} />
+          <ReadField label="Reason TDS not applicable" value={dto.tdsNotApplicableReason} span={12} />
         )}
       </Grid>
     </SectionCard>
@@ -381,7 +382,7 @@ const TdsAndComplianceEditable = memo(function TdsAndComplianceEditable({ dto, c
   const compliant = String(complianceTerms || '').toLowerCase() === 'yes'
   const onToggle = useCallback((_, v) => onSet('complianceTerms', v ? 'Yes' : 'No'), [onSet])
   return (
-    <SectionCard title="TDS & Compliance" subtitle="Compliance is modifiable at HO Maker level. TDS applicability is inherited from the vendor profile.">
+    <SectionCard title="TDS & Compliance" subtitle="Compliance is modifiable at HO Maker level. TDS applicability is as stated by the Manpower Agency.">
       <Grid container spacing={2} alignItems="center">
         <ReadField label="Applicability of TDS" value={yesNo(dto.tdsApplicable)} span={3} />
         <ReadField label="Account Code" value={dto.accountCode || 'EX1909010'} span={3} mono />
