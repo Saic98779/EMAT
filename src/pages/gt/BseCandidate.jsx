@@ -9,49 +9,11 @@ import { createBseRecommendation, todayIso } from '../../apis/bseRecommendations
 import { uploadFilesBatch } from '../../apis/files'
 import { encodeFilename } from '../../fileFieldLabels'
 import { useData } from '../../store'
+import { useBseEligibleIAs } from '../../components/useBseEligibleIAs'
 import {
   usePincodeDistricts, usePincodeStates,
-  useIAs, useVendors, useVendorsDropdown,
+  useVendors, useVendorsDropdown,
 } from '../../queries'
-
-// Sub-stages an IA can sit at once it's past In-Principle (L1) approval.
-// The BSE proposal form lets GT link the candidate to any post-L1 IA
-// regardless of where it currently sits in the L2 / documentation
-// chain.
-//
-// UAT 2026-09-30 — earlier we fanned out to `/registrations/stage/{id}`
-// once per sub-stage (12 parallel calls, doubled by React Strict Mode).
-// That storm slowed the page AND thrashed the schema options as each
-// query resolved in turn, which caused the IA dropdown to reset its
-// selection whenever the user clicked (FormRenderer nulls `selVal` when
-// the picked option briefly disappears from the option list). Switched
-// to a single `useIAs()` fetch + client-side filter — one HTTP round
-// trip, one stable option list, dropdown selection sticks.
-// Backend sometimes emits `currentStage` as "STAGE.SUB_STAGE" and
-// sometimes as the bare "SUB_STAGE" enum; strip the dotted prefix so
-// downstream `BSE_ELIGIBLE_SUBSTAGES.has(...)` matches either shape.
-// Mirrors `stripStagePrefix` in apis/industryAssociations.js — kept
-// locally so BseCandidate doesn't have to import from an internal.
-const stripStageDot = (raw) => {
-  if (!raw || typeof raw !== 'string') return raw
-  const dot = raw.indexOf('.')
-  return dot >= 0 ? raw.slice(dot + 1) : raw
-}
-
-const BSE_ELIGIBLE_SUBSTAGES = new Set([
-  'IN_PRINCIPLE_APPROVAL_OF_IA_SDE_APPROVAL',
-  'SUSTAINABILITY_MATRIX_SUBMITTED',
-  'SUSTAINABILITY_MATRIX_APPROVED',
-  'SUSTAINABILITY_MATRIX_AND_ACTION_PLAN_COMPLETED',
-  'ACTION_PLAN_SUBMITTED',
-  'CLUSTER_EXPERT_APPROVED',
-  'DETAILED_APPRAISAL_SUBMITTED',
-  'DETAILED_APPRAISAL_APPROVAL_BY_SDE',
-  'DETAILED_APPRAISAL_CE_COMMENTS_SUBMITTED',
-  'DETAILED_APPRAISAL_APPROVAL_BY_HO_MAKER',
-  'DETAILED_APPRAISAL_APPROVAL_BY_HO_CHECKER',
-  'DOCUMENTATION_OF_IA',
-])
 
 // Every File instance picked across all file-typed fields, tagged with the
 // field name so DocUpload can later show which slot each file came from.
@@ -101,45 +63,8 @@ export default function BseCandidate() {
     return { ...p, [name]: v }
   }), [])
 
-  // Only IAs whose In-Principle Approval is cleared (any post-L1 stage)
-  // are eligible for BSE proposal. Single `useIAs()` fetch + client-side
-  // `currentStage` filter — see the comment above the substage set for
-  // why we moved off `useRegistrationsByStages`. The returned rows are
-  // already the wrapped shape from `useIAs` (`{ id, name, raw, … }`),
-  // so we normalise from `.raw` where the underlying DTO fields live.
-  const iasQ = useIAs()
-  const approvedIAs = useMemo(() => {
-    const rows = iasQ.data || []
-    return rows
-      .filter((r) => {
-        if (!r || r.id == null) return false
-        // Two-track eligibility, matching what `iaFromDto` calls L1-cleared:
-        //   1. `currentStage` sits in one of the post-L1 sub-stages (new
-        //      workflow, backend keeps this in sync).
-        //   2. Legacy fallback — record predates the sub-stage tracking
-        //      but carries the old boolean `isSidbeApproved = true`.
-        //      Without this fallback, IAs that were L1-approved before
-        //      the stage column was added silently drop out of the
-        //      dropdown even though the server-side by-stage endpoint
-        //      (the old fetch path) would have surfaced them.
-        const stage = r.currentStage || stripStageDot(r.raw?.currentStage)
-        if (stage && BSE_ELIGIBLE_SUBSTAGES.has(stage)) return true
-        if (r.raw?.isSidbeApproved === true) return true
-        return false
-      })
-      .map((r) => ({
-        id: r.id,
-        name: r.raw?.industryAssociationName || r.name || String(r.id),
-        state: r.raw?.state || r.state || '',
-        district: r.raw?.district || r.district || '',
-        raw: r.raw || r,
-      }))
-    // Stable key so a re-fetch returning the same rows doesn't spawn a
-    // fresh reference and thrash the schema/dropdown option identity.
-    // Includes both the sub-stage (new workflow) and the legacy
-    // `isSidbeApproved` flag so either signal changing forces a rebuild.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(iasQ.data || []).map((r) => `${r?.id}:${r?.currentStage || r?.raw?.currentStage || ''}:${r?.raw?.isSidbeApproved ? 'A' : '_'}`).join('|')])
+  // IAs past In-Principle (L1) approval — see useBseEligibleIAs.
+  const { data: approvedIAs } = useBseEligibleIAs()
 
   // "Offer Letter Vendor" dropdown — sourced from GET /vendor/dropdown
   // (2026-12-07 switch). Response rows are `{ id, vendorId, vendorName }`;

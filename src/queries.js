@@ -49,6 +49,7 @@ import {
   listMyIndustryAssociations,
   createBseRecommendation,
   updateBseRecommendation,
+  reassignBseIa,
   fromDto as bseFromDto,
 } from './apis/bseRecommendations'
 import {
@@ -784,6 +785,20 @@ export function useUpdateBse() {
     onSuccess: (updated, { id }) => {
       if (updated) qc.setQueryData(keys.bse.detail(id), updated)
       qc.invalidateQueries({ queryKey: keys.bse.all })
+    },
+  })
+}
+
+// Move a BSE to a different IA. Clears IA mapping on the backend, so every
+// BSE list (HO, GT, agency) is refreshed along with the detail.
+export function useReassignBseIa() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, registrationId }) => reassignBseIa(id, registrationId),
+    onSuccess: (updated, { id }) => {
+      if (updated) qc.setQueryData(keys.bse.detail(id), updated)
+      qc.invalidateQueries({ queryKey: keys.bse.all })
+      qc.invalidateQueries({ queryKey: ['bse-recommendations'] })
     },
   })
 }

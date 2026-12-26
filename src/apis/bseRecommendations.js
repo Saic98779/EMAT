@@ -65,6 +65,22 @@ export function updateBseRecommendation(id, patch, { signal } = {}) {
   })
 }
 
+// PATCH /bse-recommendations/{id}/ia — move the BSE to a different IA.
+// Backend resets `iaMapped` and `iaSelected` to false, so HO Maker has to map
+// the BSE again for the new IA. One IA per BSE for now (no multi-IA yet).
+export function reassignBseIa(id, registrationId, { signal } = {}) {
+  if (id == null || id === '' || id === 'undefined' || id === 'null') {
+    return Promise.reject(new Error(
+      'BSE recommendation id is missing — refresh the page and open this candidate from the queue again.',
+    ))
+  }
+  return apiFetch(`${PATH}/${encodeURIComponent(id)}/ia`, {
+    method: 'PATCH',
+    body: { registrationId: Number(registrationId) },
+    signal,
+  })
+}
+
 // GET /bse-recommendations/search?bseName=…
 // Backend enforces `bseName` (not `name` / `query`) — a 400 comes back if
 // the param is missing or renamed. Case-insensitive contains-match on the

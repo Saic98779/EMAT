@@ -8,8 +8,10 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SaveIcon from '@mui/icons-material/Save'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import { SectionCard } from '../../components/shared'
 import DocUpload from '../../components/DocUpload'
+import ChangeIaDialog from '../../components/ChangeIaDialog'
 import { useBse, useUpdateBse } from '../../queries'
 import {
   toUpdatePayload, fromDto, committeeDecisionOf, isCommitteeSelected, decisionDate, todayIso,
@@ -54,6 +56,7 @@ export default function HoBseReview() {
   const view = useMemo(() => (dto ? fromDto(dto) : null), [dto])
 
   const [toast, setToast] = useState({ severity: '', msg: '' })
+  const [changeIaOpen, setChangeIaOpen] = useState(false)
 
   // Save handlers are `useCallback` so child components never see a fresh
   // prop identity between keystrokes.
@@ -136,6 +139,13 @@ export default function HoBseReview() {
             <Typography variant="body2" color="text.secondary">
               Submitted {view.submitted} · Industry Association: {view.ia}
             </Typography>
+            <Button
+              size="small" variant="outlined" startIcon={<SwapHorizIcon />}
+              onClick={() => setChangeIaOpen(true)}
+              sx={{ textTransform: 'none' }}
+            >
+              Change IA
+            </Button>
           </Stack>
         </CardContent>
       </Card>
@@ -153,7 +163,9 @@ export default function HoBseReview() {
               // UAT 2026-12-17 — gate committee section on HO save.
               hoRecommendationSaved={!!dto.hoRecommendation}
             />
-            {onboardingOpen && <OnboardingBlock initial={dto} onSave={saveOnboarding} />}
+            {/* Keyed on the IA so a Change IA (which resets IA Mapped on the
+                backend) remounts the block with the fresh values. */}
+            {onboardingOpen && <OnboardingBlock key={dto.registrationId} initial={dto} onSave={saveOnboarding} />}
             {committeeSelected && !onboardingOpen && (
               <Alert severity="info">
                 Attach the Minutes of Meeting above and save the committee decision to enter the
@@ -172,6 +184,15 @@ export default function HoBseReview() {
           </Stack>
         </Grid>
       </Grid>
+
+      <ChangeIaDialog
+        open={changeIaOpen}
+        onClose={() => setChangeIaOpen(false)}
+        bseId={uuid}
+        currentIaId={dto.registrationId}
+        currentIaName={view.ia}
+        onChanged={(ia) => setToast({ severity: 'success', msg: `Moved to ${ia.name}. Map the BSE again for this IA.` })}
+      />
 
       <Snackbar
         open={!!toast.msg}

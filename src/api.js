@@ -186,6 +186,11 @@ const ENDPOINT_PII_MAP = [
   // 4. UpdateBseRecommendationRequest (no registrationId)
   { method: 'PUT', matchPath: (p) => /^\/bse-recommendations\/.+$/.test(p),
     fields: ['vendorId', 'userId', 'mobileNumber', 'emailId'] },
+  // 4a. ReassignBseIaRequest — PATCH /bse-recommendations/{id}/ia.
+  //     `registrationId` is the same PII-encrypted FK as on create (swagger
+  //     types it int64 for both). Live-tested 2026-12-26: encrypted → 200.
+  { method: 'PATCH', matchPath: (p) => /^\/bse-recommendations\/[^/]+\/ia$/.test(p),
+    fields: ['registrationId'] },
 
   // 5. CreateIndustryAssociationRegistrationRequest
   //    Doc lists top-level fields. Backend also enforces PII on the
