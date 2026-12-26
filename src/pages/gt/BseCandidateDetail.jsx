@@ -147,7 +147,7 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
           <Typography variant="overline" color="text.secondary" display="block">Offer letter vendor</Typography>
           <Grid container spacing={2} sx={{ mt: 0 }}>
             <Field label="Vendor" value={dto.vendorName} />
-            <Field label="Manpower Agency user" value={dto.userName} />
+            <Field label="Vendor company name" value={dto.userName} />
             <Field label="Selected for this IA" value={dto.iaSelected == null ? '—' : dto.iaSelected ? 'Yes' : 'No'} />
           </Grid>
 
