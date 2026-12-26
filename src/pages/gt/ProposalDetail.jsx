@@ -217,7 +217,7 @@ export default function ProposalDetail({ backPath = '/gt/ias' }) {
                   L2"): render the editable form for review + L2 sign-off.
                 – Stage 2 (Approved): read-only IA + appraisal. */}
             {isSde && ia.stage === 1 && ia.appraisal ? (
-              <SectionCard title="Detailed appraisal & Due Diligence" subtitle="Modify the fields submitted by the Field Manager and add your Due Diligence comments. Saves via PUT to the appraisal.">
+              <SectionCard title="Detailed Appraisal & Due Diligence" subtitle="Modify the fields submitted by the Field Manager and add your Due Diligence comments. Saves via PUT to the appraisal.">
                 <AppraisalForm
                   registrationId={ia.id}
                   onSaved={(msg, severity) => setToast({ severity, msg })}
@@ -251,7 +251,7 @@ export default function ProposalDetail({ backPath = '/gt/ias' }) {
               />
             )}
             <DocUpload registrationId={ia.id} readOnly={isClusterExpert} />
-            <SectionCard title="Appraisal trail">
+            <SectionCard title="Appraisal Trail">
             <Stack spacing={0}>
               {ia.trail.map((t, i) => (
                 <Stack key={`${t.title}::${t.date}::${i}`} direction="row" spacing={2}>
@@ -472,28 +472,28 @@ function RegistrationDetailsResolved({ ia }) {
 function RegistrationDetails({ ia }) {
   const r = ia.raw || {}
   return (
-    <SectionCard title="Registration details">
+    <SectionCard title="Registration Details">
       <Stack spacing={2}>
         <Group title="Identity">
-          <Row label="Association name" value={fmt(r.industryAssociationName)} span={{ xs: 12, sm: 8 }} />
+          <Row label="Association Name" value={fmt(r.industryAssociationName)} span={{ xs: 12, sm: 8 }} />
           <Row label="Type" value={fmt(r.iaType)} span={{ xs: 12, sm: 4 }} />
           <Row label="Constitution" value={
             r.constitutionType === 'Other'
               ? `Other — ${fmt(r.constitutionOther)}`
               : fmt(r.constitutionType)
           } />
-          <Row label="Incorporation date" value={fmtDate(r.incorporationDate)} />
-          <Row label="SIDBI branch" value={fmt(r.sidbiBranch)} />
+          <Row label="Incorporation Date" value={fmtDate(r.incorporationDate)} />
+          <Row label="SIDBI Branch" value={fmt(r.sidbiBranch)} />
         </Group>
 
         <Group title="Address">
           <Row label="State" value={fmt(r.state)} />
           <Row label="District" value={fmt(r.district)} />
           <Row label="Pincode" value={fmt(r.pincode)} />
-          <Row label="Address proof" value={
+          <Row label="Address Proof" value={
             r.addressProofType ? `${r.addressProofType} · ${fmt(r.addressProof)}` : '—'
           } span={{ xs: 12, sm: 6 }} />
-          <Row label="ID proof" value={
+          <Row label="ID Proof" value={
             r.idProofType ? `${r.idProofType} · ${fmt(r.idProof)}` : '—'
           } span={{ xs: 12, sm: 6 }} />
         </Group>
@@ -513,48 +513,48 @@ function RegistrationDetails({ ia }) {
         </Group>
 
         <Group title="Cluster & MSME footprint">
-          <Row label="Mapped to a cluster" value={yesNo(r.mappedWithCluster)} />
-          <Row label="Cluster name" value={fmt(r.clusterName)} />
-          <Row label="Mapped to important district" value={yesNo(r.mappedWithImportantDistrict)} />
-          <Row label="MSMEs (without traders) in district" value={fmt(r.msmeCountWithoutTraders ?? r.districtMsmeCount)} />
-          <Row label="Active members > 200" value={yesNo(r.activeMembersAbove200)} />
-          <Row label="Active member count" value={fmt(r.activeMembersCount)} />
-          <Row label="Member directory available" value={yesNo(r.memberDirectoryAvailable)} />
+          <Row label="Mapped to a Cluster" value={yesNo(r.mappedWithCluster)} />
+          <Row label="Cluster Name" value={fmt(r.clusterName)} />
+          <Row label="Mapped to Important District" value={yesNo(r.mappedWithImportantDistrict)} />
+          <Row label="MSMEs (without traders) in District" value={fmt(r.msmeCountWithoutTraders ?? r.districtMsmeCount)} />
+          <Row label="Active Members > 200" value={yesNo(r.activeMembersAbove200)} />
+          <Row label="Active Member Count" value={fmt(r.activeMembersCount)} />
+          <Row label="Member Directory Available" value={yesNo(r.memberDirectoryAvailable)} />
           <Row label="Justification" value={fmt(r.justification)} span={12} />
         </Group>
 
         <Group title="Infrastructure & operations">
-          <Row label="Building type" value={fmt(r.buildingType)} />
-          <Row label="Declaration signed" value={yesNo(r.declarationSigned)} />
-          <Row label="IT infrastructure" value={yesNo(r.itInfrastructureAvailable)} />
-          <Row label="Infra details" value={fmt(r.infrastructureType)} span={{ xs: 12, sm: 8 }} />
-          <Row label="Secretariat staff" value={yesNo(r.secretariatStaffAvailable)} />
+          <Row label="Building Type" value={fmt(r.buildingType)} />
+          <Row label="Declaration Signed" value={yesNo(r.declarationSigned)} />
+          <Row label="IT Infrastructure" value={yesNo(r.itInfrastructureAvailable)} />
+          <Row label="Infra Details" value={fmt(r.infrastructureType)} span={{ xs: 12, sm: 8 }} />
+          <Row label="Secretariat Staff" value={yesNo(r.secretariatStaffAvailable)} />
           <Row label="Website" value={yesNo(r.websiteAvailable)} />
           <Row label="Website URL" value={fmt(r.websiteUrl)} span={{ xs: 12, sm: 8 }} />
-          <Row label="Paid services" value={yesNo(r.paidServicesAvailable)} />
-          <Row label="Adverse remarks" value={yesNo(r.adverseRemarksAvailable)} />
-          <Row label="Adverse details" value={fmt(r.adverseRemarks)} span={12} />
+          <Row label="Paid Services" value={yesNo(r.paidServicesAvailable)} />
+          <Row label="Adverse Remarks" value={yesNo(r.adverseRemarksAvailable)} />
+          <Row label="Adverse Details" value={fmt(r.adverseRemarks)} span={12} />
         </Group>
 
         <Group title="Selection & willingness">
-          <Row label="Basis of selection" value={fmt(r.selectionCriteria)} span={12} />
-          <Row label="Worked with SIDBI before" value={yesNo(r.workedWithSidbiBefore)} />
-          <Row label="Willingness comments" value={fmt(r.willingnessComments)} span={{ xs: 12, sm: 8 }} />
+          <Row label="Basis of Selection" value={fmt(r.selectionCriteria)} span={12} />
+          <Row label="Worked with SIDBI Before" value={yesNo(r.workedWithSidbiBefore)} />
+          <Row label="Willingness Comments" value={fmt(r.willingnessComments)} span={{ xs: 12, sm: 8 }} />
         </Group>
 
         <Group title="Grant & envisaged impact">
-          <Row label="Grant proposed" value={fmtLakhs(r.grantProposed)} />
-          <Row label="Grant details" value={fmt(r.grantDetails)} span={{ xs: 12, sm: 8 }} />
-          <Row label="Envisaged output" value={fmt(r.envisagedOutput)} span={12} />
-          <Row label="Envisaged outcome" value={fmt(r.envisagedOutcome)} span={12} />
-          <Row label="Envisaged impact" value={fmt(r.envisagedImpact)} span={12} />
+          <Row label="Grant Proposed" value={fmtLakhs(r.grantProposed)} />
+          <Row label="Grant Details" value={fmt(r.grantDetails)} span={{ xs: 12, sm: 8 }} />
+          <Row label="Envisaged Output" value={fmt(r.envisagedOutput)} span={12} />
+          <Row label="Envisaged Outcome" value={fmt(r.envisagedOutcome)} span={12} />
+          <Row label="Envisaged Impact" value={fmt(r.envisagedImpact)} span={12} />
         </Group>
 
         <Group title="SDE assignment & metadata">
           <Row label="Assigned SDE" value={fmt(r.sde)} span={{ xs: 12, sm: 8 }} />
-          <Row label="SIDBI approved" value={yesNo(r.isSidbeApproved)} />
-          <Row label="Approved by" value={fmt(r.sidbeApprovedByUsername)} />
-          <Row label="Created by" value={fmt(r.createdBy)} />
+          <Row label="SIDBI Approved" value={yesNo(r.isSidbeApproved)} />
+          <Row label="Approved By" value={fmt(r.sidbeApprovedByUsername)} />
+          <Row label="Created By" value={fmt(r.createdBy)} />
           <Row label="Created" value={fmtDate(r.createdAt)} />
           <Row label="Updated" value={fmtDate(r.updatedAt)} />
         </Group>
@@ -572,38 +572,38 @@ function AppraisalDetails({ appraisal }) {
       <Stack spacing={2}>
         <Group title="CIBIL">
           <Row label="Report ref no." value={fmt(a.cibilReportReferenceNo)} />
-          <Row label="Report date" value={fmtDate(a.cibilReportDate)} />
+          <Row label="Report Date" value={fmtDate(a.cibilReportDate)} />
           <Row label="Ranking" value={fmt(a.cibilRanking)} />
           <Row label="Remarks" value={fmt(a.cibilRemarks)} span={12} />
-          <Row label="Beneficial owner CIBIL remarks" value={fmt(a.beneficialOwnerCibilRemarks)} span={12} />
+          <Row label="Beneficial Owner CIBIL Remarks" value={fmt(a.beneficialOwnerCibilRemarks)} span={12} />
         </Group>
 
         <Group title="SMART report">
           <Row label="Report ref no." value={fmt(a.smartReportReferenceNo)} />
-          <Row label="Report date" value={fmtDate(a.smartReportDate)} />
+          <Row label="Report Date" value={fmtDate(a.smartReportDate)} />
           <Row label="Remarks" value={fmt(a.smartReportRemarks)} span={{ xs: 12, sm: 6 }} />
-          <Row label="Beneficial owner SMART remarks" value={fmt(a.beneficialOwnerSmartRemarks)} span={12} />
+          <Row label="Beneficial Owner SMART Remarks" value={fmt(a.beneficialOwnerSmartRemarks)} span={12} />
         </Group>
 
         <Group title="Statutory checks">
-          <Row label="NGO Darpan number" value={fmt(a.ngoDarpanNumber)} />
-          <Row label="NABARD blacklisted" value={yesNo(a.nabardBlacklisted)} />
-          <Row label="Web search verified" value={yesNo(a.webSearchVerified)} />
-          <Row label="Web search document" value={fmt(a.webSearchDocument)} span={{ xs: 12, sm: 8 }} />
+          <Row label="NGO Darpan Number" value={fmt(a.ngoDarpanNumber)} />
+          <Row label="NABARD Blacklisted" value={yesNo(a.nabardBlacklisted)} />
+          <Row label="Web Search Verified" value={yesNo(a.webSearchVerified)} />
+          <Row label="Web Search Document" value={fmt(a.webSearchDocument)} span={{ xs: 12, sm: 8 }} />
         </Group>
 
         <Group title="Sector & scope">
-          <Row label="Major sources of income" value={fmt(a.majorSourcesOfIncome)} span={12} />
-          <Row label="Activities last year" value={fmt(a.activitiesLastYear)} span={12} />
-          <Row label="Top three sectors & key problems" value={fmtSectors(a.topThreeSectors)} span={12} />
-          <Row label="Financing scope" value={fmt(a.financingScope)} span={{ xs: 12, sm: 6 }} />
-          <Row label="Project location" value={fmt(a.projectLocation)} span={{ xs: 12, sm: 6 }} />
+          <Row label="Major Sources of Income" value={fmt(a.majorSourcesOfIncome)} span={12} />
+          <Row label="Activities Last Year" value={fmt(a.activitiesLastYear)} span={12} />
+          <Row label="Top Three Sectors & Key Problems" value={fmtSectors(a.topThreeSectors)} span={12} />
+          <Row label="Financing Scope" value={fmt(a.financingScope)} span={{ xs: 12, sm: 6 }} />
+          <Row label="Project Location" value={fmt(a.projectLocation)} span={{ xs: 12, sm: 6 }} />
         </Group>
 
         <Group title="IA readiness">
-          <Row label="Formalization comments" value={fmt(a.formalizationComments)} span={12} />
-          <Row label="Referral arrangement comments" value={fmt(a.referralArrangementComments)} span={12} />
-          <Row label="BSE readiness comments" value={fmt(a.bseReadinessComments)} span={12} />
+          <Row label="Formalization Comments" value={fmt(a.formalizationComments)} span={12} />
+          <Row label="Referral Arrangement Comments" value={fmt(a.referralArrangementComments)} span={12} />
+          <Row label="BSE Readiness Comments" value={fmt(a.bseReadinessComments)} span={12} />
         </Group>
 
         <Group title="Cluster Expert">
@@ -614,20 +614,20 @@ function AppraisalDetails({ appraisal }) {
         </Group>
 
         <Group title="Budget & terms">
-          <Row label="Financial year" value={fmtFinancialYear(a.financialYear)} />
-          <Row label="Budget allocated" value={fmtMoney(a.budgetAllocated)} />
-          <Row label="Utilized amount" value={fmtMoney(a.utilizedAmount)} />
-          <Row label="Available budget" value={fmtMoney(a.availableBudget)} />
-          <Row label="DoP date" value={fmtDate(a.dopDate)} />
-          <Row label="Terms & conditions" value={fmt(a.termsAndConditions)} span={12} />
+          <Row label="Financial Year" value={fmtFinancialYear(a.financialYear)} />
+          <Row label="Budget Allocated" value={fmtMoney(a.budgetAllocated)} />
+          <Row label="Utilized Amount" value={fmtMoney(a.utilizedAmount)} />
+          <Row label="Available Budget" value={fmtMoney(a.availableBudget)} />
+          <Row label="DoP Date" value={fmtDate(a.dopDate)} />
+          <Row label="Terms & Conditions" value={fmt(a.termsAndConditions)} span={12} />
         </Group>
 
         <Group title="Recommendation">
           <Row label="Recommendation" value={fmt(a.recommendation)} />
           <Row label="Remarks" value={fmt(a.recommendationRemarks)} span={{ xs: 12, sm: 8 }} />
-          <Row label="SIDBI approved (L2)" value={yesNo(a.isSidbeApproved)} />
-          <Row label="Approved by" value={fmt(a.sidbeApprovedByUsername)} />
-          <Row label="Created by" value={fmt(a.createdBy)} />
+          <Row label="SIDBI Approved (L2)" value={yesNo(a.isSidbeApproved)} />
+          <Row label="Approved By" value={fmt(a.sidbeApprovedByUsername)} />
+          <Row label="Created By" value={fmt(a.createdBy)} />
           <Row label="Updated" value={fmtDate(a.updatedAt)} />
         </Group>
       </Stack>

@@ -58,14 +58,14 @@ export default function ClusterExpertDashboard() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error.message || 'Failed to load applications'}</Alert>}
 
       <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="doc" value={ias.length} label="Total applications" accent="primary" /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending.length} label="Awaiting your comments" accent="warning" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="doc" value={ias.length} label="Total Applications" accent="primary" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending.length} label="Awaiting Your Comments" accent="warning" /></Grid>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={commented.length} label="Commented" accent="success" /></Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Awaiting your comments" subtitle="Appraisals submitted by the Field Manager.">
+          <SectionCard title="Awaiting Your Comments" subtitle="Appraisals submitted by the Field Manager.">
             {isLoading && ias.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>
             ) : pending.length === 0 ? (
@@ -76,7 +76,7 @@ export default function ClusterExpertDashboard() {
           </SectionCard>
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
-          <SectionCard title="Already commented" subtitle="Your remarks are on record.">
+          <SectionCard title="Already Commented" subtitle="Your remarks are on record.">
             {commented.length === 0
               ? <Typography color="text.secondary">No comments recorded yet.</Typography>
               : <Stack divider={<Divider />}>{commented.map(row)}</Stack>}

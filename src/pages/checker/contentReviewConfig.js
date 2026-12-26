@@ -13,11 +13,11 @@
 //   full      — when true, take the whole 12-col row (multiline defaults to full)
 
 const AUDIT_FIELDS = [
-  { key: 'createdBy',  label: 'Submitted by' },
-  { key: 'createdAt',  label: 'Submitted on', type: 'datetime' },
-  { key: 'updatedBy',  label: 'Last updated by' },
-  { key: 'updatedAt',  label: 'Last updated on', type: 'datetime' },
-  { key: 'approvedDate', label: 'Approved on', type: 'date' },
+  { key: 'createdBy',  label: 'Submitted By' },
+  { key: 'createdAt',  label: 'Submitted On', type: 'datetime' },
+  { key: 'updatedBy',  label: 'Last Updated By' },
+  { key: 'updatedAt',  label: 'Last Updated On', type: 'datetime' },
+  { key: 'approvedDate', label: 'Approved On', type: 'date' },
 ]
 
 const audit = () => ({ title: 'Audit', fields: AUDIT_FIELDS })
@@ -39,17 +39,17 @@ export const CONTENT_REVIEW_TYPES = {
         fields: [
           { key: 'topic',       label: 'Topic' },
           { key: 'chapterNo',   label: 'Chapter No.' },
-          { key: 'subjectLine', label: 'Subject line' },
-          { key: 'proposedPublishDate', label: 'Proposed publish date', type: 'date' },
-          { key: 'bulkMessaging', label: 'Bulk messaging', type: 'chips' },
+          { key: 'subjectLine', label: 'Subject Line' },
+          { key: 'proposedPublishDate', label: 'Proposed Publish Date', type: 'date' },
+          { key: 'bulkMessaging', label: 'Bulk Messaging', type: 'chips' },
         ],
       },
       {
         title: 'Content',
         fields: [
-          { key: 'relevanceOfTopic', label: 'Relevance of the topic', type: 'multiline' },
-          { key: 'briefOfContent',   label: 'Brief of the content',   type: 'multiline' },
-          { key: 'mainContent',      label: 'Main content',           type: 'multiline' },
+          { key: 'relevanceOfTopic', label: 'Relevance of the Topic', type: 'multiline' },
+          { key: 'briefOfContent',   label: 'Brief of the Content',   type: 'multiline' },
+          { key: 'mainContent',      label: 'Main Content',           type: 'multiline' },
           { key: 'attachment',       label: 'Attachment',             type: 'link' },
         ],
       },
@@ -72,16 +72,16 @@ export const CONTENT_REVIEW_TYPES = {
         title: 'Overview',
         fields: [
           { key: 'topic',            label: 'Topic' },
-          { key: 'moduleName',       label: 'Module name' },
-          { key: 'placementOfModule', label: 'Placement of the module' },
+          { key: 'moduleName',       label: 'Module Name' },
+          { key: 'placementOfModule', label: 'Placement of the Module' },
         ],
       },
       {
         title: 'Content',
         fields: [
-          { key: 'relevanceOfTopic', label: 'Relevance / rationale', type: 'multiline' },
-          { key: 'briefOfContent',   label: 'Brief of the content',  type: 'multiline' },
-          { key: 'mainContent',      label: 'Main content',          type: 'multiline' },
+          { key: 'relevanceOfTopic', label: 'Relevance / Rationale', type: 'multiline' },
+          { key: 'briefOfContent',   label: 'Brief of the Content',  type: 'multiline' },
+          { key: 'mainContent',      label: 'Main Content',          type: 'multiline' },
           { key: 'link',             label: 'Link',                  type: 'link' },
           { key: 'attachment',       label: 'Attachment',            type: 'link' },
         ],
@@ -97,25 +97,25 @@ export const CONTENT_REVIEW_TYPES = {
     detailRoute: (id) => `/checker/bulk-broadcast/${id}`,
     columns: [
       { key: 'topic',             label: 'Topic' },
-      { key: 'dateOfBroadcast',   label: 'Broadcast on', type: 'date' },
+      { key: 'dateOfBroadcast',   label: 'Broadcast On', type: 'date' },
       { key: 'broadcastThrough',  label: 'Channel' },
     ],
     sections: [
       {
-        title: 'Broadcast details',
+        title: 'Broadcast Details',
         fields: [
           { key: 'topic',              label: 'Topic' },
-          { key: 'subjectLine',        label: 'Subject line' },
-          { key: 'dateOfBroadcast',    label: 'Date of broadcast', type: 'date' },
-          { key: 'broadcastThrough',   label: 'Broadcast through' },
-          { key: 'relevanceOfTopic',   label: 'Relevance of the topic', type: 'multiline' },
-          { key: 'sampleForBroadcast', label: 'Sample for the broadcast', type: 'multiline' },
+          { key: 'subjectLine',        label: 'Subject Line' },
+          { key: 'dateOfBroadcast',    label: 'Date of Broadcast', type: 'date' },
+          { key: 'broadcastThrough',   label: 'Broadcast Through' },
+          { key: 'relevanceOfTopic',   label: 'Relevance of the Topic', type: 'multiline' },
+          { key: 'sampleForBroadcast', label: 'Sample for the Broadcast', type: 'multiline' },
         ],
       },
       {
         title: 'Message',
         fields: [
-          { key: 'mainContent', label: 'Main content', type: 'multiline' },
+          { key: 'mainContent', label: 'Main Content', type: 'multiline' },
           { key: 'link',        label: 'Link',        type: 'link' },
           { key: 'attachment',  label: 'Attachment',  type: 'link' },
         ],
@@ -137,19 +137,19 @@ export const CONTENT_REVIEW_TYPES = {
     ],
     sections: [
       {
-        title: 'Thread details',
+        title: 'Thread Details',
         fields: [
           { key: 'topic',            label: 'Topic' },
           { key: 'theme',            label: 'Theme' },
           { key: 'globalOrOnlyMembers', label: 'Visibility' },
-          { key: 'relevanceOfTopic', label: 'Relevance of the topic', type: 'multiline' },
+          { key: 'relevanceOfTopic', label: 'Relevance of the Topic', type: 'multiline' },
         ],
       },
       {
         title: 'Schedule',
         fields: [
-          { key: 'startDate', label: 'Start date', type: 'date' },
-          { key: 'endDate',   label: 'End date',   type: 'date' },
+          { key: 'startDate', label: 'Start Date', type: 'date' },
+          { key: 'endDate',   label: 'End Date',   type: 'date' },
         ],
       },
       audit(),
@@ -168,12 +168,12 @@ export const CONTENT_REVIEW_TYPES = {
     ],
     sections: [
       {
-        title: 'Entry details',
+        title: 'Entry Details',
         fields: [
           { key: 'topic',            label: 'Topic' },
-          { key: 'relevanceOfTopic', label: 'Relevance of the topic', type: 'multiline' },
-          { key: 'startDate',        label: 'Start date', type: 'date' },
-          { key: 'endDate',          label: 'End date',   type: 'date' },
+          { key: 'relevanceOfTopic', label: 'Relevance of the Topic', type: 'multiline' },
+          { key: 'startDate',        label: 'Start Date', type: 'date' },
+          { key: 'endDate',          label: 'End Date',   type: 'date' },
         ],
       },
       audit(),
@@ -192,12 +192,12 @@ export const CONTENT_REVIEW_TYPES = {
     ],
     sections: [
       {
-        title: 'Pop-up details',
+        title: 'Pop-up Details',
         fields: [
           { key: 'topic',            label: 'Topic' },
-          { key: 'relevanceOfPopUp', label: 'Relevance of the pop-up', type: 'multiline' },
-          { key: 'startDate',        label: 'Start date', type: 'date' },
-          { key: 'endDate',          label: 'End date',   type: 'date' },
+          { key: 'relevanceOfPopUp', label: 'Relevance of the Pop-up', type: 'multiline' },
+          { key: 'startDate',        label: 'Start Date', type: 'date' },
+          { key: 'endDate',          label: 'End Date',   type: 'date' },
           { key: 'attachments',      label: 'Attachments', type: 'link' },
         ],
       },
@@ -218,14 +218,14 @@ export const CONTENT_REVIEW_TYPES = {
     ],
     sections: [
       {
-        title: 'Survey details',
+        title: 'Survey Details',
         fields: [
           { key: 'topic',            label: 'Topic' },
           { key: 'sample',           label: 'Sample of the Survey', type: 'multiline' },
-          { key: 'startDate',        label: 'Survey start date', type: 'date' },
-          { key: 'endDate',          label: 'Survey end date',   type: 'date' },
-          { key: 'bulkMessaging',    label: 'Bulk messaging', type: 'chips' },
-          { key: 'relevanceOfTopic', label: 'Relevance of the topic', type: 'multiline' },
+          { key: 'startDate',        label: 'Survey Start Date', type: 'date' },
+          { key: 'endDate',          label: 'Survey End Date',   type: 'date' },
+          { key: 'bulkMessaging',    label: 'Bulk Messaging', type: 'chips' },
+          { key: 'relevanceOfTopic', label: 'Relevance of the Topic', type: 'multiline' },
         ],
       },
       {
@@ -254,16 +254,16 @@ export const CONTENT_REVIEW_TYPES = {
     ],
     sections: [
       {
-        title: 'BDSP identity',
+        title: 'BDSP Identity',
         fields: [
           { key: 'nameOfBdsp', label: 'Name of BDSP' },
           { key: 'theme',      label: 'Theme' },
-          { key: 'rationaleForOnboarding', label: 'Rationale for onboarding', type: 'multiline' },
-          { key: 'areaOfServiceExpertise', label: 'Area of service / expertise' },
+          { key: 'rationaleForOnboarding', label: 'Rationale for Onboarding', type: 'multiline' },
+          { key: 'areaOfServiceExpertise', label: 'Area of Service / Expertise' },
         ],
       },
       {
-        title: 'Location & contact',
+        title: 'Location & Contact',
         fields: [
           { key: 'state',    label: 'State' },
           { key: 'district', label: 'District' },
@@ -294,7 +294,7 @@ export const CONTENT_REVIEW_TYPES = {
         ],
       },
       {
-        title: 'Year-1 activities',
+        title: 'Year-1 Activities',
         fields: [
           { key: 'activities', label: 'Activities', type: 'activities' },
         ],
@@ -318,8 +318,8 @@ export const CONTENT_REVIEW_TYPES = {
       {
         title: 'Identity',
         fields: [
-          { key: 'bdsProviderName', label: 'BDS provider name' },
-          { key: 'doi',             label: 'Date of incorporation', type: 'date' },
+          { key: 'bdsProviderName', label: 'BDS Provider Name' },
+          { key: 'doi',             label: 'Date of Incorporation', type: 'date' },
           { key: 'constitution',    label: 'Constitution' },
           { key: 'iaNature',        label: 'Nature of IA' },
           { key: 'sector',          label: 'Sector' },
@@ -331,55 +331,55 @@ export const CONTENT_REVIEW_TYPES = {
           { key: 'address',  label: 'Address', type: 'multiline' },
           { key: 'state',    label: 'State' },
           { key: 'district', label: 'District' },
-          { key: 'pinCode',  label: 'PIN code' },
+          { key: 'pinCode',  label: 'PIN Code' },
         ],
       },
       {
-        title: 'Coverage & membership',
+        title: 'Coverage & Membership',
         fields: [
-          { key: 'noOfOffices',              label: 'Number of offices',                type: 'number' },
-          { key: 'catTo242IdenClusterFlag',  label: '242-identified cluster',           type: 'yesNo' },
-          { key: 'clusterName',              label: 'Cluster name' },
-          { key: 'otherClusterIndusIa',      label: 'Other cluster / IA' },
-          { key: 'totIaMembers',             label: 'Total IA members',                 type: 'number' },
-          { key: 'totMsmeIaMembers',         label: 'Total MSME IA members',            type: 'number' },
-          { key: 'ownAssociationIaFlag',     label: 'Runs own association / IA',        type: 'yesNo' },
+          { key: 'noOfOffices',              label: 'Number of Offices',                type: 'number' },
+          { key: 'catTo242IdenClusterFlag',  label: '242-identified Cluster',           type: 'yesNo' },
+          { key: 'clusterName',              label: 'Cluster Name' },
+          { key: 'otherClusterIndusIa',      label: 'Other Cluster / IA' },
+          { key: 'totIaMembers',             label: 'Total IA Members',                 type: 'number' },
+          { key: 'totMsmeIaMembers',         label: 'Total MSME IA Members',            type: 'number' },
+          { key: 'ownAssociationIaFlag',     label: 'Runs Own Association / IA',        type: 'yesNo' },
         ],
       },
       {
         title: 'Infrastructure',
         fields: [
-          { key: 'availOfItInfra',            label: 'IT infrastructure',               type: 'yesNo' },
-          { key: 'availOfSecretariatStaffFlag', label: 'Secretariat staff',             type: 'yesNo' },
+          { key: 'availOfItInfra',            label: 'IT Infrastructure',               type: 'yesNo' },
+          { key: 'availOfSecretariatStaffFlag', label: 'Secretariat Staff',             type: 'yesNo' },
         ],
       },
       {
         title: 'Contacts',
         fields: [
-          { key: 'mainExecutiveName',   label: 'Main executive name' },
-          { key: 'executiveContactNo',  label: 'Executive contact number' },
-          { key: 'nodalContactName',    label: 'Nodal contact name' },
-          { key: 'contactNumber',       label: 'Nodal contact number' },
+          { key: 'mainExecutiveName',   label: 'Main Executive Name' },
+          { key: 'executiveContactNo',  label: 'Executive Contact Number' },
+          { key: 'nodalContactName',    label: 'Nodal Contact Name' },
+          { key: 'contactNumber',       label: 'Nodal Contact Number' },
           { key: 'emailId',             label: 'Email ID' },
-          { key: 'areaOfExpertise',     label: 'Area of expertise', type: 'multiline' },
+          { key: 'areaOfExpertise',     label: 'Area of Expertise', type: 'multiline' },
         ],
       },
       {
         title: 'Performance',
         fields: [
-          { key: 'totLeadCasesGen',    label: 'Total lead cases generated', type: 'number' },
-          { key: 'casesSanctionedAmt', label: 'Cases sanctioned amount',    type: 'money' },
-          { key: 'casesDisbursedAmt',  label: 'Cases disbursed amount',     type: 'money' },
+          { key: 'totLeadCasesGen',    label: 'Total Lead Cases Generated', type: 'number' },
+          { key: 'casesSanctionedAmt', label: 'Cases Sanctioned Amount',    type: 'money' },
+          { key: 'casesDisbursedAmt',  label: 'Cases Disbursed Amount',     type: 'money' },
         ],
       },
       {
-        title: 'SIDBI mapping',
+        title: 'SIDBI Mapping',
         fields: [
-          { key: 'associateNameSidbiRoMappedWith', label: 'SIDBI RO mapped with' },
-          { key: 'associateNameSidbiBoMappedWith', label: 'SIDBI BO mapped with' },
-          { key: 'sidbiBseName',                   label: 'SIDBI BSE name' },
-          { key: 'bseContactNumber',               label: 'BSE contact number' },
-          { key: 'bseEmailId',                     label: 'BSE email ID' },
+          { key: 'associateNameSidbiRoMappedWith', label: 'SIDBI RO Mapped With' },
+          { key: 'associateNameSidbiBoMappedWith', label: 'SIDBI BO Mapped With' },
+          { key: 'sidbiBseName',                   label: 'SIDBI BSE Name' },
+          { key: 'bseContactNumber',               label: 'BSE Contact Number' },
+          { key: 'bseEmailId',                     label: 'BSE Email ID' },
         ],
       },
       audit(),

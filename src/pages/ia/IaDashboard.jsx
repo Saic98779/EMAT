@@ -32,13 +32,13 @@ export default function IaDashboard() {
       />
 
       <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="money" value={salaryRequests.length} label="Total requests" accent="primary" /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending} label="Awaiting Field Manager approval" accent="warning" /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={approved} label="Approved / disbursed" accent="success" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="money" value={salaryRequests.length} label="Total Requests" accent="primary" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending} label="Awaiting Field Manager Approval" accent="warning" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={approved} label="Approved / Disbursed" accent="success" /></Grid>
       </Grid>
 
       <Box mt={2.5}>
-        <SectionCard title="Recent requests" action={<Button size="small" endIcon={<EastIcon />} onClick={() => navigate('/ia/requests')}>All requests</Button>}>
+        <SectionCard title="Recent Requests" action={<Button size="small" endIcon={<EastIcon />} onClick={() => navigate('/ia/requests')}>All requests</Button>}>
           <Stack divider={<Divider />}>
             {salaryRequests.slice(0, 5).map((r) => (
               <Stack key={r.id} direction="row" alignItems="center" spacing={2} sx={{ py: 1.5 }}>

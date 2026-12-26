@@ -18,7 +18,7 @@ export function WaitingForYou({ queues }) {
   const waiting = queues.filter((q) => !q.query.error && q.count > 0)
 
   return (
-    <SectionCard title="Waiting for you">
+    <SectionCard title="Waiting for You">
       {failed.length > 0 && (
         <Alert severity="warning" sx={{ mb: 1.5 }}>
           Couldn&apos;t load: {failed.map((q) => q.label).join(', ')}.
@@ -57,7 +57,7 @@ export function IaPipeline({ query }) {
   const rest = ias.length - rows.reduce((sum, row) => sum + row.value, 0)
   if (rest > 0) rows.push({ label: 'No stage recorded', value: rest, total: ias.length })
   return (
-    <SectionCard title="Industry Associations by stage" subtitle={query.isLoading || query.error ? undefined : `${ias.length} in total`}>
+    <SectionCard title="Industry Associations by Stage" subtitle={query.isLoading || query.error ? undefined : `${ias.length} in total`}>
       {query.error ? (
         <Alert severity="warning">{query.error.message || "Couldn't load the Industry Associations."}</Alert>
       ) : query.isLoading ? (

@@ -46,7 +46,7 @@ function RecommendationPanel({ dto, onDone }) {
   })
 
   return (
-    <SubCard title="SDE — Your decision" accent="primary">
+    <SubCard title="SDE — Your Decision" accent="primary">
       <Grid container spacing={2}>
         <Grid size={12}>
           <TextField

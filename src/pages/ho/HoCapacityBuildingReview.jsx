@@ -82,7 +82,7 @@ function RecommendationPanel({ dto, sync, onDone }) {
   }
 
   return (
-    <SubCard title="HO Maker — Your decision" accent="primary">
+    <SubCard title="HO Maker — Your Decision" accent="primary">
       <Grid container spacing={2}>
         <Grid size={12}>
           <TextField
@@ -111,7 +111,7 @@ function RecommendationPanel({ dto, sync, onDone }) {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <TextField
-            fullWidth size="small" type="number" label="Value of service / Items supplied"
+            fullWidth size="small" type="number" label="Value of Service / Items Supplied"
             value={v.valueOfServiceItemsSupplied}
             onChange={set('valueOfServiceItemsSupplied')}
             InputProps={RUPEE}

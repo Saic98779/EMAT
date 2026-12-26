@@ -25,6 +25,7 @@ import BseDisbursals from './pages/bse/BseDisbursals'
 import RaiseDisbursal from './pages/bse/RaiseDisbursal'
 import BseCapexReimbursement from './pages/bse/BseCapexReimbursement'
 import BseCapacityBuilding from './pages/bse/BseCapacityBuilding'
+import BseProfile from './pages/bse/BseProfile'
 import GtCapexReview from './pages/gt/GtCapexReview'
 import GtCapacityBuildingReview from './pages/gt/GtCapacityBuildingReview'
 import ActionPlan from './pages/gt/ActionPlan'
@@ -323,6 +324,7 @@ export default function App() {
         <Route path="/bse/disbursals/new" element={<RaiseDisbursal />} />
         <Route path="/bse/capex/new" element={<BseCapexReimbursement />} />
         <Route path="/bse/capacity-building/new" element={<BseCapacityBuilding />} />
+        <Route path="/bse/profile" element={<BseProfile />} />
       </Route>
 
       {/* IA — Industry Association */}

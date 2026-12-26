@@ -30,7 +30,7 @@ import {
 const TABS = [
   { key: 'l1', label: 'In-Principle (L1)', icon: FactCheckOutlinedIcon, accent: 'warning' },
   { key: 'l2', label: 'Final Approval (L2)', icon: AssignmentTurnedInOutlinedIcon, accent: 'info' },
-  { key: 'bse', label: 'BSE — PMU review', icon: GroupsOutlinedIcon, accent: 'primary' },
+  { key: 'bse', label: 'BSE — PMU Review', icon: GroupsOutlinedIcon, accent: 'primary' },
 ]
 
 export default function ApprovalQueue() {
@@ -111,7 +111,7 @@ export default function ApprovalQueue() {
   return (
     <Box>
       <PageHeader
-        title="Approval queue"
+        title="Approval Queue"
         subtitle={
           totalPending === 0
             ? 'Nothing awaiting your review right now.'

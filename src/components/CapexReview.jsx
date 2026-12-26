@@ -45,16 +45,16 @@ function CapexNoteDetails({ dto }) {
             <Snippet label="Total" value={formatMoney(inv.totalAmount)} prefix="₹" strong />
             <Snippet label="Details of Items" value={inv.detailsOfItems || inv.eventOrExposureVisitName} span={{ xs: 12 }} />
             <Grid size={12}>
-              <FileGroup label="Invoice copy" dto={dto} files={inv.invoiceFile ? [inv.invoiceFile] : []} />
+              <FileGroup label="Invoice Copy" dto={dto} files={inv.invoiceFile ? [inv.invoiceFile] : []} />
             </Grid>
           </Grid>
         </SubCard>
       ))}
 
-      <SubCard title="Photographs & IA request letter">
+      <SubCard title="Photographs & IA Request Letter">
         <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}><FileGroup label="Photographs of CAPEX items" dto={dto} files={photos} /></Grid>
-          <Grid size={{ xs: 12, md: 6 }}><FileGroup label="IA reimbursement request letter" dto={dto} files={letters} /></Grid>
+          <Grid size={{ xs: 12, md: 6 }}><FileGroup label="Photographs of CAPEX Items" dto={dto} files={photos} /></Grid>
+          <Grid size={{ xs: 12, md: 6 }}><FileGroup label="IA Reimbursement Request Letter" dto={dto} files={letters} /></Grid>
         </Grid>
       </SubCard>
 
@@ -62,7 +62,7 @@ function CapexNoteDetails({ dto }) {
         <Grid container spacing={2.5}>
           <Snippet label="Grand Total (Σ Invoice Totals)" value={formatMoney(dto.totalAmount)} prefix="₹" strong />
           <Snippet label="Sanctioned (CAPEX split)" value={formatMoney(grantProposalQ.data?.grantProposedCapex ?? dto.sanctionedAmount)} prefix="₹" />
-          <Snippet label="Disbursed till Date" value={formatMoney(disbursedTillDateQ.data ?? dto.disbursedTillDate ?? 0)} prefix="₹" />
+          <Snippet label="Disbursed Till Date" value={formatMoney(disbursedTillDateQ.data ?? dto.disbursedTillDate ?? 0)} prefix="₹" />
           <Snippet label="Compliance" value={dto.preDisbursementCompliance} span={{ xs: 12 }} />
         </Grid>
       </SubCard>

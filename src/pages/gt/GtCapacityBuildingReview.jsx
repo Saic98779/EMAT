@@ -32,10 +32,10 @@ function EventReviewPanel({ dto, onDone }) {
   }
 
   return (
-    <SubCard title="Field Manager — Your decision" accent="primary">
+    <SubCard title="Field Manager — Your Decision" accent="primary">
       <TextField
         fullWidth multiline minRows={4} size="small" required
-        label="Comments on event organisation and its outcome and impact"
+        label="Comments on Event Organisation and Its Outcome and Impact"
         value={comments}
         onChange={(e) => setComments(e.target.value)}
         placeholder="How the event was organised, attendance, quality of delivery, outcomes observed, impact on IA members…"

@@ -96,7 +96,7 @@ export const diaEnhancementSchema = {
     // `dia-enhancement`, then PATCH the URL back onto the record (same
     // two-phase pattern DIA 3C Info Series uses).
     { n: 4, title: 'Attachment', fields: [
-      { name: 'attachment_path', label: 'Supporting document', type: 'file', span: 12, single: true,
+      { name: 'attachment_path', label: 'Supporting Document', type: 'file', span: 12, single: true,
         help: 'Enhancement notes, release change-log, screen recording, etc. Optional.' },
     ] },
   ],
@@ -119,7 +119,7 @@ export const capacityBuildingProgramSchema = {
         dependsOn: ['_ia_options'],
         optionsFrom: (v) => (Array.isArray(v._ia_options) ? v._ia_options : []),
         placeholder: 'Search an IA' },
-      { name: 'target_audience', label: 'Training/Workshop for', type: 'select', span: 6, required: true,
+      { name: 'target_audience', label: 'Training/Workshop For', type: 'select', span: 6, required: true,
         options: PARTICIPANT_TYPE_OPTIONS },
       { name: 'event_name', label: 'Name of the Event', type: 'text', span: 6, required: true },
     ] },
@@ -137,7 +137,7 @@ export const capacityBuildingProgramSchema = {
         required: true, rows: 3, max: 2000 },
     ] },
     { n: 3, title: 'DIA Linkage & Cost', fields: [
-      { name: 'part_of_dia', label: 'Whether the event is Part of DIA', type: 'yesno', span: 6, required: true },
+      { name: 'part_of_dia', label: 'Whether the Event Is Part of DIA', type: 'yesno', span: 6, required: true },
       { name: 'cost_intervention', label: 'DIA Cost / No Cost Intervention', type: 'select', span: 6, required: true,
         options: COST_INTERVENTION_OPTIONS },
       // Backend field is numeric (`associationContribution: number`), so capture
@@ -154,7 +154,7 @@ export const capacityBuildingProgramSchema = {
     ] },
     { n: 5, title: 'Reports & DIA Portal', fields: [
       { name: 'training_report_prepared', label: 'Training report prepared?', type: 'yesno', span: 6, required: true },
-      { name: 'training_report_path', label: 'Training report link / path', type: 'text', span: 6,
+      { name: 'training_report_path', label: 'Training Report Link / Path', type: 'text', span: 6,
         showIf: (v) => v.training_report_prepared === 'yes',
         placeholder: 'Paste a link or filename', max: 500 },
       { name: 'feedback_form_shared', label: 'Feedback form shared?', type: 'yesno', span: 6, required: true,
@@ -228,7 +228,7 @@ export const exposureVisitSchema = {
         required: true, rows: 3, max: 2000 },
     ] },
     { n: 3, title: 'DIA Linkage & Cost', fields: [
-      { name: 'part_of_dia', label: 'Whether the event is Part of DIA', type: 'yesno', span: 6, required: true },
+      { name: 'part_of_dia', label: 'Whether the Event Is Part of DIA', type: 'yesno', span: 6, required: true },
       { name: 'cost_intervention', label: 'DIA Cost / No Cost Intervention', type: 'select', span: 6, required: true,
         options: COST_INTERVENTION_OPTIONS },
       { name: 'association_contribution', label: 'Association / Others Contribution (₹)', type: 'number', span: 6,
@@ -243,10 +243,10 @@ export const exposureVisitSchema = {
     ] },
     { n: 5, title: 'Reports & Feedback', fields: [
       { name: 'visit_report_prepared', label: 'Exposure visit report prepared?', type: 'yesno', span: 6, required: true },
-      { name: 'visit_report_path', label: 'Visit report link / path', type: 'text', span: 6,
+      { name: 'visit_report_path', label: 'Visit Report Link / Path', type: 'text', span: 6,
         showIf: (v) => v.visit_report_prepared === 'yes', max: 500 },
       { name: 'feedback_collected', label: 'Feedback collected?', type: 'yesno', span: 6, required: true },
-      { name: 'feedback_path', label: 'Feedback link / path', type: 'text', span: 6,
+      { name: 'feedback_path', label: 'Feedback Link / Path', type: 'text', span: 6,
         showIf: (v) => v.feedback_collected === 'yes', max: 500 },
     ] },
   ],

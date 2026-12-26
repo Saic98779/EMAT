@@ -474,7 +474,7 @@ export const CalendarGrid = memo(function CalendarGrid({ month, year, byDay, tod
       </Box>
       <Stack direction="row" spacing={2} sx={{ mt: 2, flexWrap: 'wrap' }}>
         <Legend color="success.main" label="Marked" />
-        <Legend color="divider" outline label="Not marked" />
+        <Legend color="divider" outline label="Not Marked" />
         <Legend color="primary.main" outline label="Today" />
       </Stack>
     </Box>

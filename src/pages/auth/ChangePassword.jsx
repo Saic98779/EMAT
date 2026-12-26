@@ -65,14 +65,14 @@ export default function ChangePassword() {
 
         <Stack spacing={2}>
           <TextField
-            label="Account email"
+            label="Account Email"
             value={user?.email || ''}
             fullWidth
             size="small"
             disabled
           />
           <PasswordField
-            label="Current password *"
+            label="Current Password *"
             value={current}
             onChange={setCurrent}
             show={show.current}
@@ -80,14 +80,14 @@ export default function ChangePassword() {
             autoFocus
           />
           <PasswordField
-            label="New password *"
+            label="New Password *"
             value={next}
             onChange={setNext}
             show={show.next}
             onToggle={() => setShow((s) => ({ ...s, next: !s.next }))}
           />
           <PasswordField
-            label="Confirm new password *"
+            label="Confirm New Password *"
             value={confirm}
             onChange={setConfirm}
             show={show.confirm}

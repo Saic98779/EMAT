@@ -491,7 +491,7 @@ export default function BseCapexReimbursement() {
             {v.gstinNotApplicable === true && (
               <Grid size={12}>
                 <ReadField
-                  label="Reason GSTIN not applicable"
+                  label="Reason GSTIN Not Applicable"
                   value={v.gstinNotApplicableReason}
                   helperText="Autofilled from IA record"
                 />
@@ -517,7 +517,7 @@ export default function BseCapexReimbursement() {
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               <ReadMoneyField
-                label="Disbursed till Date"
+                label="Disbursed Till Date"
                 value={v.disbursedTillDate}
                 zeroWhenEmpty
                 helperText="Autofilled from IA record — 0 means no prior disbursement"
@@ -595,7 +595,7 @@ export default function BseCapexReimbursement() {
                     </Grid>
                     <Grid size={{ xs: 12, md: 4 }}>
                       <MoneyField
-                        label="Value of service / Items"
+                        label="Value of Service / Items"
                         value={row.valueOfServiceItems || ''}
                         onChange={(x) => setInvoice(idx, 'valueOfServiceItems', x)}
                         required
@@ -609,7 +609,7 @@ export default function BseCapexReimbursement() {
                     </Grid>
                     <Grid size={12}>
                       <FileField
-                        label="Invoice copy"
+                        label="Invoice Copy"
                         dto={{ id: note?.id, registrationId: v.registrationId }}
                         stored={row.invoiceFile ? [row.invoiceFile] : []}
                         picked={row.file ? [row.file] : []}
@@ -641,7 +641,7 @@ export default function BseCapexReimbursement() {
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, md: 6 }}>
               <FileField
-                label="Photographs of CAPEX items" multiple
+                label="Photographs of CAPEX Items" multiple
                 dto={{ id: note?.id, registrationId: v.registrationId }}
                 stored={v.storedPhotos}
                 picked={v.photos}
@@ -652,7 +652,7 @@ export default function BseCapexReimbursement() {
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <FileField
-                label="IA reimbursement request letter"
+                label="IA Reimbursement Request Letter"
                 dto={{ id: note?.id, registrationId: v.registrationId }}
                 stored={v.storedLetter ? [v.storedLetter] : []}
                 picked={v.letter ? [v.letter] : []}
@@ -691,7 +691,7 @@ export default function BseCapexReimbursement() {
             {v.tdsApplicable === false && (
               <Grid size={{ xs: 12, md: 8 }}>
                 <ReadField
-                  label="Reason TDS not applicable"
+                  label="Reason TDS Not Applicable"
                   value={v.tdsNotApplicableReason}
                   helperText="Autofilled from IA record"
                 />

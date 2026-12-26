@@ -88,14 +88,14 @@ export default function DiaLatestDevelopments({ editId = null, initialRecord = n
           <FieldCell>
             <RhfTextField
               name="relevance" fullWidth required multiline minRows={2}
-              label="Relevance of the topic"
+              label="Relevance of the Topic"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
-              name="startDate" fullWidth type="date" required label="Start date"
+              name="startDate" fullWidth type="date" required label="Start Date"
               InputLabelProps={SHRINK_LABEL}
               inputProps={startMin}
               rules={REQUIRED_DATE}
@@ -122,7 +122,7 @@ function EndDateField() {
   )
   return (
     <RhfTextField
-      name="endDate" fullWidth type="date" required label="End date"
+      name="endDate" fullWidth type="date" required label="End Date"
       InputLabelProps={SHRINK_LABEL}
       inputProps={inputProps}
       rules={{

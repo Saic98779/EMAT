@@ -65,13 +65,13 @@ export default function PmuDashboard() {
 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="team" value={reviewable.length} label="Recommended by Field Manager" accent="primary" /></Grid>
-        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending.length} label="Awaiting your decision" accent="warning" /></Grid>
+        <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="clock" value={pending.length} label="Awaiting Your Decision" accent="warning" /></Grid>
         <Grid size={{ xs: 12, sm: 4 }}><StatCard icon="shield" value={decided.length} label="Decided" accent="success" /></Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Awaiting your decision" subtitle="Candidates the Field Manager has recommended.">
+          <SectionCard title="Awaiting Your Decision" subtitle="Candidates the Field Manager has recommended.">
             {isLoading && all.length === 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={22} /></Box>
             ) : pending.length === 0 ? (
@@ -82,7 +82,7 @@ export default function PmuDashboard() {
           </SectionCard>
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
-          <SectionCard title="Already decided" subtitle="Your recommendation is on record.">
+          <SectionCard title="Already Decided" subtitle="Your recommendation is on record.">
             {decided.length === 0
               ? <Typography color="text.secondary">No decisions recorded yet.</Typography>
               : <Stack divider={<Divider />}>{decided.slice(0, 6).map(row)}</Stack>}

@@ -51,10 +51,10 @@ function NoteDetails({ dto }) {
         <Grid container spacing={2.5}>
           <Snippet label="Disbursement Sought" value={formatMoney(dto.disbursementSought ?? dto.totalAmount)} prefix="₹" strong />
           <Snippet label="Sanctioned (CB split)" value={formatMoney(grantProposalQ.data?.grantProposedCapacityBuilding)} prefix="₹" />
-          <Snippet label="Disbursed till Date" value={formatMoney(disbursedTillDateQ.data ?? 0)} prefix="₹" />
+          <Snippet label="Disbursed Till Date" value={formatMoney(disbursedTillDateQ.data ?? 0)} prefix="₹" />
           <Snippet label="TDS" value={dto.tdsApplicable === true ? 'Yes' : dto.tdsApplicable === false ? 'No' : null} />
           {dto.tdsApplicable === false && (
-            <Snippet label="Reason TDS not applicable" value={dto.tdsNotApplicableReason} span={{ xs: 12, lg: 4 }} />
+            <Snippet label="Reason TDS Not Applicable" value={dto.tdsNotApplicableReason} span={{ xs: 12, lg: 4 }} />
           )}
           <Snippet label="Compliance" value={dto.compliancePreDisbursementTerms} span={{ xs: 12 }} />
         </Grid>

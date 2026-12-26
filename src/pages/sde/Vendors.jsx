@@ -445,7 +445,7 @@ function VendorDialog({ open, initial, saving, onClose, onSave }) {
                     label="GSTIN" disabled={saving} mono
                     placeholder="09AABCS3480N5ZS" /></GridCell>
                 : <GridCell><Field name="gstNotApplicableReason" value={v.gstNotApplicableReason}
-                    onSet={set} label="Reason GST is not applicable *"
+                    onSet={set} label="Reason GST Is Not Applicable *"
                     disabled={saving} multiline minRows={2}
                     placeholder="e.g. Turnover below ₹40 lakh threshold" /></GridCell>}
               <GridCell><Field name="panNo" value={v.panNo} onSet={set} label="PAN"

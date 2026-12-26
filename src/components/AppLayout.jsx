@@ -12,6 +12,7 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined'
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
 import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import SearchIcon from '@mui/icons-material/Search'
 import LogoutIcon from '@mui/icons-material/Logout'
@@ -34,7 +35,7 @@ const DRAWER_WIDTH = 288
 const ICONS = {
   home: HomeOutlinedIcon, doc: DescriptionOutlinedIcon, groups: GroupsOutlinedIcon,
   calendar: CalendarMonthOutlinedIcon, payments: PaymentsOutlinedIcon, inbox: InboxOutlinedIcon,
-  personAdd: PersonAddAltOutlinedIcon,
+  personAdd: PersonAddAltOutlinedIcon, person: AccountCircleOutlinedIcon,
 }
 
 // Per-role navigation. `meta` drives the top-bar overline/title per path.
@@ -42,8 +43,8 @@ export const NAV = {
   gt: [
     { icon: 'home', label: 'Dashboard', path: '/gt', overline: 'Overview', title: 'Dashboard' },
     { icon: 'doc', label: 'IA Onboarding', path: '/gt/ias', overline: 'Industry Association Onboarding', title: 'Industry Association Onboarding' },
-    { icon: 'groups', label: 'BSE Team', path: '/gt/team', overline: 'Team', title: 'BSE team' },
-    { icon: 'personAdd', label: 'BSE Onboarding', path: '/gt/team/candidate/new', overline: 'Team', title: 'Propose BSE Candidate' },
+    { icon: 'groups', label: 'BSE Team (Existing)', path: '/gt/team', overline: 'Team', title: 'BSE Team (Existing)' },
+    { icon: 'personAdd', label: 'BSE Onboarding (New)', path: '/gt/team/candidate/new', overline: 'Team', title: 'BSE Onboarding (New)' },
     { icon: 'inbox', label: 'Salary Requests', path: '/gt/salary-requests', overline: 'Disbursement', title: 'BSE Salary Requests' },
     { icon: 'calendar', label: 'Attendance', path: '/gt/attendance', overline: 'Field ops', title: 'Attendance' },
     // 2026-12-08 — "Disbursals" hidden from GT sidebar. The page is 100%
@@ -76,7 +77,7 @@ export const NAV = {
   ],
   sde: [
     { icon: 'home', label: 'Dashboard', path: '/sde', overline: 'Overview', title: 'Dashboard' },
-    { icon: 'inbox', label: 'Approval Queue', path: '/sde/queue', overline: 'Approvals', title: 'Approval queue' },
+    { icon: 'inbox', label: 'Approval Queue', path: '/sde/queue', overline: 'Approvals', title: 'Approval Queue' },
     { icon: 'doc', label: 'Industry Associations', path: '/sde/ias', overline: 'Industry Associations', title: 'Industry Associations' },
     // Vendors removed from SIDBI SDE sidebar 2026-12-08 — vendor management
     // now lives on the Administrator workspace (/admin/vendors). Route still
@@ -95,7 +96,8 @@ export const NAV = {
     // Hidden 2026-12-08 — static mock data, no live backend. See GT entry above.
     // { icon: 'payments', label: 'Disbursals', path: '/bse/disbursals', overline: 'Field ops', title: 'Disbursals' },
     { icon: 'doc', label: 'Disb.CAPEX', path: '/bse/capex/new', overline: 'Disbursement', title: 'Disbursement Note Format for Reimbursement of CAPEX to IA' },
-    { icon: 'doc', label: 'Disb.CB', path: '/bse/capacity-building/new', overline: 'Disbursement', title: 'Disbursement Note Format for Capacity Building of IA members' },
+    { icon: 'doc', label: 'Disb.CB', path: '/bse/capacity-building/new', overline: 'Disbursement', title: 'Disbursement Note Format for Capacity Building of IA Members' },
+    { icon: 'person', label: 'Profile', path: '/bse/profile', overline: 'Account', title: 'Profile' },
   ],
   // CLUSTER_EXPERT rides the SDE routes (same read paths) but its job is only
   // to review applications and leave comments — no approval queue, no
@@ -158,7 +160,7 @@ export const NAV = {
     { icon: 'doc', label: 'Capacity Building', path: '/mpa/capacity-building/new', overline: 'Disbursement', title: 'Capacity Building of IA Officials' },
     { icon: 'groups', label: 'View My Resources', path: '/mpa/resources', overline: 'Resources', title: 'My Resources' },
     { icon: 'calendar', label: 'View Attendance', path: '/mpa/attendance', overline: 'Resources', title: 'Attendance of My Resources' },
-    { icon: 'personAdd', label: 'Profile', path: '/mpa/profile', overline: 'Account', title: 'Vendor Profile' },
+    { icon: 'person', label: 'Profile', path: '/mpa/profile', overline: 'Account', title: 'Vendor Profile' },
   ],
   // SIDBI HO Checker — DIA content approvals workspace.
   checker: [

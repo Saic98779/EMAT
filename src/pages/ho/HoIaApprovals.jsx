@@ -19,12 +19,12 @@ const ACTION_SX = { whiteSpace: 'nowrap', minWidth: 0, textTransform: 'none' }
 // full mixed list. Each chip carries a Set of sub-stages it matches.
 const STAGE_FILTERS = [
   { key: 'all',       label: 'All',                        tone: 'default', matches: null },
-  { key: 'pending',   label: 'Pending review',             tone: 'warning', matches: new Set(['DETAILED_APPRAISAL_CE_COMMENTS_SUBMITTED']) },
-  { key: 'ho_maker',  label: 'HO Maker approved',          tone: 'info',    matches: new Set(['DETAILED_APPRAISAL_APPROVAL_BY_HO_MAKER']) },
-  { key: 'ho_checker',label: 'HO Checker approved',        tone: 'success', matches: new Set(['DETAILED_APPRAISAL_APPROVAL_BY_HO_CHECKER']) },
+  { key: 'pending',   label: 'Pending Review',             tone: 'warning', matches: new Set(['DETAILED_APPRAISAL_CE_COMMENTS_SUBMITTED']) },
+  { key: 'ho_maker',  label: 'HO Maker Approved',          tone: 'info',    matches: new Set(['DETAILED_APPRAISAL_APPROVAL_BY_HO_MAKER']) },
+  { key: 'ho_checker',label: 'HO Checker Approved',        tone: 'success', matches: new Set(['DETAILED_APPRAISAL_APPROVAL_BY_HO_CHECKER']) },
   { key: 'reverted',  label: 'Reverted',                   tone: 'warning', matches: new Set(['DETAILED_APPRAISAL_REVERTED_BY_HO_MAKER', 'DETAILED_APPRAISAL_REVERTED_BY_HO_CHECKER']) },
   { key: 'rejected',  label: 'Rejected',                   tone: 'error',   matches: new Set(['DETAILED_APPRAISAL_REJECTED_BY_HO_MAKER', 'DETAILED_APPRAISAL_REJECTED_BY_HO_CHECKER']) },
-  { key: 'panel',     label: 'Panel submitted',            tone: 'info',    matches: new Set(['DETAILED_APPRAISAL_SUBMITTED_BY_PANEL']) },
+  { key: 'panel',     label: 'Panel Submitted',            tone: 'info',    matches: new Set(['DETAILED_APPRAISAL_SUBMITTED_BY_PANEL']) },
 ]
 
 // Sub-stages HO Maker + HO Checker own. Drives the filter that decides
@@ -135,7 +135,7 @@ export default function HoIaApprovals() {
               <TableRow>
                 <TableCell>Association</TableCell>
                 <TableCell>Status</TableCell>
-                <TableCell>Your decision</TableCell>
+                <TableCell>Your Decision</TableCell>
                 <TableCell align="right">Action</TableCell>
               </TableRow>
             </TableHead>

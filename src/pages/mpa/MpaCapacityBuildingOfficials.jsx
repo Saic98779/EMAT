@@ -241,7 +241,7 @@ export default function MpaCapacityBuildingOfficials() {
               <Grid size={{ xs: 12, md: 8 }}>
                 <TextField
                   fullWidth size="small" required
-                  label="Reason GSTIN not applicable"
+                  label="Reason GSTIN Not Applicable"
                   value={gstinReason}
                   onChange={(e) => set('gstinNotApplicableReason', e.target.value)}
                   helperText="Your vendor record has no GSTIN."
@@ -285,7 +285,7 @@ export default function MpaCapacityBuildingOfficials() {
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               <ReadMoneyField
-                label="Disbursed till Date"
+                label="Disbursed Till Date"
                 value={v.disbursedTillDate}
                 zeroWhenEmpty
                 helperText="Autofilled from IA record — 0 means no prior disbursement"
@@ -338,7 +338,7 @@ export default function MpaCapacityBuildingOfficials() {
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <MoneyField
-                label="Value of service / Items supplied"
+                label="Value of Service / Items Supplied"
                 value={v.valueOfServiceItemsSupplied}
                 onChange={(x) => set('valueOfServiceItemsSupplied', x)}
                 required
@@ -370,7 +370,7 @@ export default function MpaCapacityBuildingOfficials() {
               <Grid size={{ xs: 12, md: 8 }}>
                 <TextField
                   fullWidth size="small" required
-                  label="Reason TDS not applicable"
+                  label="Reason TDS Not Applicable"
                   value={v.tdsNotApplicableReason}
                   onChange={(e) => set('tdsNotApplicableReason', e.target.value)}
                 />

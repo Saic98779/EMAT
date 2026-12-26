@@ -30,9 +30,9 @@ const isPmuRecommended = (r) => pmuOf(r) === 'recommended'
 const isPmuRejected    = (r) => pmuOf(r) === 'not recommended' || pmuOf(r) === 'rejected'
 
 const BSE_FILTERS = [
-  { key: 'pending',      label: 'Pending my review', tone: 'warning', match: isPmuPending },
-  { key: 'recommended',  label: 'I recommended',     tone: 'success', match: isPmuRecommended },
-  { key: 'not_recommended', label: 'I did not recommend', tone: 'error', match: isPmuRejected },
+  { key: 'pending',      label: 'Pending My Review', tone: 'warning', match: isPmuPending },
+  { key: 'recommended',  label: 'I Recommended',     tone: 'success', match: isPmuRecommended },
+  { key: 'not_recommended', label: 'I Did Not Recommend', tone: 'error', match: isPmuRejected },
   { key: 'all',          label: 'All',               tone: 'default', match: isGtForwarded },
 ]
 
@@ -124,8 +124,8 @@ export default function PmuQueue() {
               <TableRow>
                 <TableCell>Candidate</TableCell>
                 <TableCell>Industry Association</TableCell>
-                <TableCell>Field Manager decision</TableCell>
-                <TableCell>My decision</TableCell>
+                <TableCell>Field Manager Decision</TableCell>
+                <TableCell>My Decision</TableCell>
                 <TableCell align="right">Action</TableCell>
               </TableRow>
             </TableHead>

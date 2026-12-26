@@ -254,10 +254,10 @@ const ReviewHero = memo(function ReviewHero({ dto, cfg, mode, action = null }) {
             {title}
           </Typography>
           <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1, flexWrap: 'wrap', rowGap: 0.5 }}>
-            <MetaBit label="Submitted by" value={dto.createdBy || 'Unknown'} />
-            <MetaBit label="Submitted on" value={formatDateTime(dto.createdAt) || '—'} />
+            <MetaBit label="Submitted By" value={dto.createdBy || 'Unknown'} />
+            <MetaBit label="Submitted On" value={formatDateTime(dto.createdAt) || '—'} />
             {(dto.checkerStatus || dto.makerStatus) && dto.approvedDate && (
-              <MetaBit label="Decision on" value={formatDate(dto.approvedDate)} />
+              <MetaBit label="Decision On" value={formatDate(dto.approvedDate)} />
             )}
           </Stack>
         </Box>
@@ -544,17 +544,17 @@ function renderValue(field, value, theme) {
                 gap: 1,
               }}
             >
-              <ActivityStat label="Total cost"    value={fmtMoney(a.totalCost)} theme={theme} />
+              <ActivityStat label="Total Cost"    value={fmtMoney(a.totalCost)} theme={theme} />
               <ActivityStat label="SIDBI"         value={fmtPct(a.percentSupportBySidbi)} theme={theme} />
               <ActivityStat label="Others"        value={fmtPct(a.percentSupportByOthers)} theme={theme} />
-              <ActivityStat label="IA share"      value={fmtPct(a.percentContributionByIa)} theme={theme} />
+              <ActivityStat label="IA Share"      value={fmtPct(a.percentContributionByIa)} theme={theme} />
               <ActivityStat label="Members"       value={fmtInt(a.expectedParticipantMembers)} theme={theme} />
               <ActivityStat label="Non-members"   value={fmtInt(a.expectedParticipantNonMembers)} theme={theme} />
             </Box>
             {(a.expectedOutput || a.expectedOutcome || a.expectedIncomeGeneratingActivity) && (
               <Box sx={{ mt: 1 }}>
-                {a.expectedOutput && <ActivityLine label="Expected output" value={a.expectedOutput} theme={theme} />}
-                {a.expectedOutcome && <ActivityLine label="Expected outcome" value={a.expectedOutcome} theme={theme} />}
+                {a.expectedOutput && <ActivityLine label="Expected Output" value={a.expectedOutput} theme={theme} />}
+                {a.expectedOutcome && <ActivityLine label="Expected Outcome" value={a.expectedOutcome} theme={theme} />}
                 {a.expectedIncomeGeneratingActivity && <ActivityLine label="Expected IGA" value={a.expectedIncomeGeneratingActivity} theme={theme} />}
               </Box>
             )}

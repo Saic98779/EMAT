@@ -23,11 +23,11 @@ function isHoSentBack(r) { return hoOf(r) === 'sent back' || hoOf(r) === 'revert
 function isPmuPending(r) { return !pmuOf(r) || pmuOf(r) === 'draft' }
 
 const BSE_FILTERS = [
-  { key: 'pending',    label: 'Pending my review', tone: 'warning', match: isHoPending },
-  { key: 'approved',   label: 'I approved',        tone: 'success', match: isHoApproved },
-  { key: 'rejected',   label: 'I rejected',        tone: 'error',   match: isHoRejected },
-  { key: 'sent_back',  label: 'Sent back',         tone: 'warning', match: isHoSentBack },
-  { key: 'pmu_pending',label: 'PMU review pending',tone: 'info',    match: isPmuPending },
+  { key: 'pending',    label: 'Pending My Review', tone: 'warning', match: isHoPending },
+  { key: 'approved',   label: 'I Approved',        tone: 'success', match: isHoApproved },
+  { key: 'rejected',   label: 'I Rejected',        tone: 'error',   match: isHoRejected },
+  { key: 'sent_back',  label: 'Sent Back',         tone: 'warning', match: isHoSentBack },
+  { key: 'pmu_pending',label: 'PMU Review Pending',tone: 'info',    match: isPmuPending },
   { key: 'all',        label: 'All',               tone: 'default', match: null },
 ]
 

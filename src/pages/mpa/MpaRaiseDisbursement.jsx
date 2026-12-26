@@ -510,7 +510,7 @@ const VendorDetails = memo(function VendorDetails({
               in the Annexure I table below. */}
           <Grid size={{ xs: 12, sm: 12 }}>
             <ReadOnlyInput
-              label="Disbursed till date (₹)"
+              label="Disbursed Till Date (₹)"
               value={disbursedTillDate != null ? formatMoney(disbursedTillDate) : '0'}
               prefix="₹"
             />
@@ -536,7 +536,7 @@ const VendorDetails = memo(function VendorDetails({
             <Grid size={{ xs: 12, sm: 8 }}>
               <TextField
                 fullWidth size="small"
-                label="If TDS not applicable — reason *"
+                label="If TDS Not Applicable — Reason *"
                 value={tdsNotApplicableReason}
                 onChange={onChangeTdsReason}
                 error={!!errorTdsReason}
@@ -548,7 +548,7 @@ const VendorDetails = memo(function VendorDetails({
             <Grid size={12}>
               <TextField
                 fullWidth size="small"
-                label="If GSTIN not applicable — reason *"
+                label="If GSTIN Not Applicable — Reason *"
                 value={reasonForNoGstin}
                 onChange={onChangeGstinReason}
                 error={!!errorGstinReason}
@@ -1113,7 +1113,7 @@ const StatusChipsFooter = memo(function StatusChipsFooter({ isValid, firstError,
         <Chip
           size="small" color="success" variant="filled"
           icon={<CheckCircleOutlineIcon />}
-          label="Ready to submit"
+          label="Ready to Submit"
           sx={{ fontWeight: 700 }}
         />
       ) : (

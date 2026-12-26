@@ -633,7 +633,7 @@ function ReviewHero({ iaName, submittedBy, submittedOn, filesCount }) {
         {iaName ? `Review ${iaName}` : 'Review the L1 submission'}
       </Typography>
       <Stack direction="row" spacing={3} flexWrap="wrap" sx={{ mt: 1.5 }}>
-        <Metric label="Filed by" value={submittedBy || '—'} />
+        <Metric label="Filed By" value={submittedBy || '—'} />
         <Metric label="Received" value={submittedOn ? formatDate(submittedOn) : '—'} />
         <Metric label="Documents" value={`${filesCount} attached`} />
       </Stack>

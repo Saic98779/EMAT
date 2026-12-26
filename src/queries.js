@@ -749,20 +749,31 @@ export function useMyBseRecommendation(me) {
     queryKey: keys.bse.forBseLogin(me?.userId ?? ''),
     enabled: !!me?.userId && !!fullName,
     queryFn: async ({ signal }) => {
-      const raw = await searchBseRecommendations(fullName, { signal })
-      const rows = unwrapList(raw)
-      if (!rows.length) return null
       // Email first, then mobile. Never the name alone: attendance is saved
       // against this record, and two people can share a name. Someone proposed
       // more than once has several records, so the joined one wins.
-      const sameEmail = email
-        ? rows.filter((r) => String(r.emailId || '').trim().toLowerCase() === email)
-        : []
-      if (sameEmail.length) return sameEmail.find((r) => r.dateOfJoining) || sameEmail[0]
-      const byMobile = mobile
-        ? rows.find((r) => String(r.mobileNumber || '').trim() === mobile)
-        : null
-      return byMobile || null
+      const pick = (rows) => {
+        const sameEmail = email
+          ? rows.filter((r) => String(r.emailId || '').trim().toLowerCase() === email)
+          : []
+        if (sameEmail.length) return sameEmail.find((r) => r.dateOfJoining) || sameEmail[0]
+        const byMobile = mobile
+          ? rows.find((r) => String(r.mobileNumber || '').trim() === mobile)
+          : null
+        return byMobile || null
+      }
+      const byName = pick(unwrapList(await searchBseRecommendations(fullName, { signal })))
+      if (byName) return byName
+      // The name on the login often differs from the name GT typed on the BSE
+      // record. Fall back to the IAs the backend links to this login and look
+      // for the record with the same email / mobile among their BSEs.
+      const ias = unwrapList(await listMyIndustryAssociations({ signal }).catch(() => []))
+      const regIds = [...new Set(ias.map((r) => r?.registration?.id).filter((id) => id != null))]
+      for (const regId of regIds) {
+        const hit = pick(unwrapList(await listBseRecommendationsByRegistration(regId, { signal })))
+        if (hit) return hit
+      }
+      return null
     },
   })
 }

@@ -548,7 +548,7 @@ function ReviewHero({ pill, title, submittedBy, submittedOn, filesCount }) {
         {title}
       </Typography>
       <Stack direction="row" spacing={3} flexWrap="wrap" sx={{ mt: 1.5 }}>
-        <Metric label="Filed by" value={submittedBy || '—'} />
+        <Metric label="Filed By" value={submittedBy || '—'} />
         <Metric label="Received" value={submittedOn ? formatDate(submittedOn) : '—'} />
         {filesCount > 0 && <Metric label="Documents" value={`${filesCount} attached`} />}
       </Stack>

@@ -110,7 +110,7 @@ const identity = [
     { name: 'state', label: 'State', type: 'text', span: 4, readOnly: true },
     { name: 'district', label: 'District', type: 'text', span: 4, readOnly: true },
     { name: 'pincode', label: 'Pincode', type: 'text', span: 4, readOnly: true },
-    { name: 'full_address', label: 'Full postal address', type: 'textarea', span: 12, readOnly: true },
+    { name: 'full_address', label: 'Full Postal Address', type: 'textarea', span: 12, readOnly: true },
     { name: '_snap_ia', label: 'Industry Association', type: 'subheading', span: 12 },
     { name: 'ia_name', label: 'Name of Industry Association', type: 'text', span: 12, readOnly: true },
     { name: '_snap_constitution', label: 'Constitution of IA', type: 'subheading', span: 12 },
@@ -173,7 +173,7 @@ export const makeInPrincipleSchema = ({
         } },
       { name: 'constitution_type', label: 'Constitution', type: 'select', span: 6, required: true,
         options: ['Societies Registration Act 1860', 'Section 8 Company', 'Trust', 'Other'] },
-      { name: 'constitution_other', label: 'If Other — specify', type: 'text', span: 6, required: true,
+      { name: 'constitution_other', label: 'If Other — Specify', type: 'text', span: 6, required: true,
         showIf: (v) => v.constitution_type === 'Other', max: 200 },
       { name: 'ia_profit_type', label: 'Type of IA', type: 'select', span: 6, required: true, options: ['For Profit', 'Not for Profit'] },
       { name: 'incorporation_date', label: 'Date of Incorporation', type: 'date', span: 6, required: true,
@@ -192,7 +192,7 @@ export const makeInPrincipleSchema = ({
           if (d.getTime() > today.getTime()) return 'Cannot be a future date'
           return ''
         } },
-      { name: '_constitution_files', label: 'Constitution documents', type: 'subheading', span: 12 },
+      { name: '_constitution_files', label: 'Constitution Documents', type: 'subheading', span: 12 },
       { name: 'incorp_certificate', label: 'Incorporation Certificate', type: 'file', span: 6, required: true },
       { name: 'constitution_proof', label: 'Proof of Constitution', type: 'file', span: 6, required: true },
     ] },
@@ -243,7 +243,7 @@ export const makeInPrincipleSchema = ({
           return Array.isArray(v._district_pincodes) ? v._district_pincodes : []
         },
         help: 'Pick the pincode — list loads from the selected district' },
-      { name: 'full_address', label: 'Full postal address', type: 'textarea', span: 12, required: true,
+      { name: 'full_address', label: 'Full Postal Address', type: 'textarea', span: 12, required: true,
         placeholder: 'Line 1, Line 2, Landmark, City, State — PIN',
         rows: 2, max: 500,
         help: 'Enter the complete postal address as it should appear on official correspondence.' },
@@ -280,7 +280,7 @@ export const makeInPrincipleSchema = ({
           if (t === 'Driving licence' && !/^[A-Z0-9-]{8,20}$/i.test(raw)) return 'Driving licence: 8–20 chars, letters/digits/hyphen'
           return ''
         } },
-      { name: 'apex_kyc_file', label: 'Upload KYC document', type: 'file', span: 4, required: true },
+      { name: 'apex_kyc_file', label: 'Upload KYC Document', type: 'file', span: 4, required: true },
 
       // ID Proof block: same "one-row triple" layout for the ID document
       // (type + number + upload). Number field validates PAN / Aadhaar
@@ -298,7 +298,7 @@ export const makeInPrincipleSchema = ({
           if (t === 'Aadhaar' && !/^\d{12}$/.test(String(v))) return '12-digit Aadhaar'
           return ''
         } },
-      { name: 'apex_id_file', label: 'Upload ID proof', type: 'file', span: 4, required: true },
+      { name: 'apex_id_file', label: 'Upload ID Proof', type: 'file', span: 4, required: true },
     ] },
     { n: 4, title: 'Details of Nodal Contact of IA', fields: [
       // Name / designation caps — see apex fields.
@@ -319,7 +319,7 @@ export const makeInPrincipleSchema = ({
       // UAT 2026-09-30 item 31 — cap at 1,00,00,000 (1 crore) per client
       // update so a runaway paste / typo doesn't sail through, while
       // leaving headroom for the largest metro districts.
-      { name: 'msme_count', label: 'Number of MSMEs (without traders) in district', type: 'number', span: 12, required: true,
+      { name: 'msme_count', label: 'Number of MSMEs (without traders) in District', type: 'number', span: 12, required: true,
         placeholder: 'e.g. 5000',
         help: 'Whole number, up to 1,00,00,000.',
         validate: (v) => {
@@ -332,7 +332,7 @@ export const makeInPrincipleSchema = ({
     { n: 6, title: 'Existing Infra Details', fields: [
       { name: '_members', label: 'Membership', type: 'subheading', span: 12 },
       { name: 'members_gt200', label: 'Active members more than 200?', type: 'radio', options: ['Yes', 'No'], span: 6, required: true },
-      { name: 'active_members', label: 'No. of active members in IA', type: 'number', span: 6, required: true,
+      { name: 'active_members', label: 'No. of Active Members in IA', type: 'number', span: 6, required: true,
         validate: (v, values) => {
           if (v === '') return ''
           if (!/^\d+$/.test(String(v))) return 'Whole number only'
@@ -340,60 +340,60 @@ export const makeInPrincipleSchema = ({
           if (values?.members_gt200 === 'No' && Number(v) >= 200) return 'Must be < 200'
           return ''
         } },
-      { name: 'msme_count_mirror', label: 'Number of MSMEs (without traders) in district', type: 'computed', span: 6, plain: true,
+      { name: 'msme_count_mirror', label: 'Number of MSMEs (without traders) in District', type: 'computed', span: 6, plain: true,
         dependsOn: ['msme_count'],
         formula: (v) => (v.msme_count === '' || v.msme_count == null ? '' : v.msme_count) },
-      { name: 'member_directory', label: 'Member directory available', type: 'yesno', span: 6, required: true },
-      { name: 'members_justification', label: 'Justification for choosing IA if active member base < 200', type: 'textarea', span: 12, required: true,
+      { name: 'member_directory', label: 'Member Directory Available', type: 'yesno', span: 6, required: true },
+      { name: 'members_justification', label: 'Justification for Choosing IA if Active Member Base < 200', type: 'textarea', span: 12, required: true,
         showIf: (v) => v.members_gt200 === 'No' || (v.active_members !== '' && v.active_members != null && Number(v.active_members) < 200) },
-      { name: 'members_justification_file', label: 'Approval letter from SIDBI (if any)', type: 'file', span: 12,
+      { name: 'members_justification_file', label: 'Approval Letter from SIDBI (if any)', type: 'file', span: 12,
         showIf: (v) => v.members_gt200 === 'No' || (v.active_members !== '' && v.active_members != null && Number(v.active_members) < 200) },
 
       { name: '_building', label: 'Building of IA', type: 'subheading', span: 12 },
       { name: 'building', label: 'Building of IA', type: 'select', span: 6, required: true,
         options: ['Owned office', 'Rented office', 'Leased office', 'Office of office bearer'] },
-      { name: 'declaration_signed', label: 'Declaration signed by office bearer', type: 'yesno', span: 6, required: true },
+      { name: 'declaration_signed', label: 'Declaration Signed by Office Bearer', type: 'yesno', span: 6, required: true },
       // UAT 2026-10-03 — single file only (one bill scan per field).
       // `single: true` makes the Uploader replace instead of append and
       // disables the Upload button once a file is attached.
-      { name: 'electricity_bill', label: 'Electricity bill (proof)', type: 'file', span: 6, single: true },
-      { name: 'telephone_bill', label: 'Telephone bill (proof)', type: 'file', span: 6, single: true },
+      { name: 'electricity_bill', label: 'Electricity Bill (proof)', type: 'file', span: 6, single: true },
+      { name: 'telephone_bill', label: 'Telephone Bill (proof)', type: 'file', span: 6, single: true },
 
-      { name: '_amenities', label: 'IT & staff', type: 'subheading', span: 12 },
+      { name: '_amenities', label: 'IT & Staff', type: 'subheading', span: 12 },
       // Free-text descriptions instead of the earlier Yes/No + checkbox
       // grid and the secretariat-repeater — per client UAT (2026-09-25
       // #6 + #7). 500-char cap comes from the FormRenderer default.
-      { name: 'it_infra', label: 'IT infrastructure available', type: 'textarea', span: 12, required: true,
+      { name: 'it_infra', label: 'IT Infrastructure Available', type: 'textarea', span: 12, required: true,
         rows: 2, max: 300,
         placeholder: 'e.g. 2 desktops, 1 printer with scanner, broadband internet, video conferencing setup…',
         help: 'Describe the computers, printers, scanners, connectivity, etc. available at the IA office.' },
-      { name: 'secretariat_staff', label: 'Secretariat staff', type: 'textarea', span: 12, required: true,
+      { name: 'secretariat_staff', label: 'Secretariat Staff', type: 'textarea', span: 12, required: true,
         rows: 2, max: 300,
         placeholder: 'e.g. 1 admin officer + 2 support staff, working full-time from the IA office…',
         help: 'Describe the secretariat staff — headcount, roles, contact points where relevant.' },
 
-      { name: '_online', label: 'Online presence & services', type: 'subheading', span: 12 },
-      { name: 'website', label: 'Website availability', type: 'yesno', span: 6, required: true },
-      { name: 'paid_services', label: 'Paid services offered to members', type: 'yesno', span: 6, required: true },
+      { name: '_online', label: 'Online Presence & Services', type: 'subheading', span: 12 },
+      { name: 'website', label: 'Website Availability', type: 'yesno', span: 6, required: true },
+      { name: 'paid_services', label: 'Paid Services Offered to Members', type: 'yesno', span: 6, required: true },
       { name: 'website_url', label: 'Website URL', type: 'text', span: 12, required: true,
         showIf: (v) => v.website === 'yes',
         placeholder: 'https://example.com',
         pattern: URL_PATTERN },
-      { name: 'paid_services_details', label: 'Details of paid services', type: 'text', span: 12, required: true, showIf: (v) => v.paid_services === 'yes' },
+      { name: 'paid_services_details', label: 'Details of Paid Services', type: 'text', span: 12, required: true, showIf: (v) => v.paid_services === 'yes' },
 
-      { name: '_adverse', label: 'Adverse remarks', type: 'subheading', span: 12 },
+      { name: '_adverse', label: 'Adverse Remarks', type: 'subheading', span: 12 },
       { name: 'adverse_remarks', label: 'Any adverse remarks about IA on web search?', type: 'yesno', span: 12, required: true },
       { name: 'adverse_details', label: 'If yes, details', type: 'textarea', span: 12, max: 500, required: true, showIf: (v) => v.adverse_remarks === 'yes' },
-      { name: 'adverse_report', label: 'Upload web report', type: 'file', span: 12, required: true, showIf: (v) => v.adverse_remarks === 'yes' },
+      { name: 'adverse_report', label: 'Upload Web Report', type: 'file', span: 12, required: true, showIf: (v) => v.adverse_remarks === 'yes' },
     ] },
     { n: 7, title: 'DIA Specific Details', fields: [
-      { name: 'basis_of_selection', label: 'Basis of selection', type: 'textarea', span: 12, required: true,
+      { name: 'basis_of_selection', label: 'Basis of Selection', type: 'textarea', span: 12, required: true,
         rows: 2, max: 2000,
         placeholder: 'e.g. active member base > 200; runs regular training programs; maintains an updated member directory…',
         help: 'Describe the reasons this IA was selected — combine one or more criteria in your own words. Up to 2000 characters.' },
       { name: 'willingness_comments', label: "Comments on IA's willingness to take up Micro income-generating activities", type: 'textarea', span: 12, max: 500, required: true },
 
-      { name: '_grant', label: 'Grant proposal', type: 'subheading', span: 12 },
+      { name: '_grant', label: 'Grant Proposal', type: 'subheading', span: 12 },
       { name: 'worked_before', label: 'GT / SIDBI worked with IA before?', type: 'yesno', span: 6, required: true },
       { name: 'grant_proposed', label: 'Grant Proposed (₹)', type: 'number', span: 6, prefix: '₹', required: true,
         placeholder: 'e.g. 1400000',
@@ -408,7 +408,7 @@ export const makeInPrincipleSchema = ({
       { name: 'grant_details', label: 'Grant Details proposed (BSE Salary ₹60,000/month from date of joining; Budget for IA Sustainability & Training Program ₹6,80,000)',
         type: 'textarea', span: 12, required: true, rows: 4, max: 4000 },
 
-      { name: '_envisaged', label: 'Envisaged impact', type: 'subheading', span: 12 },
+      { name: '_envisaged', label: 'Envisaged Impact', type: 'subheading', span: 12 },
       { name: 'envisaged_output', label: 'Envisaged Output', type: 'textarea', span: 12, max: 500, required: true },
       { name: 'envisaged_outcome', label: 'Envisaged Outcome', type: 'textarea', span: 12, max: 500, required: true },
       { name: 'envisaged_impact', label: 'Envisaged Impact', type: 'textarea', span: 12, max: 500, required: true },
@@ -495,7 +495,7 @@ export const makeBseCandidateSchema = (approvedIAs = [], vendorOptions = [], geo
           if (n < -180 || n > 180) return 'Longitude must be between −180 and 180'
           return ''
         } },
-      { name: 'coords_capture', label: 'Get current coordinates', type: 'coordinates_capture',
+      { name: 'coords_capture', label: 'Get Current Coordinates', type: 'coordinates_capture',
         span: 12, targets: { lat: 'latitude', lng: 'longitude' },
         help: 'Optional — auto-fill the two fields above using this device\'s location.' },
     ] },
@@ -664,11 +664,11 @@ export const capexReimbursementSchema = {
       { name: 'ia_name', label: 'Industry Association Name', type: 'text', span: 8, readOnly: true,
         help: 'Autofilled from your BSE profile' },
       { name: 'ia_gstin', label: 'GSTIN of IA', type: 'text', span: 4, readOnly: true },
-      { name: 'ia_gstin_na_reason', label: 'If GSTIN not applicable — reason', type: 'text', span: 12, readOnly: true,
+      { name: 'ia_gstin_na_reason', label: 'If GSTIN Not Applicable — Reason', type: 'text', span: 12, readOnly: true,
         showIf: (v) => !v.ia_gstin },
       { name: 'sidbi_gstin', label: 'GSTIN of SIDBI', type: 'text', span: 4, readOnly: true, default: '09AABCS3480N5ZS' },
       { name: 'sanctioned_amount', label: 'Sanctioned Amount', type: 'number', prefix: '₹', span: 4, readOnly: true },
-      { name: 'disbursed_till_date', label: 'Disbursed till Date', type: 'number', prefix: '₹', span: 4, readOnly: true },
+      { name: 'disbursed_till_date', label: 'Disbursed Till Date', type: 'number', prefix: '₹', span: 4, readOnly: true },
       { name: 'disbursement_sought', label: 'Disbursement Sought', type: 'number', prefix: '₹', span: 6, required: true,
         validate: (v, values) => {
           if (v === '' || v == null) return ''
@@ -687,17 +687,17 @@ export const capexReimbursementSchema = {
     { n: 2, title: 'Invoice Details', fields: [
       { name: 'invoice_date', label: 'Invoice Date', type: 'text', span: 3, placeholder: 'DD/MM/YYYY', required: true },
       { name: 'invoice_number', label: 'Invoice Number', type: 'text', span: 3, required: true },
-      { name: 'value_service', label: 'Value of service / Items supplied', type: 'number', span: 3, prefix: '₹', required: true },
+      { name: 'value_service', label: 'Value of Service / Items Supplied', type: 'number', span: 3, prefix: '₹', required: true },
       { name: 'igst', label: 'IGST @18%', type: 'computed', prefix: '₹', span: 3,
         formula: (v) => (isNaN(num(v.value_service)) ? '' : +(num(v.value_service) * 0.18).toFixed(2)) },
-      { name: 'total_amount', label: 'Total amount', type: 'computed', prefix: '₹', span: 3,
+      { name: 'total_amount', label: 'Total Amount', type: 'computed', prefix: '₹', span: 3,
         formula: (v) => (isNaN(num(v.value_service)) ? '' : +(num(v.value_service) * 1.18).toFixed(2)) },
     ] },
     { n: 3, title: 'TDS & Compliance', fields: [
       { name: 'tds', label: 'Applicability of TDS', type: 'yesno', span: 4, help: 'Autofilled from IA profile' },
-      { name: 'tds_na_reason', label: 'If TDS not applicable — reason', type: 'text', span: 8, readOnly: true,
+      { name: 'tds_na_reason', label: 'If TDS Not Applicable — Reason', type: 'text', span: 8, readOnly: true,
         showIf: (v) => v.tds === 'no' },
-      { name: 'account_code', label: 'Account Code payment to be made', type: 'text', span: 6, default: 'EX1909010', readOnly: true },
+      { name: 'account_code', label: 'Account Code Payment to Be Made', type: 'text', span: 6, default: 'EX1909010', readOnly: true },
       { name: 'compliance', label: 'Compliance of Pre-disbursement Terms & Conditions', type: 'yesno', span: 6, required: true },
     ] },
   ],
@@ -717,21 +717,21 @@ export const salaryRequestSchema = {
     { n: 2, title: 'Invoice Details', fields: [
       { name: 'invoice_date', label: 'Invoice Date', type: 'text', span: 3, placeholder: 'DD/MM/YYYY' },
       { name: 'invoice_number', label: 'Invoice Number', type: 'text', span: 3 },
-      { name: 'value_service', label: 'Value of service / Items supplied', type: 'number', span: 3, prefix: '₹' },
+      { name: 'value_service', label: 'Value of Service / Items Supplied', type: 'number', span: 3, prefix: '₹' },
       { name: 'igst', label: 'IGST @18%', type: 'computed', prefix: '₹', span: 3,
         formula: (v) => (isNaN(num(v.value_service)) ? '' : +(num(v.value_service) * 0.18).toFixed(2)) },
-      { name: 'total_amount', label: 'Total amount', type: 'computed', prefix: '₹', span: 3,
+      { name: 'total_amount', label: 'Total Amount', type: 'computed', prefix: '₹', span: 3,
         formula: (v) => (isNaN(num(v.value_service)) ? '' : +(num(v.value_service) * 1.18).toFixed(2)) },
     ] },
     { n: 3, title: 'BSE Salary Details', fields: [
       { name: 'ia_name', label: 'IA Name', type: 'text', span: 4 },
       { name: 'bse_name', label: 'BSE Name', type: 'text', span: 4 },
-      { name: 'salary_month', label: 'Month for which salary is claimed', type: 'text', span: 4, placeholder: 'MMM-YYYY' },
+      { name: 'salary_month', label: 'Month for Which Salary Is Claimed', type: 'text', span: 4, placeholder: 'MMM-YYYY' },
       { name: 'monthly_salary', label: 'Monthly Salary of BSE', type: 'number', span: 3, prefix: '₹' },
-      { name: 'salary_days', label: 'No. of days salary is paid', type: 'number', span: 3 },
-      { name: 'additional_amount', label: 'Any additional amount to BSE', type: 'number', span: 3, prefix: '₹' },
-      { name: 'additional_reason', label: 'Reason for such payment', type: 'text', span: 3 },
-      { name: 'payment_bse', label: 'Payment claimed for BSE', type: 'computed', prefix: '₹', span: 4,
+      { name: 'salary_days', label: 'No. of Days Salary Is Paid', type: 'number', span: 3 },
+      { name: 'additional_amount', label: 'Any Additional Amount to BSE', type: 'number', span: 3, prefix: '₹' },
+      { name: 'additional_reason', label: 'Reason for Such Payment', type: 'text', span: 3 },
+      { name: 'payment_bse', label: 'Payment Claimed for BSE', type: 'computed', prefix: '₹', span: 4,
         formula: (v) => {
           const s = num(v.monthly_salary), d = num(v.salary_days), add = num(v.additional_amount) || 0
           if (isNaN(s) || isNaN(d)) return isNaN(add) ? '' : add
@@ -790,11 +790,11 @@ export const appraisalSchema = {
       // NGO Darpan numbers are short alphanumeric IDs — override the
       // FormRenderer default 3-char minimum + 500-char maximum.
       { name: 'ngo_darpan_no', label: 'NGO Darpan Number', type: 'text', span: 6, min: 1 },
-      { name: 'ngo_darpan_file', label: 'NGO Darpan copy (upload)', type: 'file', span: 6 },
+      { name: 'ngo_darpan_file', label: 'NGO Darpan Copy (upload)', type: 'file', span: 6 },
 
       { name: '_dd_ia_nabard', label: 'NABARD Blacklist', type: 'subheading', span: 12 },
       { name: 'nabard_blacklisted', label: 'NABARD Blacklisted?', type: 'yesno', span: 6 },
-      { name: 'nabard_blacklist_file', label: 'Blacklist document (upload)', type: 'file', span: 6,
+      { name: 'nabard_blacklist_file', label: 'Blacklist Document (upload)', type: 'file', span: 6,
         showIf: (v) => v.nabard_blacklisted === 'yes' },
 
       { name: '_dd_ia_smart', label: 'SMART Report — IA', type: 'subheading', span: 12 },
@@ -831,8 +831,8 @@ export const appraisalSchema = {
       { name: 'holder_smart_date', label: 'SMART Report Date', type: 'date', span: 6, help: 'Must be after In-Principle creation', showIf: (v) => v.holder_smart_verified === 'yes', maxDate: 'today', validate: afterIaCreation },
       { name: 'holder_smart_remarks', label: 'SMART Remarks', type: 'textarea', span: 12, showIf: (v) => v.holder_smart_verified === 'yes' },
 
-      { name: '_dd_owner', label: 'Comments on Due Diligence of IA Beneficial Owner/s', type: 'subheading', span: 12 },
-      { name: '_dd_owner_cibil', label: 'IA Beneficial Owner/s — CIBIL (extant KYC policy)', type: 'subheading', span: 12 },
+      { name: '_dd_owner', label: 'Comments on Due Diligence of IA Beneficial Owner/S', type: 'subheading', span: 12 },
+      { name: '_dd_owner_cibil', label: 'IA Beneficial Owner/S — CIBIL (extant KYC policy)', type: 'subheading', span: 12 },
       { name: 'owner_cibil_ref_no', label: 'CIBIL Report Reference No.', type: 'text', span: 6, min: 1, max: 100 },
       { name: 'owner_cibil_date', label: 'CIBIL Report Date', type: 'date', span: 3, help: 'Must be after In-Principle creation', maxDate: 'today', validate: afterIaCreation },
       // Ranking/score is a short grade string — see cibil_ranking above.
@@ -840,7 +840,7 @@ export const appraisalSchema = {
       { name: 'owner_cibil_remarks', label: 'CIBIL Remarks', type: 'textarea', span: 12 },
       { name: 'owner_cibil_file', label: 'CIBIL Report (upload)', type: 'file', span: 12 },
 
-      { name: '_dd_owner_smart', label: 'IA Beneficial Owner/s — SMART', type: 'subheading', span: 12 },
+      { name: '_dd_owner_smart', label: 'IA Beneficial Owner/S — SMART', type: 'subheading', span: 12 },
       { name: 'owner_smart_verified', label: 'SMART Report Available?', type: 'yesno', span: 6 },
       { name: 'owner_smart_date', label: 'SMART Report Date', type: 'date', span: 6, help: 'Must be after In-Principle creation', showIf: (v) => v.owner_smart_verified === 'yes', maxDate: 'today', validate: afterIaCreation },
       { name: 'owner_smart_remarks', label: 'SMART Remarks', type: 'textarea', span: 12, showIf: (v) => v.owner_smart_verified === 'yes' },
@@ -856,12 +856,12 @@ export const appraisalSchema = {
       { name: 'cluster_which', label: 'If yes, which cluster', type: 'text', span: 5,
         showIf: (v) => v.cluster_mapped === 'yes' },
       { name: 'district_mapped', label: 'Mapped with an important district?', type: 'yesno', span: 4 },
-      { name: 'msme_count', label: 'MSMEs (without traders) in district', type: 'number', span: 4 },
+      { name: 'msme_count', label: 'MSMEs (without traders) in District', type: 'number', span: 4 },
     ] },
     { n: 7, title: 'Existing Infra Details', desc: 'Autofetched and modifiable', fields: [
       { name: 'members_gt200', label: 'Active members more than 200?', type: 'radio', options: ['Yes', 'No'], span: 6 },
-      { name: 'active_members', label: 'No. of active members in IA', type: 'number', span: 3 },
-      { name: 'members_justification', label: 'Justification if active member base is less than 200', type: 'textarea', span: 12,
+      { name: 'active_members', label: 'No. of Active Members in IA', type: 'number', span: 3 },
+      { name: 'members_justification', label: 'Justification if Active Member Base Is Less Than 200', type: 'textarea', span: 12,
         showIf: (v) => v.members_gt200 === 'No' },
       { name: 'own_building', label: 'Building of IA available?', type: 'yesno', span: 4 },
       { name: 'own_building_details', label: 'If yes, details / facilities', type: 'text', span: 8, showIf: (v) => v.own_building === 'yes' },
@@ -879,17 +879,17 @@ export const appraisalSchema = {
         pattern: URL_PATTERN,
         help: 'Auto-fetched from In-Principle — editable here.' },
       { name: 'paid_services', label: 'Paid services offered to members?', type: 'yesno', span: 4 },
-      { name: 'paid_services_details', label: 'Details of paid services', type: 'text', span: 12, showIf: (v) => v.paid_services === 'yes' },
-      { name: 'major_sources_of_income', label: 'Major sources of income', type: 'textarea', span: 12 },
-      { name: 'activities_last_year', label: 'List of activities done in the last year', type: 'textarea', span: 12 },
+      { name: 'paid_services_details', label: 'Details of Paid Services', type: 'text', span: 12, showIf: (v) => v.paid_services === 'yes' },
+      { name: 'major_sources_of_income', label: 'Major Sources of Income', type: 'textarea', span: 12 },
+      { name: 'activities_last_year', label: 'List of Activities Done in the Last Year', type: 'textarea', span: 12 },
     ] },
     { n: 8, title: 'DIA Specific Details', fields: [
       { name: 'ready_formalization', label: "IA's readiness to undertake the formalization process", type: 'textarea', span: 12, max: 500 },
       { name: 'ready_referral_yn', label: "IA's readiness to enter referral arrangement with SIDBI", type: 'yesno', span: 4 },
-      { name: 'ready_referral', label: 'Remarks — referral arrangement', type: 'textarea', span: 8, max: 500 },
+      { name: 'ready_referral', label: 'Remarks — Referral Arrangement', type: 'textarea', span: 8, max: 500 },
       { name: 'ready_bse_yn', label: "IA's readiness to place SIDBI Business Support Executives", type: 'yesno', span: 4 },
-      { name: 'ready_bse', label: 'Remarks — placing SIDBI BSE', type: 'textarea', span: 8, max: 500 },
-      { name: '_sectors', label: 'Top 3 sectors of the IA members', type: 'subheading', span: 12 },
+      { name: 'ready_bse', label: 'Remarks — Placing SIDBI BSE', type: 'textarea', span: 8, max: 500 },
+      { name: '_sectors', label: 'Top 3 Sectors of the IA Members', type: 'subheading', span: 12 },
       // Sector #1 required — client UAT (2026-09-25 #67): sectoral IAs
       // may deal in only one sector, so #2 / #3 stay optional. All the
       // key-problems textareas are optional too (descriptive only).
@@ -902,13 +902,13 @@ export const appraisalSchema = {
       // problems" descriptions keep the 500-char allowance since they
       // need room for prose.
       { name: 'sector_1', label: 'Sector #1', type: 'text', span: 4, required: true, min: 1, max: 100 },
-      { name: 'sector_1_problems', label: 'Sector #1 — 3 to 5 key problems', type: 'textarea', span: 8, max: 500, optional: true },
+      { name: 'sector_1_problems', label: 'Sector #1 — 3 To 5 Key Problems', type: 'textarea', span: 8, max: 500, optional: true },
       { name: 'sector_2', label: 'Sector #2', type: 'text', span: 4, min: 1, max: 100, optional: true },
-      { name: 'sector_2_problems', label: 'Sector #2 — 3 to 5 key problems', type: 'textarea', span: 8, max: 500, optional: true },
+      { name: 'sector_2_problems', label: 'Sector #2 — 3 To 5 Key Problems', type: 'textarea', span: 8, max: 500, optional: true },
       { name: 'sector_3', label: 'Sector #3', type: 'text', span: 4, min: 1, max: 100, optional: true },
-      { name: 'sector_3_problems', label: 'Sector #3 — 3 to 5 key problems', type: 'textarea', span: 8, max: 500, optional: true },
-      { name: 'financing_scope', label: 'Scope for financing — description (50–75 words)', type: 'textarea', span: 8, max: 500 },
-      { name: 'financing_scope_crore', label: 'Scope of financing (₹ crore)', type: 'number', span: 4, placeholder: 'e.g. 5',
+      { name: 'sector_3_problems', label: 'Sector #3 — 3 To 5 Key Problems', type: 'textarea', span: 8, max: 500, optional: true },
+      { name: 'financing_scope', label: 'Scope for Financing — Description (50–75 words)', type: 'textarea', span: 8, max: 500 },
+      { name: 'financing_scope_crore', label: 'Scope of Financing (₹ crore)', type: 'number', span: 4, placeholder: 'e.g. 5',
         validate: (v) => {
           if (v === '' || v == null) return ''
           const n = Number(v)
@@ -916,13 +916,13 @@ export const appraisalSchema = {
           if (n < 0) return 'Cannot be negative'
           return ''
         } },
-      { name: 'project_location', label: 'Location where the project is being proposed', type: 'textarea', span: 12, max: 500,
+      { name: 'project_location', label: 'Location Where the Project Is Being Proposed', type: 'textarea', span: 12, max: 500,
         rows: 2, placeholder: 'District(s), block(s), specific villages / MSME clusters where the project will operate.' },
       // Client UAT (2026-09-25 #68): checkboxes → free-text description,
       // mirroring the Stage-2 change. 2000-char cap now matches the
       // backend column (LATEST_CHANGES_FOR_FRONTEND.md §3).
       // Autofetched from the IA record — see fromDto below.
-      { name: 'basis_of_selection', label: 'Basis of selection (autofetched from IA)', type: 'textarea', span: 12,
+      { name: 'basis_of_selection', label: 'Basis of Selection (autofetched from IA)', type: 'textarea', span: 12,
         rows: 2, max: 2000,
         placeholder: 'e.g. active member base > 200; runs regular training programs; maintains an updated member directory…',
         help: 'Autofetched from the IA record — editable here. Up to 2000 characters.' },
@@ -963,7 +963,7 @@ export const appraisalSchema = {
         } },
       // UAT 2026-09-28 §1.c.ii — Grant Details expanded to 4000 chars on L2
       // so HO Maker / Checker can lay out the full sanction narrative.
-      { name: 'grant_details', label: 'Grant Details proposed', type: 'textarea', span: 12, rows: 4, max: 4000, help: 'Autofetched — modifiable' },
+      { name: 'grant_details', label: 'Grant Details Proposed', type: 'textarea', span: 12, rows: 4, max: 4000, help: 'Autofetched — modifiable' },
       { name: 'envisaged_output', label: 'Envisaged Output', type: 'textarea', span: 12, max: 500 },
       { name: 'envisaged_outcome', label: 'Envisaged Outcome', type: 'textarea', span: 12, max: 500 },
       { name: 'envisaged_impact', label: 'Envisaged Impact', type: 'textarea', span: 12, max: 500 },
@@ -979,7 +979,7 @@ export const appraisalSchema = {
     // disclaimer rendered below the table (italic muted text via the
     // `disclaimer` field type in FormRenderer).
     { n: 9, title: 'Annexure V — Tentative Capacity building program details', desc: 'Item-wise cost of the proposal and the SIDBI support sought against each item.', fields: [
-      { name: 'annexure_v', label: 'Cost items', type: 'repeater', serial: true, addLabel: 'Add item',
+      { name: 'annexure_v', label: 'Cost Items', type: 'repeater', serial: true, addLabel: 'Add item',
         totals: ['totalCost', 'sidbiSupport'],
         columns: [
           { name: 'particulars', label: 'Particulars', type: 'text', width: '50%', required: true },
@@ -1015,11 +1015,11 @@ export const appraisalSchema = {
         // Optional — not every proposal procures equipment.
         optional: true,
         columns: [
-          { name: 'indicativeItem', label: 'Indicative item', type: 'text', required: true, placeholder: 'e.g. Desktop computer' },
+          { name: 'indicativeItem', label: 'Indicative Item', type: 'text', required: true, placeholder: 'e.g. Desktop computer' },
           { name: 'numbers', label: 'Number', type: 'number', width: 100,
             validate: (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 ? '' : 'Whole number, at least 1') },
           { name: 'make', label: 'Make', type: 'text' },
-          { name: 'maximumCost', label: 'Max cost (₹)', type: 'number', validate: nonNegative },
+          { name: 'maximumCost', label: 'Max Cost (₹)', type: 'number', validate: nonNegative },
         ] },
       { name: 'annexure_vi_note', type: 'disclaimer',
         label: '* The above items are only indicative in nature and cost arrived as per the reasonable market pricing. Based on the specific hardware requirements of the IA as identified by PMA/SDE/CE. Based on Need Assessment Report, need based changes in items / costs may be considered within the overall budget envisaged for such hard interventions per IAs. The Payment will be made on actual basis on submission of invoices.' },
@@ -1060,9 +1060,9 @@ export const appraisalSchema = {
           { value: '2027-04-01', label: 'FY 2027-28' },
           { value: '2028-04-01', label: 'FY 2028-29' },
         ] },
-      { name: 'budget_allocated', label: 'Budget allocated (₹)', type: 'number', prefix: '₹', span: 3,
+      { name: 'budget_allocated', label: 'Budget Allocated (₹)', type: 'number', prefix: '₹', span: 3,
         validate: (v) => (v === '' || v == null ? '' : (Number(v) < 0 ? 'Cannot be negative.' : '')) },
-      { name: 'budget_utilized', label: 'Utilization so far (₹)', type: 'number', prefix: '₹', span: 3,
+      { name: 'budget_utilized', label: 'Utilization So Far (₹)', type: 'number', prefix: '₹', span: 3,
         validate: (v, values) => {
           if (v === '' || v == null) return ''
           const n = Number(v)
@@ -1082,7 +1082,7 @@ export const appraisalSchema = {
         } },
     ] },
     { n: 14, title: 'Delegation of Power', fields: [
-      { name: 'dop_date', label: 'DoP date (as per extant PDIV DoP)', type: 'date', span: 6, maxDate: 'today' },
+      { name: 'dop_date', label: 'DoP Date (as per extant PDIV DoP)', type: 'date', span: 6, maxDate: 'today' },
       // UAT 2026-09-28 §1.c.vii — free-text reference note capped at 500 chars.
       { name: 'dop_reference', label: 'DoP Reference', type: 'textarea', span: 12, rows: 2, max: 500,
         placeholder: 'e.g. Extant PDIV DoP dated 12-Aug-2025, para 4.3 (a)',

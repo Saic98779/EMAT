@@ -361,7 +361,7 @@ function ActivityCard({ index, onRemove, removable }) {
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
               name={`${base}.nameOfActivity`}
-              fullWidth required label="Name of the activity"
+              fullWidth required label="Name of the Activity"
               rules={{ validate: (v) => (String(v || '').trim() ? true : 'Required.') }}
             />
           </FieldCell>
@@ -377,7 +377,7 @@ function ActivityCard({ index, onRemove, removable }) {
           <FieldCell span={{ xs: 12, sm: 6, md: 3 }}>
             <RhfTextField
               name={`${base}.technicalServiceProvider`}
-              fullWidth label="Technical service provider"
+              fullWidth label="Technical Service Provider"
             />
           </FieldCell>
         </FieldRow>
@@ -390,7 +390,7 @@ function ActivityCard({ index, onRemove, removable }) {
           <FieldCell span={{ xs: 12, md: 3 }}>
             <RhfTextField
               name={`${base}.totalCost`}
-              fullWidth type="number" label="Total cost"
+              fullWidth type="number" label="Total Cost"
               InputProps={CURRENCY_ADORNMENT}
             />
           </FieldCell>
@@ -443,7 +443,7 @@ function ActivityCard({ index, onRemove, removable }) {
             <RhfTextField
               name={`${base}.expectedIncomeGeneratingActivity`}
               fullWidth multiline minRows={2}
-              label="Income-generating activity (now / future)"
+              label="Income-generating Activity (now / future)"
               placeholder="How this drives revenue / livelihood"
             />
           </FieldCell>

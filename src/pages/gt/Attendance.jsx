@@ -110,7 +110,7 @@ export default function Attendance() {
   return (
     <Box>
       <PageHeader
-        title="Attendance requests"
+        title="Attendance Requests"
         subtitle="Review missed-day and backdated attendance filed by your BSE team. Approving counts the day toward salary and working-day totals."
         action={
           <Button
@@ -127,7 +127,7 @@ export default function Attendance() {
 
       {/* Summary strip — quick glanceable count per bucket */}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2.5 }}>
-        <SummaryCard label="Pending review" value={pending.length} tone="warning" icon={<AccessTimeIcon />} />
+        <SummaryCard label="Pending Review" value={pending.length} tone="warning" icon={<AccessTimeIcon />} />
         <SummaryCard label="Approved"       value={approved.length} tone="success" icon={<CheckCircleIcon />} />
         <SummaryCard label="Rejected"       value={rejected.length} tone="error"   icon={<CancelIcon />} />
       </Stack>

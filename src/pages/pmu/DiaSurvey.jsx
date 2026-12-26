@@ -172,21 +172,21 @@ export default function DiaSurvey({ editId = null, initialRecord = null, onResub
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfSelectField
-              name="channels" label="Bulk messaging"
+              name="channels" label="Bulk Messaging"
               multiple options={CHANNELS} renderValue={CHIP_RENDER_VALUE}
             />
           </FieldCell>
           <FieldCell>
             <RhfTextField
               name="relevance" fullWidth required multiline minRows={2}
-              label="Relevance of the topic"
+              label="Relevance of the Topic"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
-              name="startDate" fullWidth type="date" required label="Survey start date"
+              name="startDate" fullWidth type="date" required label="Survey Start Date"
               InputLabelProps={SHRINK_LABEL}
               inputProps={startMin}
               rules={REQUIRED_DATE}
@@ -234,7 +234,7 @@ export default function DiaSurvey({ editId = null, initialRecord = null, onResub
       <PmuSection title="Attachment">
         <RhfFileField
           name="attachment"
-          label="Reference document"
+          label="Reference Document"
           accept={ATTACHMENT_ACCEPT}
           existing={isEdit ? existingAttachment : null}
           helperText={isEdit
@@ -300,7 +300,7 @@ function QuestionCard({ index, onRemove, removable }) {
           />
         </FieldCell>
         <FieldCell span={{ xs: 12, md: 4 }}>
-          <RhfTextField name={`${base}.type`} select fullWidth label="Response type">
+          <RhfTextField name={`${base}.type`} select fullWidth label="Response Type">
             {RESPONSE_TYPES.map((t) => <MenuItem key={t.value} value={t.value}>{t.label}</MenuItem>)}
           </RhfTextField>
         </FieldCell>
@@ -370,7 +370,7 @@ function EndDateField() {
   const inputProps = useMemo(() => ({ min: startDate || todayIso() }), [startDate])
   return (
     <RhfTextField
-      name="endDate" fullWidth type="date" required label="Survey end date"
+      name="endDate" fullWidth type="date" required label="Survey End Date"
       InputLabelProps={SHRINK_LABEL}
       inputProps={inputProps}
       rules={{

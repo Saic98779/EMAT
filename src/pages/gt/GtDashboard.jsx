@@ -69,25 +69,25 @@ export default function GtDashboard() {
 
       <Grid container spacing={2.5} mb={1}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="proposal" accent="primary" label="IAs in progress"
+          <StatCard icon="proposal" accent="primary" label="IAs in Progress"
             value={statValue(iasQ, ias.filter((i) => !CLOSED.has(i.currentStage)).length)} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="money" accent="warning" label="Notes to verify"
+          <StatCard icon="money" accent="warning" label="Notes to Verify"
             value={statValue(notesQ, queues[0].count + queues[1].count + queues[2].count)} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="calendar" accent="info" label="Attendance requests" value={statValue(requestsQ, queues[3].count)} />
+          <StatCard icon="calendar" accent="info" label="Attendance Requests" value={statValue(requestsQ, queues[3].count)} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="team" accent="secondary" label="BSE candidates awaiting you" value={statValue(bseQ, pendingBse.length)} />
+          <StatCard icon="team" accent="secondary" label="BSE Candidates Awaiting You" value={statValue(bseQ, pendingBse.length)} />
         </Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={12}>
           <SectionCard
-            title="BSE candidates awaiting your recommendation"
+            title="BSE Candidates Awaiting Your Recommendation"
             subtitle="Candidates where you haven't recorded a decision yet."
             action={<Button size="small" endIcon={<EastIcon />} onClick={() => navigate('/gt/team')}>BSE Team</Button>}
           >

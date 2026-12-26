@@ -19,10 +19,10 @@ export default function SdeDashboard() {
 
   // The first two are counted the way the Approval Queue page counts them.
   const queues = useMemo(() => [
-    { icon: 'proposal', accent: 'warning', label: 'In-Principle approvals (L1)', count: (iasQ.data || []).filter(isL1Pending).length, to: '/sde/queue', query: iasQ },
-    { icon: 'shield', accent: 'info', label: 'Final approvals (L2)', count: (iasQ.data || []).filter(isL2Pending).length, to: '/sde/queue', query: iasQ },
-    { icon: 'money', accent: 'secondary', label: 'CAPEX notes', count: (capexQ.data || []).filter((r) => deskOf('capex', r) === 'SDE').length, to: '/sde/capex', query: capexQ },
-    { icon: 'money', accent: 'primary', label: 'Capacity Building notes', count: (cbQ.data || []).filter((r) => deskOf('capacityBuildingIa', r) === 'SDE').length, to: '/sde/capacity-building', query: cbQ },
+    { icon: 'proposal', accent: 'warning', label: 'In-Principle Approvals (L1)', count: (iasQ.data || []).filter(isL1Pending).length, to: '/sde/queue', query: iasQ },
+    { icon: 'shield', accent: 'info', label: 'Final Approvals (L2)', count: (iasQ.data || []).filter(isL2Pending).length, to: '/sde/queue', query: iasQ },
+    { icon: 'money', accent: 'secondary', label: 'CAPEX Notes', count: (capexQ.data || []).filter((r) => deskOf('capex', r) === 'SDE').length, to: '/sde/capex', query: capexQ },
+    { icon: 'money', accent: 'primary', label: 'Capacity Building Notes', count: (cbQ.data || []).filter((r) => deskOf('capacityBuildingIa', r) === 'SDE').length, to: '/sde/capacity-building', query: cbQ },
   ], [iasQ, capexQ, cbQ])
 
   return (

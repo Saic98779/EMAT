@@ -119,7 +119,7 @@ export default function DiaElearningModule({ editId = null, initialRecord = null
             <RhfTextField name="topic" fullWidth required label="Topic" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
-            <RhfTextField name="moduleName" fullWidth required label="Module name" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
+            <RhfTextField name="moduleName" fullWidth required label="Module Name" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
         </FieldRow>
       </PmuSection>
@@ -129,7 +129,7 @@ export default function DiaElearningModule({ editId = null, initialRecord = null
           <FieldCell>
             <RhfTextField
               name="relevance" fullWidth required multiline minRows={2}
-              label="Relevance / rationale of the topic"
+              label="Relevance / Rationale of the Topic"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -137,7 +137,7 @@ export default function DiaElearningModule({ editId = null, initialRecord = null
           <FieldCell>
             <RhfTextField
               name="brief" fullWidth required multiline minRows={3}
-              label="Brief of the content"
+              label="Brief of the Content"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -145,7 +145,7 @@ export default function DiaElearningModule({ editId = null, initialRecord = null
           <FieldCell>
             <RhfTextField
               name="mainContent" fullWidth required multiline minRows={6}
-              label="Main content"
+              label="Main Content"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -176,7 +176,7 @@ export default function DiaElearningModule({ editId = null, initialRecord = null
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
               name="placement"
-              fullWidth required label="Placement of the module"
+              fullWidth required label="Placement of the Module"
               placeholder="e.g. Course A, Chapter 3, Lesson 2"
               rules={requiredText(CHAR_LIMITS.SHORT)}
               inputProps={capChars(CHAR_LIMITS.SHORT)}

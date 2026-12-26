@@ -221,7 +221,7 @@ function ExpandedDetail({ d, rows, isMine }) {
         <SubCard title="Invoice Summary">
           <Grid container spacing={2.5}>
             <SnippetCell label="Salary Month"   value={rows[0]?.salaryMonth} />
-            <SnippetCell label="TDS applicable" value={d.tdsApplicable === true ? 'Yes' : d.tdsApplicable === false ? 'No' : null} />
+            <SnippetCell label="TDS Applicable" value={d.tdsApplicable === true ? 'Yes' : d.tdsApplicable === false ? 'No' : null} />
             <SnippetCell label="Value of Service" value={formatMoney(d.invoiceValue)} prefix="₹" />
             <SnippetCell label="IGST @18%"      value={formatMoney(d.gstAmount)} prefix="₹" />
             <SnippetCell label="Total"          value={formatMoney(d.totalAmount)} prefix="₹" strong />

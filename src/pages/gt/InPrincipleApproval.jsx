@@ -285,7 +285,7 @@ export default function InPrincipleApproval() {
           <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(iaListPath)}>IA Onboarding</Button>
         </Stack>
         <Box textAlign="center" mb={3}>
-          <Chip label="Level 1 · In-Principle Approval" sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }} />
+          <Chip label="Level 1 · in-Principle Approval" sx={{ bgcolor: 'primary.light', color: 'primary.dark', mb: 1.5, fontWeight: 700 }} />
           <Typography variant="h4">Select an Industry Association</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 560, mx: 'auto' }}>
             Pick an IA that already has an eligibility matrix on record. Its

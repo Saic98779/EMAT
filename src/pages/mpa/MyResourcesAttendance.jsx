@@ -300,7 +300,7 @@ function AttendanceDialog({ target, month, year, onClose }) {
               {/* Legend */}
               <Stack direction="row" spacing={2} sx={{ mt: 2.5, flexWrap: 'wrap' }}>
                 <Legend color="success.main" label="Present" />
-                <Legend color="divider" outline label="Not marked" />
+                <Legend color="divider" outline label="Not Marked" />
                 <Legend color="primary.main" outline label="Today" />
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
@@ -522,11 +522,11 @@ function DayEditorDialog({ open, date, existing, blocked, recommendationId, onCl
         <DialogContent sx={{ px: 2.5, pt: 1, pb: 2 }}>
           {blocked && <Alert severity="warning" sx={{ mb: 2 }}>{blocked} Please remove this entry.</Alert>}
           <Stack direction="row" spacing={1.5}>
-            <TextField size="small" fullWidth type="time" label="In time"
+            <TextField size="small" fullWidth type="time" label="In Time"
               InputLabelProps={{ shrink: true }}
               value={inTime} onChange={(e) => setInTime(e.target.value)}
               disabled={busy} />
-            <TextField size="small" fullWidth type="time" label="Out time"
+            <TextField size="small" fullWidth type="time" label="Out Time"
               InputLabelProps={{ shrink: true }}
               value={outTime} onChange={(e) => setOutTime(e.target.value)}
               disabled={busy} />

@@ -697,7 +697,7 @@ function BulkImportCard({ config, parentOptions, onImported }) {
               {config.templateHint}
             </Typography>
           </Box>
-          <Chip size="small" variant="outlined" label=".xlsx" />
+          <Chip size="small" variant="outlined" label=".Xlsx" />
         </Stack>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
@@ -955,10 +955,10 @@ function CapacityBuildingReportSection({ onView }) {
           <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap">
             <TuneOutlinedIcon fontSize="small" sx={{ color: 'text.disabled' }} />
             <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>Quick range:</Typography>
-            <PresetChip label="Last 30 days"  active={fromDate && isWithinPreset(fromDate, 30)}   onClick={() => applyPreset('30d')} />
-            <PresetChip label="Last 90 days"  active={fromDate && isWithinPreset(fromDate, 90)}   onClick={() => applyPreset('90d')} />
-            <PresetChip label="Year to date"  active={fromDate && isYtd(fromDate)}                 onClick={() => applyPreset('ytd')} />
-            <PresetChip label="All time"      active={currentPreset === 'all'}                     onClick={() => applyPreset('all')} />
+            <PresetChip label="Last 30 Days"  active={fromDate && isWithinPreset(fromDate, 30)}   onClick={() => applyPreset('30d')} />
+            <PresetChip label="Last 90 Days"  active={fromDate && isWithinPreset(fromDate, 90)}   onClick={() => applyPreset('90d')} />
+            <PresetChip label="Year to Date"  active={fromDate && isYtd(fromDate)}                 onClick={() => applyPreset('ytd')} />
+            <PresetChip label="All Time"      active={currentPreset === 'all'}                     onClick={() => applyPreset('all')} />
             <Box sx={{ flex: 1 }} />
             {hasFilters && (
               <Button size="small" onClick={clearFilters}>Clear all</Button>
@@ -1037,7 +1037,7 @@ function CapacityBuildingReportSection({ onView }) {
                   <TableCell>Association</TableCell>
                   <TableCell sx={{ width: 160 }}>Format</TableCell>
                   <TableCell align="right" sx={{ width: 90 }}>Attendees</TableCell>
-                  <TableCell align="right" sx={{ width: 70 }}>&nbsp;</TableCell>
+                  <TableCell align="right" sx={{ width: 70 }}>&Nbsp;</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>

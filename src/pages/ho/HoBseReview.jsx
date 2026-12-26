@@ -212,17 +212,17 @@ export default function HoBseReview() {
 
 const CandidateProfile = memo(function CandidateProfile({ view }) {
   return (
-    <SectionCard title="Candidate profile" subtitle="Captured by the Field Manager.">
+    <SectionCard title="Candidate Profile" subtitle="Captured by the Field Manager.">
       <Grid container spacing={2}>
         <ReadField label="Mobile" value={view.mobile} />
         <ReadField label="Email" value={view.email} />
         <ReadField label="Qualification" value={view.qualification} />
         <ReadField label="Experience" value={view.experience} />
-        <ReadField label="Employment status" value={view.employmentStatus} />
-        <ReadField label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
-        <ReadField label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-        <ReadField label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
-        <ReadField label="Resume status" value={view.resumeStatus} />
+        <ReadField label="Employment Status" value={view.employmentStatus} />
+        <ReadField label="Current / Last Drawn Salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
+        <ReadField label="Notice Period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
+        <ReadField label="Expected Salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
+        <ReadField label="Resume Status" value={view.resumeStatus} />
       </Grid>
     </SectionCard>
   )
@@ -230,7 +230,7 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
 
 const UpstreamRecommendations = memo(function UpstreamRecommendations({ dto }) {
   return (
-    <SectionCard title="Upstream recommendations" subtitle="Field Manager and PMU have already reviewed this candidate.">
+    <SectionCard title="Upstream Recommendations" subtitle="Field Manager and PMU have already reviewed this candidate.">
       <Stack divider={<Divider flexItem />} spacing={2}>
         <StageRow label="Field Manager" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
         <StageRow label="PMU" status={dto.pmuRecommendation} date={dto.pmuRecommendationDate} remarks={dto.pmuRemarks} />
@@ -281,7 +281,7 @@ const HoBlock = memo(function HoBlock({ initial, onSave }) {
 
   return (
     <SectionCard
-      title="HO recommendation"
+      title="HO Recommendation"
       subtitle="Your review at the SIDBI HO stage."
       action={<SavedChip status={initial.hoRecommendation} date={initial.hoRecommendationDate} />}
     >
@@ -309,7 +309,7 @@ const HoBlock = memo(function HoBlock({ initial, onSave }) {
       {error && (
         <Typography sx={{ mt: 1, fontSize: 13, color: 'error.main' }}>{error}</Typography>
       )}
-      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save HO recommendation" />
+      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save HO Recommendation" />
     </SectionCard>
   )
 })
@@ -388,7 +388,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
 
   return (
     <SectionCard
-      title="Committee decision"
+      title="Committee Decision"
       subtitle="Recorded by SIDBI HO Maker on behalf of the committee."
       action={<SavedChip status={committeeDecisionOf(initial)} date={initial.committeeDate} />}
     >
@@ -405,16 +405,16 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
         <Grid size={{ xs: 12, sm: 4 }}>
           <RecommendationSelect
             value={d.recommendation} onChange={set('recommendation')}
-            label="Committee decision"
+            label="Committee Decision"
             options={COMMITTEE_DECISION_OPTIONS}
             disabled={!hoRecommendationSaved}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 8 }}>
-          <DateField value={dateNow()} label="Committee date" />
+          <DateField value={dateNow()} label="Committee Date" />
         </Grid>
         <Grid size={12}>
-          <TextInput value={d.remarks} onChange={set('remarks')} label="Committee remarks" multiline disabled={!hoRecommendationSaved} />
+          <TextInput value={d.remarks} onChange={set('remarks')} label="Committee Remarks" multiline disabled={!hoRecommendationSaved} />
         </Grid>
         {/* MoM upload row — UAT 2026-10-01. */}
         <Grid size={12}>
@@ -464,7 +464,7 @@ const CommitteeBlock = memo(function CommitteeBlock({ initial, onSave, bseId, ho
       {error && (
         <Typography sx={{ mt: 1, fontSize: 13, color: 'error.main' }}>{error}</Typography>
       )}
-      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save committee decision" />
+      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save Committee Decision" />
     </SectionCard>
   )
 })
@@ -585,7 +585,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
         : 'Confirm salary, travel allowance, joining date and IA mapping.'}
       action={
         <Stack direction="row" spacing={1} alignItems="center">
-          <Chip size="small" color="success" icon={<CheckCircleOutlineIcon />} label="Committee selected" />
+          <Chip size="small" color="success" icon={<CheckCircleOutlineIcon />} label="Committee Selected" />
           {onboarded && (
             <Chip
               size="small" color="success" variant="outlined"
@@ -601,7 +601,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
     >
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 12, sm: 3 }}>
-          <MoneyField value={d.approvedSalary} onChange={set('approvedSalary')} label="Approved salary (₹/month) *" />
+          <MoneyField value={d.approvedSalary} onChange={set('approvedSalary')} label="Approved Salary (₹/month) *" />
         </Grid>
         <Grid size={{ xs: 12, sm: 3 }}>
           <MoneyField value={d.approvedTravelAllowance} onChange={set('approvedTravelAllowance')} label="Approved TA (₹/month) *" />
@@ -631,7 +631,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
             editable
             value={d.contractStartDate}
             onChange={set('contractStartDate')}
-            label="Contract start date"
+            label="Contract Start Date"
             inputProps={contractStartMin ? { min: contractStartMin } : undefined}
           />
         </Grid>
@@ -640,7 +640,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
             editable
             value={d.contractEndDate}
             onChange={set('contractEndDate')}
-            label="Contract end date"
+            label="Contract End Date"
             inputProps={contractEndMin ? { min: contractEndMin } : undefined}
           />
         </Grid>
@@ -648,7 +648,7 @@ const OnboardingBlock = memo(function OnboardingBlock({ initial, onSave }) {
       {error && (
         <Typography sx={{ mt: 1.5, fontSize: 13, color: 'error.main' }}>{error}</Typography>
       )}
-      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save onboarding details" color="success" />
+      <SaveRow onSave={save} saving={saving} dirty={dirty} label="Save Onboarding Details" color="success" />
     </SectionCard>
   )
 })

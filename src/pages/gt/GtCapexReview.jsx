@@ -31,10 +31,10 @@ function VerificationPanel({ dto, onDone }) {
   }
 
   return (
-    <SubCard title="Field Manager — Your decision" accent="primary">
+    <SubCard title="Field Manager — Your Decision" accent="primary">
       <TextField
         fullWidth multiline minRows={4} size="small" required
-        label="Comments on CAPEX verification in IA premises"
+        label="Comments on CAPEX Verification in IA Premises"
         value={comments}
         onChange={(e) => setComments(e.target.value)}
         placeholder="Describe items observed on-site, condition, tagging, deployment status…"

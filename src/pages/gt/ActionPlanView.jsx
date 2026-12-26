@@ -36,7 +36,7 @@ export default function ActionPlanView() {
 
       <PageHeader
         overline="Industry Association"
-        title="Action plan"
+        title="Action Plan"
         subtitle="Read-only view of a submitted action plan."
       />
 
@@ -97,10 +97,10 @@ function Header({ dto }) {
           <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1, flexWrap: 'wrap', rowGap: 0.5 }}>
             <MetaBit label="State" value={dto.state || '—'} />
             <MetaBit label="Activities" value={String(activityCount)} />
-            <MetaBit label="Submitted by" value={dto.createdBy || 'Unknown'} />
-            <MetaBit label="Submitted on" value={formatDateTime(dto.createdAt) || '—'} />
+            <MetaBit label="Submitted By" value={dto.createdBy || 'Unknown'} />
+            <MetaBit label="Submitted On" value={formatDateTime(dto.createdAt) || '—'} />
             {dto.approvedDate && (
-              <MetaBit label="Decision on" value={formatDate(dto.approvedDate)} />
+              <MetaBit label="Decision On" value={formatDate(dto.approvedDate)} />
             )}
           </Stack>
         </Box>
@@ -227,7 +227,7 @@ function ActivityCard({ index, a }) {
           { label: 'Non-members', value: num(a.expectedParticipantNonMembers) },
         ]} span={2} />
 
-        <SectionRule label="Expected results" />
+        <SectionRule label="Expected Results" />
 
         <ReadRow items={[
           { label: 'Output',                                   value: a.expectedOutput,                    multiline: true },

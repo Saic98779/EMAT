@@ -173,14 +173,14 @@ export default function ForgotPassword() {
                 : `Reset token valid for ${secondsLeft}s (viewing #${tick})`.replace(/\s\(.+\)$/, '')}
             </Typography>
             <PasswordField
-              label="New password *"
+              label="New Password *"
               value={newPassword}
               onChange={setNewPassword}
               show={showPw}
               onToggle={() => setShowPw((s) => !s)}
             />
             <PasswordField
-              label="Confirm new password *"
+              label="Confirm New Password *"
               value={confirmPassword}
               onChange={setConfirmPassword}
               show={showPw}

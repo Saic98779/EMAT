@@ -136,12 +136,12 @@ export default function DiaBulkBroadcast({ editId = null, initialRecord = null, 
             <RhfTextField name="topic" fullWidth required label="Topic" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
-            <RhfTextField name="subject" fullWidth required label="Subject line" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
+            <RhfTextField name="subject" fullWidth required label="Subject Line" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
           <FieldCell>
             <RhfTextField
               name="relevance" fullWidth required multiline minRows={2}
-              label="Relevance of the topic"
+              label="Relevance of the Topic"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -149,7 +149,7 @@ export default function DiaBulkBroadcast({ editId = null, initialRecord = null, 
           <FieldCell>
             <RhfTextField
               name="sample" fullWidth required multiline minRows={2}
-              label="Sample for the bulk broadcast"
+              label="Sample for the Bulk Broadcast"
               placeholder="Who receives this — audience, filters, sample size…"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
@@ -162,7 +162,7 @@ export default function DiaBulkBroadcast({ editId = null, initialRecord = null, 
         <FieldRow>
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
-              name="broadcastDate" fullWidth type="date" required label="Date of broadcast"
+              name="broadcastDate" fullWidth type="date" required label="Date of Broadcast"
               InputLabelProps={SHRINK_LABEL}
               inputProps={broadcastMin}
               rules={{
@@ -174,7 +174,7 @@ export default function DiaBulkBroadcast({ editId = null, initialRecord = null, 
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfSelectField
               name="channels"
-              label="Broadcast through"
+              label="Broadcast Through"
               multiple required
               options={CHANNELS}
               renderValue={CHIP_RENDER_VALUE}
@@ -227,7 +227,7 @@ function MainContentField() {
     <RhfTextField
       name="mainContent"
       fullWidth required multiline minRows={6}
-      label="Main content"
+      label="Main Content"
       inputProps={MAIN_INPUT_PROPS}
       helperText={helper}
       rules={{

@@ -90,7 +90,7 @@ export default function BseTeam() {
   return (
     <Box>
       <PageHeader
-        title="BSE team"
+        title="BSE Team"
         subtitle="Business Support Executives reporting to your field team."
         action={
           <Button
@@ -168,7 +168,7 @@ export default function BseTeam() {
                   </Stack>
 
                   <Stack direction="row" spacing={1.5} mt={1.5}>
-                    <Stat label="Expected salary" value={m.expectedSalary ? `₹${m.expectedSalary}` : '—'} />
+                    <Stat label="Expected Salary" value={m.expectedSalary ? `₹${m.expectedSalary}` : '—'} />
                     <Stat label="Recommendation" value={m.recommendation} />
                   </Stack>
                 </CardContent>

@@ -126,7 +126,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
             <RhfTextField name="chapterNo" fullWidth required label="Chapter No." rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
           <FieldCell>
-            <RhfTextField name="subjectLine" fullWidth required label="Subject line" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
+            <RhfTextField name="subjectLine" fullWidth required label="Subject Line" rules={requiredText(CHAR_LIMITS.SHORT)} inputProps={capChars(CHAR_LIMITS.SHORT)} />
           </FieldCell>
         </FieldRow>
       </PmuSection>
@@ -136,7 +136,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
           <FieldCell>
             <RhfTextField
               name="relevance" fullWidth required multiline minRows={2}
-              label="Relevance of the topic"
+              label="Relevance of the Topic"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -144,7 +144,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
           <FieldCell>
             <RhfTextField
               name="brief" fullWidth required multiline minRows={3}
-              label="Brief of the content"
+              label="Brief of the Content"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -152,7 +152,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
           <FieldCell>
             <RhfTextField
               name="mainContent" fullWidth required multiline minRows={6}
-              label="Main content"
+              label="Main Content"
               rules={requiredText(CHAR_LIMITS.MEDIUM)}
               inputProps={capChars(CHAR_LIMITS.MEDIUM)}
             />
@@ -165,7 +165,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfSelectField
               name="channels"
-              label="Bulk messaging"
+              label="Bulk Messaging"
               multiple
               options={CHANNELS}
               renderValue={CHIP_RENDER_VALUE}
@@ -173,7 +173,7 @@ export default function Dia3cInfoSeries({ editId = null, initialRecord = null, o
           </FieldCell>
           <FieldCell span={{ xs: 12, md: 6 }}>
             <RhfTextField
-              name="publishDate" fullWidth type="date" label="Proposed publish date"
+              name="publishDate" fullWidth type="date" label="Proposed Publish Date"
               InputLabelProps={SHRINK_LABEL}
               inputProps={publishMin}
             />

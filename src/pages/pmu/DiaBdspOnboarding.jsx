@@ -169,14 +169,14 @@ export default function DiaBdspOnboarding({ editId = null, initialRecord = null,
             <FieldCell>
               <RhfTextField
                 name="rationale" fullWidth required multiline minRows={2}
-                label="Rationale for onboarding BDSP"
+                label="Rationale for Onboarding BDSP"
                 rules={requiredText(CHAR_LIMITS.MEDIUM)}
                 inputProps={capChars(CHAR_LIMITS.MEDIUM)}
               />
             </FieldCell>
             <FieldCell>
               <RhfTextField
-                name="area" fullWidth required label="Area of service / expertise"
+                name="area" fullWidth required label="Area of Service / Expertise"
                 rules={requiredText(CHAR_LIMITS.MEDIUM)}
                 inputProps={capChars(CHAR_LIMITS.MEDIUM)}
               />

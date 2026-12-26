@@ -123,13 +123,13 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
             <Field label="Mobile" value={view.mobile} />
             <Field label="Email" value={view.email} />
             <Field label="Qualification" value={view.qualification} />
-            <Field label="Prior experience" value={view.experienceStatus} />
+            <Field label="Prior Experience" value={view.experienceStatus} />
             <Field label="Experience (y / m)" value={view.experience} />
-            <Field label="Employment status" value={view.employmentStatus} />
-            <Field label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
-            <Field label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
-            <Field label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-            <Field label="Resume status" value={view.resumeStatus} />
+            <Field label="Employment Status" value={view.employmentStatus} />
+            <Field label="Expected Salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
+            <Field label="Current / Last Drawn Salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
+            <Field label="Notice Period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
+            <Field label="Resume Status" value={view.resumeStatus} />
           </Grid>
 
           <Divider sx={{ my: 2 }} />
@@ -147,8 +147,14 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
           <Typography variant="overline" color="text.secondary" display="block">Offer letter vendor</Typography>
           <Grid container spacing={2} sx={{ mt: 0 }}>
             <Field label="Vendor" value={dto.vendorName} />
-            <Field label="Vendor company name" value={dto.userName} />
-            <Field label="Selected for this IA" value={dto.iaSelected == null ? '—' : dto.iaSelected ? 'Yes' : 'No'} />
+            <Field label="Vendor Company Name" value={dto.userName} />
+            {/* IA name beside the flag so the reader knows which IA it refers to. */}
+            <Field
+              label="Selected for This IA"
+              value={dto.iaSelected == null
+                ? '—'
+                : [dto.iaSelected ? 'Yes' : 'No', dto.industryAssociationName].filter(Boolean).join(' · ')}
+            />
           </Grid>
 
           {/* Onboarding block — appears once the committee selects the
@@ -160,15 +166,15 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
               <Divider sx={{ my: 2 }} />
               <Typography variant="overline" color="text.secondary" display="block">Onboarding</Typography>
               <Grid container spacing={2} sx={{ mt: 0 }}>
-                <Field label="Approved monthly salary"
+                <Field label="Approved Monthly Salary"
                   value={dto.approvedSalary != null ? `₹${dto.approvedSalary.toLocaleString('en-IN')}` : '—'} />
-                <Field label="Approved travel allowance"
+                <Field label="Approved Travel Allowance"
                   value={dto.approvedTravelAllowance != null ? `₹${dto.approvedTravelAllowance.toLocaleString('en-IN')}` : '—'} />
-                <Field label="Date of joining" value={formatIsoDate(dto.dateOfJoining)} />
-                <Field label="Contract start" value={formatIsoDate(dto.contractStartDate)} />
-                <Field label="Contract end" value={formatIsoDate(dto.contractEndDate)} />
-                <Field label="IA mapped" value={dto.iaMapped == null ? '—' : dto.iaMapped ? 'Yes' : 'No'} />
-                <Field label="Offer letter" value={dto.offerLetter || '—'} />
+                <Field label="Date of Joining" value={formatIsoDate(dto.dateOfJoining)} />
+                <Field label="Contract Start" value={formatIsoDate(dto.contractStartDate)} />
+                <Field label="Contract End" value={formatIsoDate(dto.contractEndDate)} />
+                <Field label="IA Mapped" value={dto.iaMapped == null ? '—' : dto.iaMapped ? 'Yes' : 'No'} />
+                <Field label="Offer Letter" value={dto.offerLetter || '—'} />
               </Grid>
             </>
           )}
@@ -178,7 +184,7 @@ export default function BseCandidateDetail({ backPath = '/gt/team', backLabel = 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 7 }}>
           <SectionCard
-            title="Review progress"
+            title="Review Progress"
             subtitle="Recommendations recorded at each stage. Decisions are made by PMU, HO, and Committee in their own workspaces."
           >
             <Stack divider={<Divider flexItem />} spacing={2}>

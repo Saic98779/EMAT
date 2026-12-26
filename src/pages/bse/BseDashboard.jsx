@@ -68,25 +68,25 @@ export default function BseDashboard() {
 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="calendar" accent="success" label="Days attended this month"
+          <StatCard icon="calendar" accent="success" label="Days Attended This Month"
             value={statValue(attendance, workingDaysInMonth(attendanceQ.data, month, year))} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="clock" accent="warning" label="Attendance requests pending"
+          <StatCard icon="clock" accent="warning" label="Attendance Requests Pending"
             value={statValue(requests, (requestsQ.data || []).filter((r) => r.isApproved == null).length)} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="money" accent="info" label="Notes in progress"
+          <StatCard icon="money" accent="info" label="Notes in Progress"
             value={statValue(notes, myNotes.length - approved)} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard icon="shield" accent="secondary" label="Notes approved" value={statValue(notes, approved)} />
+          <StatCard icon="shield" accent="secondary" label="Notes Approved" value={statValue(notes, approved)} />
         </Grid>
       </Grid>
 
       <Grid container spacing={2.5} mt={1}>
         <Grid size={{ xs: 12, md: 6 }}>
-          <SectionCard title="Disbursement notes" subtitle="Latest notes raised for your Industry Associations">
+          <SectionCard title="Disbursement Notes" subtitle="Latest notes raised for your Industry Associations">
             {notes.error ? (
               <Alert severity="warning">{notes.error.message || "Couldn't load the notes."}</Alert>
             ) : notes.isLoading ? (

@@ -213,7 +213,7 @@ export default function UsersManagement() {
                    gap: 3, flexWrap: 'wrap',
                    background: (t) => `linear-gradient(135deg, ${alpha(t.palette.primary.main, 0.04)} 0%, ${alpha(t.palette.primary.main, 0.01)} 100%)`,
                    border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.12)}` }}>
-        <Stat icon={<PeopleOutlineIcon />} label="Total users" value={users.length} loading={initialLoading} />
+        <Stat icon={<PeopleOutlineIcon />} label="Total Users" value={users.length} loading={initialLoading} />
         <Divider />
         <Stat label="Active" value={activeCount} valueColor="success.main" loading={initialLoading} />
         <Divider />
@@ -239,7 +239,7 @@ export default function UsersManagement() {
         <TextField
           select size="small" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
           sx={{ minWidth: 240, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'background.paper' } }}
-          label="Filter by role"
+          label="Filter by Role"
         >
           <MenuItem value=""><em>All roles</em></MenuItem>
           {ROLE_OPTIONS.map((r) => <MenuItem key={r.value} value={r.value}>{r.label}</MenuItem>)}
@@ -410,10 +410,10 @@ function CreateUserDialog({ open, initial, saving, onClose, onSave }) {
 
         <Section title="Profile">
           <Grid container spacing={2}>
-            <GridCell><Field name="firstName" value={v.firstName} onSet={set} label="First name *" disabled={saving} /></GridCell>
-            <GridCell><Field name="lastName"  value={v.lastName}  onSet={set} label="Last name *"  disabled={saving} /></GridCell>
+            <GridCell><Field name="firstName" value={v.firstName} onSet={set} label="First Name *" disabled={saving} /></GridCell>
+            <GridCell><Field name="lastName"  value={v.lastName}  onSet={set} label="Last Name *"  disabled={saving} /></GridCell>
             <GridCell><Field name="email"     value={v.email}     onSet={set} label="Email *" type="email" disabled={saving} /></GridCell>
-            <GridCell><Field name="contactNo" value={v.contactNo} onSet={set} label="Contact number" disabled={saving}
+            <GridCell><Field name="contactNo" value={v.contactNo} onSet={set} label="Contact Number" disabled={saving}
               helperText="10 digits, starts with 6–9" /></GridCell>
           </Grid>
         </Section>

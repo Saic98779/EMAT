@@ -236,14 +236,14 @@ const VendorDetails = memo(function VendorDetails({ dto }) {
         <ReadField label="GSTIN of the Agency" value={vendorQ.data?.gstNo || (dto.gstinNotApplicableReason ? 'Not applicable' : null)} span={3} mono />
         <ReadField label="GSTIN of SIDBI" value={SIDBI_GSTIN} span={3} mono />
         {dto.gstinNotApplicableReason && (
-          <ReadField label="Reason GSTIN not applicable" value={dto.gstinNotApplicableReason} span={12} />
+          <ReadField label="Reason GSTIN Not Applicable" value={dto.gstinNotApplicableReason} span={12} />
         )}
         <ReadField label="Sanctioned Amount" value={formatMoneyStr(dto.sanctionedAmount)} span={3} />
-        <ReadField label="Disbursed till date" value={formatMoneyStr(disbursedTillDateQ.data)} span={3} />
+        <ReadField label="Disbursed Till Date" value={formatMoneyStr(disbursedTillDateQ.data)} span={3} />
         <ReadField label="Applicability of TDS" value={yesNo(dto.tdsApplicable)} span={3} />
         <ReadField label="Verified by (Field Manager)" value={dto.verifiedBy} span={3} />
         {dto.tdsNotApplicableReason && (
-          <ReadField label="Reason TDS not applicable" value={dto.tdsNotApplicableReason} span={12} />
+          <ReadField label="Reason TDS Not Applicable" value={dto.tdsNotApplicableReason} span={12} />
         )}
       </Grid>
     </SectionCard>

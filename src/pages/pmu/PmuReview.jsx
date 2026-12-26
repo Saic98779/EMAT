@@ -134,17 +134,17 @@ export default function PmuReview() {
 
 const CandidateProfile = memo(function CandidateProfile({ view }) {
   return (
-    <SectionCard title="Candidate profile" subtitle="Captured by the Field Manager.">
+    <SectionCard title="Candidate Profile" subtitle="Captured by the Field Manager.">
       <Grid container spacing={2}>
         <ReadField label="Mobile" value={view.mobile} />
         <ReadField label="Email" value={view.email} />
         <ReadField label="Qualification" value={view.qualification} />
         <ReadField label="Experience" value={view.experience} />
-        <ReadField label="Employment status" value={view.employmentStatus} />
-        <ReadField label="Current / last drawn salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
-        <ReadField label="Notice period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
-        <ReadField label="Expected salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
-        <ReadField label="Resume status" value={view.resumeStatus} />
+        <ReadField label="Employment Status" value={view.employmentStatus} />
+        <ReadField label="Current / Last Drawn Salary" value={view.currentOrLastSalary != null ? `₹${view.currentOrLastSalary}` : '—'} />
+        <ReadField label="Notice Period" value={view.noticePeriod != null ? `${view.noticePeriod}d` : '—'} />
+        <ReadField label="Expected Salary" value={view.expectedSalary ? `₹${view.expectedSalary}` : '—'} />
+        <ReadField label="Resume Status" value={view.resumeStatus} />
       </Grid>
     </SectionCard>
   )
@@ -152,7 +152,7 @@ const CandidateProfile = memo(function CandidateProfile({ view }) {
 
 const GtRecommendationCard = memo(function GtRecommendationCard({ dto }) {
   return (
-    <SectionCard title="Field Manager recommendation" subtitle="Recorded by the Field Manager.">
+    <SectionCard title="Field Manager Recommendation" subtitle="Recorded by the Field Manager.">
       <StageRow label="Field Manager" status={dto.gtRecommendation} date={dto.gtRecommendationDate} remarks={dto.gtRemarks} />
     </SectionCard>
   )
@@ -181,7 +181,7 @@ const PmuBlock = memo(function PmuBlock({ initial, onSave }) {
   }
 
   return (
-    <SectionCard title="PMU recommendation" subtitle="Your review at the PMU stage.">
+    <SectionCard title="PMU Recommendation" subtitle="Your review at the PMU stage.">
       {locked && (
         <Alert severity="info" sx={{ mb: 1.5 }}>
           HO Maker has already recorded their recommendation, so this one can no longer be changed.

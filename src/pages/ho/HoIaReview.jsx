@@ -124,15 +124,15 @@ export default function HoIaReview() {
           <Grid container spacing={2}>
             <Field label="City / District" value={ia.city} />
             <Field label="State" value={ia.state} />
-            <Field label="Apex holder" value={ia.apex?.name} />
-            <Field label="Nodal contact" value={ia.nodal?.name} />
+            <Field label="Apex Holder" value={ia.apex?.name} />
+            <Field label="Nodal Contact" value={ia.nodal?.name} />
           </Grid>
         </CardContent>
       </Card>
 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <SectionCard title="Cluster Expert comments" subtitle="Read-only context for your decision.">
+          <SectionCard title="Cluster Expert Comments" subtitle="Read-only context for your decision.">
             <Field label="Comments" value={ceComments.general} span={12} />
             {ceComments.terms && <Field label="Terms of Assistance" value={ceComments.terms} span={12} />}
           </SectionCard>

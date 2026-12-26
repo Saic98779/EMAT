@@ -373,7 +373,7 @@ export default function BseCapacityBuilding() {
 
       <PageHeader
         overline="Disbursement · IA members"
-        title="Disbursement Note Format for Capacity Building of IA members"
+        title="Disbursement Note Format for Capacity Building of IA Members"
         subtitle="Raise the disbursement note. Routes to Field Manager → SIDBI SDE → HO Maker → HO Checker."
       />
 
@@ -446,7 +446,7 @@ export default function BseCapacityBuilding() {
             {gstinNotApplicable && (
               <Grid size={12}>
                 <ReadField
-                  label="Reason GSTIN not applicable"
+                  label="Reason GSTIN Not Applicable"
                   value={v.gstinNotApplicableReason}
                   helperText="Autofilled from IA record"
                 />
@@ -469,7 +469,7 @@ export default function BseCapacityBuilding() {
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               <ReadMoneyField
-                label="Disbursed till Date"
+                label="Disbursed Till Date"
                 value={v.disbursedTillDate}
                 zeroWhenEmpty
                 helperText="Autofilled from IA record — 0 means no prior disbursement"
@@ -618,7 +618,7 @@ export default function BseCapacityBuilding() {
                     </Grid>
                     <Grid size={{ xs: 12, md: 6 }}>
                       <MoneyField
-                        label="Value of service / Items supplied"
+                        label="Value of Service / Items Supplied"
                         value={row.valueOfServiceItemsSupplied || ''}
                         onChange={(x) => setInvoice(idx, 'valueOfServiceItemsSupplied', x)}
                         required
@@ -677,7 +677,7 @@ export default function BseCapacityBuilding() {
             {v.tdsApplicable === false && (
               <Grid size={{ xs: 12, md: 8 }}>
                 <ReadField
-                  label="Reason TDS not applicable"
+                  label="Reason TDS Not Applicable"
                   value={v.tdsNotApplicableReason}
                   helperText="Autofilled from IA record"
                 />
