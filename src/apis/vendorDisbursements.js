@@ -97,7 +97,7 @@ export function getVendorDisbursedTillDate(vendorId, { signal } = {}) {
 //     salaryMonth,                                // header-level month tag
 //     year,                                       // NEW 2026-12-21 — salary year
 //     rows: [{ bseId, bseName, iaName,
-//              workingDays, grossSalary, pf, tds, deductions,
+//              workingDays, grossSalary, travelAllowance, pf, tds, deductions,
 //              additionalAmount, additionalReason }],
 //   }
 //
@@ -172,6 +172,9 @@ export function toPayload(v = {}) {
         additionalAmountReason: str(r.additionalReason),
         paymentToBse: netSalOf(r),
         monthlySalary: num(r.grossSalary),
+        // HO-approved monthly TA, paid on top of salary. Needs a matching
+        // column on the backend monthly-salary detail to be stored.
+        travelAllowance: num(r.travelAllowance),
         stageRemark: str(r.stageRemark),
       }
       if (detailId != null) row.id = detailId
@@ -302,15 +305,17 @@ export function toReviewerPayload(existingDto = {}, patch = {}) {
   return out
 }
 
-// Net Sal = Gross - PF - TDS - Deductions. Coerces missing values to 0 so
-// UI-editable rows always produce a numeric total.
+// Net Sal = Gross + TA - PF - TDS - Deductions + Additional. Gross and TA are
+// the HO-approved monthly amounts. Coerces missing values to 0 so UI-editable
+// rows always produce a numeric total.
 export function netSalOf(row = {}) {
   const gross = numOr(row.grossSalary, 0)
+  const ta = numOr(row.travelAllowance, 0)
   const pf = numOr(row.pf, 0)
   const tds = numOr(row.tds, 0)
   const ded = numOr(row.deductions, 0)
   const add = numOr(row.additionalAmount, 0)
-  return Math.max(0, +(gross - pf - tds - ded + add).toFixed(2))
+  return Math.max(0, +(gross + ta - pf - tds - ded + add).toFixed(2))
 }
 
 // One invoice row as the backend stores it, with IGST and total recomputed
@@ -353,7 +358,9 @@ export function toEditableRow(r = {}) {
   const deductions = numOr(r.deductionAmount, 0)
   const additionalAmount = numOr(r.additionalAmount, 0)
   const payment = numOr(r.paymentToBse, 0)
-  const grossSalary = num(r.monthlySalary) ?? payment + pf + deductions - additionalAmount
+  // Rows saved before TA was carried on the note have none.
+  const travelAllowance = numOr(r.travelAllowance, 0)
+  const grossSalary = num(r.monthlySalary) ?? payment + pf + deductions - additionalAmount - travelAllowance
   return {
     id: r.id,
     bseId: r.bseId,
@@ -362,9 +369,10 @@ export function toEditableRow(r = {}) {
     salaryYear: r.salaryYear,
     workingDays: r.workingDays ?? '',
     grossSalary,
+    travelAllowance,
     pf,
     deductions,
-    tds: Math.max(0, +(grossSalary - pf - deductions + additionalAmount - payment).toFixed(2)),
+    tds: Math.max(0, +(grossSalary + travelAllowance - pf - deductions + additionalAmount - payment).toFixed(2)),
     additionalAmount,
     additionalReason: r.additionalAmountReason ?? '',
   }

@@ -168,6 +168,7 @@ function CorrectionForm({ dto, vendor, onDone, submitting, setSubmitting }) {
                 <TableCell>BSE</TableCell>
                 <TableCell>Month</TableCell>
                 <TableCell align="right">Gross (₹)</TableCell>
+                <TableCell align="right">TA (₹)</TableCell>
                 {EDITABLE.map(([key, label]) => <TableCell key={key}>{label}</TableCell>)}
                 <TableCell>Reason</TableCell>
                 {hasTds && <TableCell align="right">TDS (₹)</TableCell>}
@@ -180,6 +181,7 @@ function CorrectionForm({ dto, vendor, onDone, submitting, setSubmitting }) {
                   <TableCell sx={{ fontWeight: 600 }}>{r.bseName || `BSE ${idx + 1}`}</TableCell>
                   <TableCell>{[r.salaryMonth, r.salaryYear].filter(Boolean).join(' ') || '—'}</TableCell>
                   <TableCell align="right">{formatMoney(r.grossSalary)}</TableCell>
+                  <TableCell align="right">{formatMoney(r.travelAllowance)}</TableCell>
                   {EDITABLE.map(([key, label]) => (
                     <TableCell key={key}>
                       <TextField

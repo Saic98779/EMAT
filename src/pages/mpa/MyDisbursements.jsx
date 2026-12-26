@@ -265,6 +265,7 @@ function ExpandedDetail({ d, rows, isMine }) {
                     <TableCell>Salary Month</TableCell>
                     <TableCell align="right">Working Days</TableCell>
                     <TableCell align="right">Gross (₹)</TableCell>
+                    <TableCell align="right">TA (₹)</TableCell>
                     <TableCell align="right">PF (₹)</TableCell>
                     <TableCell align="right">Deductions (₹)</TableCell>
                     <TableCell align="right">Additional (₹)</TableCell>
@@ -282,6 +283,7 @@ function ExpandedDetail({ d, rows, isMine }) {
                       <TableCell>{[r.salaryMonth, r.salaryYear].filter(Boolean).join(' ') || '—'}</TableCell>
                       <TableCell align="right">{r.workingDays ?? '—'}</TableCell>
                       <TableCell align="right">{formatMoney(r.monthlySalary)}</TableCell>
+                      <TableCell align="right">{formatMoney(r.travelAllowance)}</TableCell>
                       <TableCell align="right">{formatMoney(r.pf)}</TableCell>
                       <TableCell align="right">{formatMoney(r.deductionAmount)}</TableCell>
                       <TableCell align="right">{formatMoney(r.additionalAmount)}</TableCell>
@@ -294,7 +296,7 @@ function ExpandedDetail({ d, rows, isMine }) {
                     </TableRow>
                   ))}
                   <TableRow sx={{ bgcolor: 'grey.50' }}>
-                    <TableCell colSpan={9} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
+                    <TableCell colSpan={10} align="right" sx={{ fontWeight: 700, letterSpacing: '0.04em' }}>
                       TOTAL
                     </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'primary.dark', fontSize: '0.95rem' }}>

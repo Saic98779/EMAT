@@ -112,7 +112,7 @@ export default function MpaRaiseDisbursement() {
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   useEffect(() => {
     setSelectedIds((prev) => {
-      const alive = new Set([...prev].filter((id) => !raisedById.has(id) && resources.some((r) => r.id === id)))
+      const alive = new Set([...prev].filter((id) => !raisedById.has(id) && resources.some((r) => r.id === id && isPayable(r))))
       return alive.size === prev.size ? prev : alive
     })
   }, [resources, raisedById])
@@ -137,7 +137,7 @@ export default function MpaRaiseDisbursement() {
   }, [])
   const toggleAllResources = useCallback(() => {
     setSelectedIds((prev) => {
-      const open = resources.filter((r) => !raisedById.has(r.id))
+      const open = resources.filter((r) => !raisedById.has(r.id) && isPayable(r))
       if (prev.size === open.length) return new Set()
       return new Set(open.map((r) => r.id))
     })
@@ -613,7 +613,8 @@ const ResourceSelection = memo(function ResourceSelection({
   error = '',
 }) {
   const selectedCount = selectedIds.size
-  const openCount = resources.filter((r) => !raisedById.has(r.id)).length
+  const openCount = resources.filter((r) => !raisedById.has(r.id) && isPayable(r)).length
+  const unpricedCount = resources.filter((r) => !isPayable(r)).length
   const allSelected = openCount > 0 && selectedCount === openCount
   const someSelected = selectedCount > 0 && !allSelected
 
@@ -631,6 +632,12 @@ const ResourceSelection = memo(function ResourceSelection({
         <Alert severity="info" sx={{ mb: 2 }}>
           {raisedById.size} of {resources.length} BSEs already on a salary note for {month} {year}.
           {' '}A BSE can have only one salary note for a month.
+        </Alert>
+      )}
+      {unpricedCount > 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {unpricedCount} of {resources.length} BSE{resources.length === 1 ? '' : 's'} can&apos;t be picked yet:
+          {' '}SIDBI HO Maker hasn&apos;t entered the approved monthly salary. Salary notes use only the approved salary and TA.
         </Alert>
       )}
 
@@ -693,7 +700,7 @@ const ResourceSelection = memo(function ResourceSelection({
                 <TableCell sx={{ fontWeight: 700, py: 1 }}>Resource</TableCell>
                 <TableCell sx={{ fontWeight: 700, py: 1 }}>Industry Association</TableCell>
                 <TableCell sx={{ fontWeight: 700, py: 1 }}>Mobile</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700, py: 1 }}>Gross Sal (₹)</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700, py: 1 }}>Approved Sal (₹)</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700, py: 1 }}>Approved TA (₹)</TableCell>
               </TableRow>
             </TableHead>
@@ -716,12 +723,16 @@ const ResourceSelection = memo(function ResourceSelection({
 // note that already covers this BSE for the month; the row is then locked.
 const ResourceRow = memo(function ResourceRow({ resource, note, checked, onToggle }) {
   const handleClick = useCallback(() => onToggle(resource.id), [onToggle, resource.id])
+  // Locked when already on a note for the month, or when HO hasn't approved
+  // a salary yet (nothing to pay against).
+  const unpriced = !isPayable(resource)
+  const locked = !!note || unpriced
   return (
     <TableRow
-      hover={!note}
-      onClick={note ? undefined : handleClick}
+      hover={!locked}
+      onClick={locked ? undefined : handleClick}
       sx={{
-        cursor: note ? 'default' : 'pointer',
+        cursor: locked ? 'default' : 'pointer',
         bgcolor: checked ? 'primary.50' : 'inherit',
         '& td': { borderColor: 'divider' },
       }}
@@ -730,7 +741,7 @@ const ResourceRow = memo(function ResourceRow({ resource, note, checked, onToggl
         <Checkbox
           size="small"
           checked={checked}
-          disabled={!!note}
+          disabled={locked}
           onClick={(e) => e.stopPropagation()}
           onChange={handleClick}
         />
@@ -743,11 +754,16 @@ const ResourceRow = memo(function ResourceRow({ resource, note, checked, onToggl
             <StageChip module="bseSalary" dto={note} />
           </Stack>
         )}
+        {!note && unpriced && (
+          <Typography variant="caption" color="warning.dark" sx={{ display: 'block', mt: 0.5 }}>
+            Approved salary not entered by SIDBI HO Maker yet
+          </Typography>
+        )}
       </TableCell>
       <TableCell>{resource.industryAssociationName || '—'}</TableCell>
       <TableCell><Mono>{resource.mobileNumber || '—'}</Mono></TableCell>
       <TableCell align="right">
-        <Mono>{formatMoney(grossSalaryOf(resource))}</Mono>
+        <Mono>{formatMoney(approvedSalaryOf(resource)) || '—'}</Mono>
       </TableCell>
       <TableCell align="right">
         <Mono>{formatMoney(resource.approvedTravelAllowance) || '—'}</Mono>
@@ -764,8 +780,8 @@ const AnnexureTable = memo(function AnnexureTable({
   iaSanctionedById,
   error = '',
 }) {
-  // +1 for the new "IA Sanctioned" column between IA Name and Resource.
-  const colSpan = showTds ? 11 : 10  // total row spans everything before Net Sal
+  // +1 for "IA Sanctioned" between IA Name and Resource, +1 for "TA".
+  const colSpan = showTds ? 12 : 11  // total row spans everything before Net Sal
   return (
     <Card>
       <CardContent>
@@ -773,8 +789,8 @@ const AnnexureTable = memo(function AnnexureTable({
           step={step} hasError={!!error}
           title="Annexure I — BSE-wise Details"
           subtitle={showTds
-            ? 'PF, TDS, and Deductions are editable per row. Net Sal auto-updates. Disbursement Sought = Σ Net Sal.'
-            : 'PF and Deductions are editable per row. TDS column is hidden because TDS is not applicable for this disbursement.'}
+            ? 'Gross Sal and TA are the HO-approved monthly amounts. PF, TDS and Deductions are editable per row. Net Sal = Gross + TA − PF − TDS − Deductions + Additional. Disbursement Sought = Σ Net Sal.'
+            : 'Gross Sal and TA are the HO-approved monthly amounts. PF and Deductions are editable per row. TDS column is hidden because TDS is not applicable for this disbursement.'}
         />
         {rows.length > 0 && (
           <Alert
@@ -807,6 +823,7 @@ const AnnexureTable = memo(function AnnexureTable({
                   <TableCell>Resource</TableCell>
                   <TableCell align="right">Working Days</TableCell>
                   <TableCell align="right">Gross Sal (₹)</TableCell>
+                  <TableCell align="right">TA (₹)</TableCell>
                   <TableCell align="right">PF (₹)</TableCell>
                   {showTds && <TableCell align="right">TDS (₹)</TableCell>}
                   <TableCell align="right">Deductions (₹)</TableCell>
@@ -868,6 +885,7 @@ const AnnexureRow = memo(function AnnexureRow({ row, index, onSet, showTds, iaSa
       <TableCell>{row.bseName || '—'}</TableCell>
       <TableCell align="right"><Mono>{row.workingDays ?? '—'}</Mono></TableCell>
       <TableCell align="right"><Mono>{formatMoney(row.grossSalary)}</Mono></TableCell>
+      <TableCell align="right"><Mono>{formatMoney(row.travelAllowance) || '0'}</Mono></TableCell>
       <TableCell align="right"><CellMoney value={row.pf} onCommit={commitPf} /></TableCell>
       {showTds && <TableCell align="right"><CellMoney value={row.tds} onCommit={commitTds} /></TableCell>}
       <TableCell align="right"><CellMoney value={row.deductions} onCommit={commitDed} /></TableCell>
@@ -1195,7 +1213,8 @@ function buildRow(bse, override = {}, attendanceDays = 0) {
     iaId: bse.registrationId,
     bseName: bse.bseName,
     iaName: bse.industryAssociationName,
-    grossSalary: grossSalaryOf(bse),
+    grossSalary: approvedSalaryOf(bse),
+    travelAllowance: approvedTaOf(bse),
     workingDays: override.workingDays ?? attendanceDays,
     pf: override.pf ?? '',
     tds: override.tds ?? '',
@@ -1205,16 +1224,22 @@ function buildRow(bse, override = {}, attendanceDays = 0) {
   }
 }
 
-// The BSE's monthly gross salary. `approvedSalary` (set by HO in the
-// Onboarding block) is the canonical value, but it's null on records where
-// HO hasn't finalised it yet — fall through to the values the candidate/GT
-// captured so the Annexure I table doesn't render Gross Sal as zero.
-function grossSalaryOf(bse) {
-  const chain = [bse?.approvedSalary, bse?.expectedSalary, bse?.currentSalary, bse?.lastDrawnSalary]
-  for (const v of chain) {
-    if (v != null && v !== '' && Number(v) > 0) return Number(v)
-  }
-  return 0
+// Salary notes pay only what SIDBI HO Maker approved after the committee
+// selected the candidate (Onboarding block on the BSE review). No fallback to
+// the expected / current salary the candidate quoted — a BSE without an
+// approved salary is not selectable.
+function approvedSalaryOf(bse) {
+  const v = Number(bse?.approvedSalary)
+  return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+function approvedTaOf(bse) {
+  const v = Number(bse?.approvedTravelAllowance)
+  return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+function isPayable(bse) {
+  return approvedSalaryOf(bse) > 0
 }
 
 function formatMoney(v) {
@@ -1257,6 +1282,7 @@ function computeErrors({
   } else {
     // First blocking row-level issue (so the footer message names the BSE).
     for (const r of annexureRows) {
+      if (!(Number(r.grossSalary) > 0)) { set('rows', `${r.bseName}: approved salary is not set by SIDBI HO Maker.`); break }
       if (Number(r.workingDays) <= 0) { set('rows', `${r.bseName}: working days must be greater than 0.`); break }
       if (Number(r.pf) < 0) { set('rows', `${r.bseName}: PF cannot be negative.`); break }
       if (Number(r.tds) < 0) { set('rows', `${r.bseName}: TDS cannot be negative.`); break }
